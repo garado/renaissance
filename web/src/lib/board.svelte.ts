@@ -25,6 +25,7 @@ class BoardState {
   #seq = 0
   #timer: ReturnType<typeof setInterval> | undefined
   #loading = false
+  #reloadQueued = false
 
   front(id: string | null | undefined): Front | undefined {
     return this.fronts.find((f) => f.id === id)
@@ -40,8 +41,12 @@ class BoardState {
     return this.board.campaigns.find((c) => c.id === column)?.tasks ?? []
   }
 
+  /** Loads the board. If a load is already running, one more runs after it, so new settings are never dropped. */
   async load(): Promise<void> {
-    if (this.#loading) return
+    if (this.#loading) {
+      this.#reloadQueued = true
+      return
+    }
     this.#loading = true
     try {
       const [board, fronts, campaigns] = await Promise.all([
@@ -58,6 +63,10 @@ class BoardState {
       this.#fail(err)
     } finally {
       this.#loading = false
+    }
+    if (this.#reloadQueued) {
+      this.#reloadQueued = false
+      await this.load()
     }
   }
 
@@ -86,17 +95,25 @@ class BoardState {
     }
   }
 
-  async createTask(column: ColumnId, title: string): Promise<void> {
+  /** Returns false if the task could not be created (the error is in `error`). */
+  async createTask(column: ColumnId, title: string): Promise<boolean> {
     try {
       const task = await call(api.POST('/tasks', { body: { id: ulid(), title, campaign_id: column } }))
       this.#put(task)
       this.error = null
+      return true
     } catch (err) {
       this.#fail(err)
+      return false
     }
   }
 
-  /** Sends only the given changes, with the version we last saw. */
+  findTask(id: string): Task | undefined {
+    if (!this.board) return undefined
+    return [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)].flat().find((t) => t.id === id)
+  }
+
+  /** Sends only the given changes, with the version we last saw. Returns undefined on failure. */
   async updateTask(task: Task, changes: Changes): Promise<Task | undefined> {
     try {
       const updated = await call(api.PATCH('/tasks/{id}', {

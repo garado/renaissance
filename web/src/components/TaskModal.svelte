@@ -19,6 +19,10 @@
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
   let saving = $state(false)
+  let saveError = $state<string | null>(null)
+  // The version we send. After a conflict it moves to the latest one, so saving again overwrites.
+  // svelte-ignore state_referenced_locally
+  let base = task
 
   const statuses: TaskStatus[] = ['todo', 'started', 'done', 'dropped']
 
@@ -62,8 +66,19 @@
     if ((dueOn || null) !== start.due_on) changes.due_on = dueOn || null
     if (Object.keys(changes).length > 0) {
       saving = true
-      await boardState.updateTask(task, changes)
+      const updated = await boardState.updateTask(base, changes)
       saving = false
+      if (!updated) {
+        // Keep the window open so nothing typed is lost.
+        const latest = boardState.findTask(task.id)
+        if (latest && latest.version !== base.version) {
+          base = latest
+          saveError = 'This task was changed somewhere else. Save again to overwrite those changes, or cancel.'
+        } else {
+          saveError = boardState.error ?? 'Could not save.'
+        }
+        return
+      }
     }
     onClose()
   }
@@ -136,6 +151,8 @@
       <textarea bind:value={notes} rows="6"></textarea>
     </label>
 
+    {#if saveError}<p class="save-error">{saveError}</p>{/if}
+
     <div class="actions">
       <button type="button" class="muted" onclick={() => dialog.close()}>cancel</button>
       <button type="submit" class="save" disabled={saving}>{saving ? 'saving…' : 'save'}</button>
@@ -204,6 +221,8 @@
     line-height: 1.45;
   }
   textarea:focus { border-color: var(--fg); }
+
+  .save-error { color: var(--danger); margin: 0; font-size: 0.85rem; }
 
   .actions {
     display: flex;

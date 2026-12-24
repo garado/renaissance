@@ -63,7 +63,7 @@
     const text = draft.trim()
     if (!text) return
     draft = ''
-    await boardState.createTask(column, text)
+    if (!(await boardState.createTask(column, text))) draft = text // keep what was typed
   }
 </script>
 
