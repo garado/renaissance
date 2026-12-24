@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.local.json
+server/data/
+*.db
+*.db-shm
+*.db-wal
+result

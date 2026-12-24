@@ -1,0 +1,709 @@
+openapi: 3.1.0
+info:
+  title: Renaissance API
+  version: 0.1.0
+  description: |
+    Personal campaign management. Hierarchy: Front > Campaign > Task.
+    Every change is written to the event log in the same transaction.
+
+    Conventions:
+    - IDs are ULIDs. Clients may send the id on create; a repeated create with the
+      same id returns the existing entity (200) instead of a duplicate (201).
+    - Timestamps are UTC ISO 8601. Dates (`scheduled_on`, `due_on`) are local
+      `YYYY-MM-DD` in the server's timezone.
+    - Every PATCH must send the `version` it last saw. If the entity changed since,
+      the server answers 409 with the current entity.
+    - The server sets timestamps, `started_at` / `completed_at`, and event `source`
+      (from the bearer token).
+
+servers:
+  - url: http://localhost:4000
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: fronts
+  - name: campaigns
+  - name: tasks
+  - name: views
+  - name: events
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, now, timezone, today]
+                properties:
+                  ok: { type: boolean }
+                  now: { $ref: '#/components/schemas/Timestamp' }
+                  timezone: { type: string }
+                  today: { $ref: '#/components/schemas/Date' }
+
+  /fronts:
+    get:
+      operationId: listFronts
+      tags: [fronts]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/FrontStatus' }
+      responses:
+        '200':
+          description: Fronts ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Front' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createFront
+      tags: [fronts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FrontCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/FrontExisting' }
+        '201': { $ref: '#/components/responses/FrontOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /fronts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getFront
+      tags: [fronts]
+      responses:
+        '200': { $ref: '#/components/responses/FrontOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateFront
+      tags: [fronts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FrontPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/FrontOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [campaigns]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/CampaignStatus' }
+        - name: front_id
+          in: query
+          description: Primary front only.
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Campaigns ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Campaign' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createCampaign
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/CampaignExisting' }
+        '201': { $ref: '#/components/responses/CampaignOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /campaigns/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getCampaign
+      tags: [campaigns]
+      responses:
+        '200': { $ref: '#/components/responses/CampaignOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateCampaign
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/CampaignOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      parameters:
+        - name: view
+          in: query
+          description: |
+            Shortcut filters. `today`: not done/dropped and scheduled on or before today.
+            `started`: status started. `inbox`: no campaign, not done/dropped.
+          schema: { type: string, enum: [today, started, inbox] }
+        - name: campaign_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/TaskStatus' }
+        - name: scheduled_on
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: Tasks ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskExisting' }
+        '201': { $ref: '#/components/responses/TaskOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getTask
+      tags: [tasks]
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /board:
+    get:
+      operationId: getBoard
+      tags: [views]
+      description: The inbox plus every active campaign, each with its open tasks.
+      parameters:
+        - name: include_done
+          in: query
+          description: Also include done tasks.
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Board
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [inbox, campaigns]
+                properties:
+                  inbox:
+                    type: array
+                    items: { $ref: '#/components/schemas/Task' }
+                  campaigns:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Campaign'
+                        - type: object
+                          required: [tasks]
+                          properties:
+                            tasks:
+                              type: array
+                              items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /slipstream:
+    get:
+      operationId: getSlipstream
+      tags: [views]
+      description: |
+        Past events, plus scheduled tasks and campaign due dates in one time-ordered list, split at `now`.
+        Items have a `kind`; new kinds will be added over time, so clients should skip
+        kinds they don't know.
+      parameters:
+        - name: from
+          in: query
+          description: Start date (inclusive). Default 30 days ago.
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          description: End date (inclusive). Default 30 days ahead.
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: front_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Slipstream
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, today, items]
+                properties:
+                  now: { $ref: '#/components/schemas/Timestamp' }
+                  today: { $ref: '#/components/schemas/Date' }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/SlipstreamItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events:
+    get:
+      operationId: listEvents
+      tags: [events]
+      description: |
+        The event log, oldest first. Poll with `after=<last seq seen>` to follow changes.
+      parameters:
+        - name: after
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Timestamp' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Timestamp' }
+        - name: front_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: campaign_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: entity_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+      responses:
+        '200':
+          description: Events ordered by seq
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Event' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Ulid' }
+
+  responses:
+    FrontOk:
+      description: Front
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Front' }
+    FrontExisting:
+      description: A front with this id already existed; it is returned unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Front' }
+    CampaignOk:
+      description: Campaign
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Campaign' }
+    CampaignExisting:
+      description: A campaign with this id already existed; it is returned unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Campaign' }
+    TaskOk:
+      description: Task
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Task' }
+    TaskExisting:
+      description: A task with this id already existed; it is returned unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Task' }
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: |
+        Version mismatch (`details.current` holds the current entity) or a unique
+        value is already taken.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Ulid:
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    Timestamp:
+      type: string
+      format: date-time
+    Date:
+      type: string
+      format: date
+    Version:
+      type: integer
+      minimum: 1
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [bad_request, unauthorized, not_found, version_conflict, conflict, internal]
+            message: { type: string }
+            details: {}
+
+    FrontStatus:
+      type: string
+      enum: [active, paused]
+    CampaignStatus:
+      type: string
+      enum: [active, next, someday, done, dropped]
+    TaskStatus:
+      type: string
+      enum: [todo, started, done, dropped]
+
+    Front:
+      type: object
+      required: [id, slug, name, description, status, position, last_touched_at,
+                 campaign_counts, version, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/FrontStatus' }
+        position: { type: number }
+        last_touched_at:
+          description: Last progress in this front (task started/done/created, campaign created or status changed).
+          type: [string, 'null']
+          format: date-time
+        campaign_counts:
+          description: Campaigns with this as primary front, by status.
+          type: object
+          required: [active, next, someday, done, dropped]
+          properties:
+            active: { type: integer }
+            next: { type: integer }
+            someday: { type: integer }
+            done: { type: integer }
+            dropped: { type: integer }
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    FrontCreate:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/FrontStatus' }
+        position: { type: number }
+    FrontPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        slug: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/FrontStatus' }
+        position: { type: number }
+
+    Campaign:
+      type: object
+      required: [id, front_id, tag_front_ids, name, description, status, due_on, position,
+                 started_at, completed_at, version, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        front_id: { $ref: '#/components/schemas/Ulid' }
+        tag_front_ids:
+          description: Secondary fronts.
+          type: array
+          items: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/CampaignStatus' }
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+        started_at:
+          type: [string, 'null']
+          format: date-time
+        completed_at:
+          type: [string, 'null']
+          format: date-time
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    CampaignCreate:
+      type: object
+      additionalProperties: false
+      required: [front_id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        front_id: { $ref: '#/components/schemas/Ulid' }
+        tag_front_ids:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/CampaignStatus' }
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+    CampaignPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        front_id: { $ref: '#/components/schemas/Ulid' }
+        tag_front_ids:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/CampaignStatus' }
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+
+    Task:
+      type: object
+      required: [id, campaign_id, title, notes, status, scheduled_on, due_on, position,
+                 started_at, completed_at, version, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id:
+          description: null means the task is in the inbox.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title: { type: string }
+        notes: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        scheduled_on:
+          type: [string, 'null']
+          format: date
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+        started_at:
+          type: [string, 'null']
+          format: date-time
+        completed_at:
+          type: [string, 'null']
+          format: date-time
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id:
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title: { type: string, minLength: 1, maxLength: 500 }
+        notes: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        scheduled_on:
+          type: [string, 'null']
+          format: date
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+    TaskPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        campaign_id:
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        title: { type: string, minLength: 1, maxLength: 500 }
+        notes: { type: [string, 'null'], maxLength: 10000 }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        scheduled_on:
+          type: [string, 'null']
+          format: date
+        due_on:
+          type: [string, 'null']
+          format: date
+        position: { type: number }
+
+    EntityType:
+      type: string
+      enum: [front, campaign, task]
+    EventAction:
+      type: string
+      description: |
+        `created`; `status_changed` (status was among the changes); `moved` (task changed
+        campaign, or campaign changed primary front); `reordered` (only position changed);
+        `updated` (anything else).
+      enum: [created, updated, status_changed, moved, reordered]
+    Event:
+      type: object
+      required: [seq, id, at, source, batch_id, entity_type, entity_id, action,
+                 front_id, campaign_id, data]
+      properties:
+        seq: { type: integer }
+        id: { $ref: '#/components/schemas/Ulid' }
+        at: { $ref: '#/components/schemas/Timestamp' }
+        source:
+          description: Name of the client whose token made the change.
+          type: string
+        batch_id:
+          description: Groups events from one user action.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        entity_type: { $ref: '#/components/schemas/EntityType' }
+        entity_id: { $ref: '#/components/schemas/Ulid' }
+        action: { $ref: '#/components/schemas/EventAction' }
+        front_id:
+          description: Primary front of the entity at the time of the event.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        campaign_id:
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        data:
+          description: |
+            For `created`: the full entity. Otherwise `{ field: [old, new] }`.
+          type: object
+          additionalProperties: true
+
+    SlipstreamItem:
+      oneOf:
+        - $ref: '#/components/schemas/SlipstreamEvent'
+        - $ref: '#/components/schemas/SlipstreamScheduledTask'
+        - $ref: '#/components/schemas/SlipstreamCampaignDue'
+      discriminator:
+        propertyName: kind
+        mapping:
+          event: '#/components/schemas/SlipstreamEvent'
+          scheduled_task: '#/components/schemas/SlipstreamScheduledTask'
+          campaign_due: '#/components/schemas/SlipstreamCampaignDue'
+    SlipstreamEvent:
+      type: object
+      required: [kind, at, event]
+      properties:
+        kind: { type: string, const: event }
+        at: { $ref: '#/components/schemas/Timestamp' }
+        event: { $ref: '#/components/schemas/Event' }
+    SlipstreamScheduledTask:
+      type: object
+      required: [kind, on, task, front_id]
+      properties:
+        kind: { type: string, const: scheduled_task }
+        'on': { $ref: '#/components/schemas/Date' }
+        task: { $ref: '#/components/schemas/Task' }
+        front_id:
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+    SlipstreamCampaignDue:
+      type: object
+      required: [kind, on, campaign]
+      properties:
+        kind: { type: string, const: campaign_due }
+        'on': { $ref: '#/components/schemas/Date' }
+        campaign: { $ref: '#/components/schemas/Campaign' }

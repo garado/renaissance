@@ -1,0 +1,13 @@
+{
+  "fronts": [
+    {
+      "slug": "intellectual",
+      "name": "The intellectual front",
+      "status": "active",
+      "campaigns": [
+        { "name": "Read a history of the Roman Republic", "status": "active", "due_on": "2027-03-31" }
+      ]
+    },
+    { "slug": "financial", "name": "The financial front", "status": "paused" }
+  ]
+}

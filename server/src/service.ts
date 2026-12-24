@@ -1,0 +1,549 @@
+/**
+ * All business logic. Every write goes through here and, in one transaction:
+ * updates the row, appends exactly one event, and (if the change is progress)
+ * updates the front's last_touched_at.
+ */
+import type { components, operations } from './api-types.ts';
+import { type Db, transaction } from './db.ts';
+import { ApiError, badRequest, notFound } from './errors.ts';
+import { type Clock, addDays, iso, localDate, startOfLocalDay, systemClock } from './time.ts';
+import { ulid } from './ulid.ts';
+
+type S = components['schemas'];
+export type Front = S['Front'];
+export type Campaign = S['Campaign'];
+export type Task = S['Task'];
+export type Event = S['Event'];
+export type SlipstreamItem = S['SlipstreamItem'];
+type EntityType = S['EntityType'];
+type EventAction = S['EventAction'];
+
+type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
+
+/** Who is writing, and which user action the write belongs to. */
+export interface WriteCtx {
+  source: string;
+  batchId?: string | null;
+}
+
+export interface Created<T> {
+  entity: T;
+  created: boolean;
+}
+
+type Row = Record<string, unknown>;
+type Changes = Record<string, [unknown, unknown]>;
+
+const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'position'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'due_on', 'position'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'status', 'scheduled_on', 'due_on', 'position'] as const;
+
+const OPEN_TASK = `('todo', 'started')`;
+
+export class Service {
+  readonly db: Db;
+  readonly timezone: string;
+  readonly clock: Clock;
+
+  constructor(db: Db, opts: { timezone: string; clock?: Clock }) {
+    this.db = db;
+    this.timezone = opts.timezone;
+    this.clock = opts.clock ?? systemClock;
+  }
+
+  now(): string {
+    return iso(this.clock.now());
+  }
+
+  today(): string {
+    return localDate(this.clock.now(), this.timezone);
+  }
+
+  // ---------------------------------------------------------------- fronts
+
+  listFronts(q: Query<'listFronts'> = {}): Front[] {
+    const rows = q.status
+      ? this.all('SELECT * FROM fronts WHERE status = ? ORDER BY position, created_at', q.status)
+      : this.all('SELECT * FROM fronts ORDER BY position, created_at');
+    return this.hydrateFronts(rows);
+  }
+
+  getFront(id: string): Front {
+    const row = this.row('fronts', id);
+    if (!row) throw notFound('Front', id);
+    return this.hydrateFronts([row])[0];
+  }
+
+  createFront(input: S['FrontCreate'], ctx: WriteCtx): Created<Front> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('fronts', input.id)) {
+        return { entity: this.getFront(input.id), created: false };
+      }
+      this.assertSlugFree(input.slug);
+      const id = input.id ?? ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO fronts (id, slug, name, description, status, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.slug, input.name, input.description ?? null, input.status ?? 'active',
+        input.position ?? this.nextPosition('SELECT MAX(position) p FROM fronts'), now, now,
+      );
+      const entity = this.getFront(id);
+      this.appendEvent(ctx, 'front', id, 'created', id, null, entity);
+      return { entity, created: true };
+    });
+  }
+
+  updateFront(id: string, patch: S['FrontPatch'], ctx: WriteCtx): Front {
+    return transaction(this.db, () => {
+      const current = this.row('fronts', id);
+      if (!current) throw notFound('Front', id);
+      this.assertVersion(patch.version, current, () => this.getFront(id));
+      const changes = diff(current, patch, FRONT_FIELDS);
+      if (Object.keys(changes).length === 0) return this.getFront(id);
+      if ('slug' in changes) this.assertSlugFree(patch.slug!);
+      this.writeChanges('fronts', id, patch.version, changes);
+      this.appendEvent(ctx, 'front', id, actionFor(changes, null), id, null, changes);
+      return this.getFront(id);
+    });
+  }
+
+  // ------------------------------------------------------------- campaigns
+
+  listCampaigns(q: Query<'listCampaigns'> = {}): Campaign[] {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (q.status) { where.push('c.status = ?'); args.push(q.status); }
+    if (q.front_id) { where.push('c.front_id = ?'); args.push(q.front_id); }
+    return this.hydrateCampaigns(this.all(
+      `SELECT c.* FROM campaigns c JOIN fronts f ON f.id = c.front_id
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY f.position, c.position, c.created_at`,
+      ...args,
+    ));
+  }
+
+  getCampaign(id: string): Campaign {
+    const row = this.row('campaigns', id);
+    if (!row) throw notFound('Campaign', id);
+    return this.hydrateCampaigns([row])[0];
+  }
+
+  createCampaign(input: S['CampaignCreate'], ctx: WriteCtx): Created<Campaign> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('campaigns', input.id)) {
+        return { entity: this.getCampaign(input.id), created: false };
+      }
+      this.assertExists('fronts', input.front_id, 'front_id');
+      const tags = this.normalizeTags(input.tag_front_ids ?? [], input.front_id);
+      const id = input.id ?? ulid();
+      const now = this.now();
+      const status = input.status ?? 'next';
+      this.run(
+        `INSERT INTO campaigns (id, front_id, name, description, status, due_on, position,
+           started_at, completed_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, input.name, input.description ?? null, status, input.due_on ?? null,
+        input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
+        status === 'active' || status === 'done' ? now : null,
+        status === 'done' ? now : null,
+        now, now,
+      );
+      this.setTags(id, tags);
+      const entity = this.getCampaign(id);
+      this.appendEvent(ctx, 'campaign', id, 'created', input.front_id, id, entity);
+      this.touchFront(input.front_id);
+      return { entity, created: true };
+    });
+  }
+
+  updateCampaign(id: string, patch: S['CampaignPatch'], ctx: WriteCtx): Campaign {
+    return transaction(this.db, () => {
+      const current = this.row('campaigns', id);
+      if (!current) throw notFound('Campaign', id);
+      this.assertVersion(patch.version, current, () => this.getCampaign(id));
+      if (patch.front_id !== undefined) this.assertExists('fronts', patch.front_id, 'front_id');
+
+      const changes = diff(current, patch, CAMPAIGN_FIELDS);
+      const frontId = (patch.front_id ?? current.front_id) as string;
+      if ('front_id' in changes && patch.position === undefined) {
+        changes.position = [current.position, this.nextPosition(
+          'SELECT MAX(position) p FROM campaigns WHERE front_id = ?', frontId)];
+      }
+      if ('status' in changes) {
+        Object.assign(changes, campaignStatusStamps(current, patch.status!, this.now()));
+      }
+
+      const oldTags = this.tagsOf(id);
+      const newTags = patch.tag_front_ids !== undefined || 'front_id' in changes
+        ? this.normalizeTags(patch.tag_front_ids ?? oldTags, frontId)
+        : oldTags;
+      const tagsChanged = !sameList(oldTags, newTags);
+      if (tagsChanged) changes.tag_front_ids = [oldTags, newTags];
+
+      if (Object.keys(changes).length === 0) return this.getCampaign(id);
+
+      const { tag_front_ids: _, ...columnChanges } = changes;
+      this.writeChanges('campaigns', id, patch.version, columnChanges);
+      if (tagsChanged) this.setTags(id, newTags);
+      this.appendEvent(ctx, 'campaign', id, actionFor(changes, 'front_id'), frontId, id, changes);
+      if ('status' in changes) this.touchFront(frontId);
+      return this.getCampaign(id);
+    });
+  }
+
+  // ----------------------------------------------------------------- tasks
+
+  listTasks(q: Query<'listTasks'> = {}): Task[] {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    let order = 'position, created_at';
+    switch (q.view) {
+      case 'today':
+        where.push(`status IN ${OPEN_TASK}`, 'scheduled_on <= ?');
+        args.push(this.today());
+        order = 'scheduled_on, position, created_at';
+        break;
+      case 'started':
+        where.push(`status = 'started'`);
+        order = 'started_at, created_at';
+        break;
+      case 'inbox':
+        where.push(`status IN ${OPEN_TASK}`, 'campaign_id IS NULL');
+        break;
+    }
+    if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
+    if (q.status) { where.push('status = ?'); args.push(q.status); }
+    if (q.scheduled_on) { where.push('scheduled_on = ?'); args.push(q.scheduled_on); }
+    return this.all(
+      `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${order}`,
+      ...args,
+    ) as Task[];
+  }
+
+  getTask(id: string): Task {
+    const row = this.row('tasks', id);
+    if (!row) throw notFound('Task', id);
+    return row as Task;
+  }
+
+  createTask(input: S['TaskCreate'], ctx: WriteCtx): Created<Task> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('tasks', input.id)) {
+        return { entity: this.getTask(input.id), created: false };
+      }
+      const campaignId = input.campaign_id ?? null;
+      if (campaignId) this.assertExists('campaigns', campaignId, 'campaign_id');
+      const id = input.id ?? ulid();
+      const now = this.now();
+      const status = input.status ?? 'todo';
+      this.run(
+        `INSERT INTO tasks (id, campaign_id, title, notes, status, scheduled_on, due_on, position,
+           started_at, completed_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, input.title, input.notes ?? null, status,
+        input.scheduled_on ?? null, input.due_on ?? null,
+        input.position ?? this.nextTaskPosition(campaignId),
+        status === 'started' || status === 'done' ? now : null,
+        status === 'done' ? now : null,
+        now, now,
+      );
+      const entity = this.getTask(id);
+      const frontId = this.frontOfCampaign(campaignId);
+      this.appendEvent(ctx, 'task', id, 'created', frontId, campaignId, entity);
+      this.touchFront(frontId);
+      return { entity, created: true };
+    });
+  }
+
+  updateTask(id: string, patch: S['TaskPatch'], ctx: WriteCtx): Task {
+    return transaction(this.db, () => {
+      const current = this.row('tasks', id);
+      if (!current) throw notFound('Task', id);
+      this.assertVersion(patch.version, current, () => this.getTask(id));
+      if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
+
+      const changes = diff(current, patch, TASK_FIELDS);
+      const campaignId = (patch.campaign_id !== undefined ? patch.campaign_id : current.campaign_id) as string | null;
+      if ('campaign_id' in changes && patch.position === undefined) {
+        changes.position = [current.position, this.nextTaskPosition(campaignId)];
+      }
+      if ('status' in changes) {
+        Object.assign(changes, taskStatusStamps(current, patch.status!, this.now()));
+      }
+      if (Object.keys(changes).length === 0) return this.getTask(id);
+
+      this.writeChanges('tasks', id, patch.version, changes);
+      const frontId = this.frontOfCampaign(campaignId);
+      this.appendEvent(ctx, 'task', id, actionFor(changes, 'campaign_id'), frontId, campaignId, changes);
+      if (patch.status === 'started' || patch.status === 'done') {
+        if ('status' in changes) this.touchFront(frontId);
+      }
+      return this.getTask(id);
+    });
+  }
+
+  // ----------------------------------------------------------------- views
+
+  board(q: Query<'getBoard'> = {}) {
+    const statuses = q.include_done ? `('todo', 'started', 'done')` : OPEN_TASK;
+    const inbox = this.all(
+      `SELECT * FROM tasks WHERE campaign_id IS NULL AND status IN ${statuses}
+       ORDER BY position, created_at`,
+    ) as Task[];
+    const campaigns = this.listCampaigns({ status: 'active' });
+    const tasks = this.all(
+      `SELECT t.* FROM tasks t JOIN campaigns c ON c.id = t.campaign_id
+       WHERE c.status = 'active' AND t.status IN ${statuses}
+       ORDER BY t.position, t.created_at`,
+    ) as Task[];
+    const byCampaign = groupBy(tasks, (t) => t.campaign_id!);
+    return {
+      inbox,
+      campaigns: campaigns.map((c) => ({ ...c, tasks: byCampaign.get(c.id) ?? [] })),
+    };
+  }
+
+  slipstream(q: Query<'getSlipstream'> = {}) {
+    const today = this.today();
+    const from = q.from ?? addDays(today, -30);
+    const to = q.to ?? addDays(today, 30);
+    if (from > to) throw badRequest('`from` must not be after `to`');
+
+    const start = iso(startOfLocalDay(from, this.timezone));
+    const end = iso(startOfLocalDay(addDays(to, 1), this.timezone));
+    const front = q.front_id ? 'AND front_id = ?' : '';
+    const frontArgs = q.front_id ? [q.front_id] : [];
+
+    type Keyed = { key: string; item: SlipstreamItem };
+    const items: Keyed[] = [];
+
+    for (const event of this.queryEvents(
+      `SELECT * FROM events WHERE at >= ? AND at < ? ${front} ORDER BY seq`, start, end, ...frontArgs,
+    )) {
+      items.push({ key: event.at, item: { kind: 'event', at: event.at, event } });
+    }
+
+    const dayKey = (date: string) => iso(startOfLocalDay(date, this.timezone));
+    const scheduled = this.all(
+      `SELECT t.*, c.front_id AS _front_id FROM tasks t LEFT JOIN campaigns c ON c.id = t.campaign_id
+       WHERE t.status IN ${OPEN_TASK} AND t.scheduled_on BETWEEN ? AND ?
+       ${q.front_id ? 'AND c.front_id = ?' : ''}
+       ORDER BY t.scheduled_on, t.position`,
+      from, to, ...frontArgs,
+    );
+    for (const { _front_id, ...task } of scheduled) {
+      const on = task.scheduled_on as string;
+      items.push({
+        key: dayKey(on),
+        item: { kind: 'scheduled_task', on, task: task as Task, front_id: (_front_id as string) ?? null },
+      });
+    }
+
+    const due = this.hydrateCampaigns(this.all(
+      `SELECT * FROM campaigns WHERE status NOT IN ('done', 'dropped') AND due_on BETWEEN ? AND ?
+       ${front} ORDER BY due_on, position`,
+      from, to, ...frontArgs,
+    ));
+    for (const campaign of due) {
+      items.push({ key: dayKey(campaign.due_on!), item: { kind: 'campaign_due', on: campaign.due_on!, campaign } });
+    }
+
+    // Stable sort keeps seq order among events with the same timestamp.
+    items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    return { now: this.now(), today, items: items.map((i) => i.item) };
+  }
+
+  listEvents(q: Query<'listEvents'> = {}): Event[] {
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (q.after !== undefined) { where.push('seq > ?'); args.push(q.after); }
+    if (q.from) { where.push('at >= ?'); args.push(new Date(q.from).toISOString()); }
+    if (q.to) { where.push('at <= ?'); args.push(new Date(q.to).toISOString()); }
+    if (q.front_id) { where.push('front_id = ?'); args.push(q.front_id); }
+    if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
+    if (q.entity_id) { where.push('entity_id = ?'); args.push(q.entity_id); }
+    args.push(q.limit ?? 200);
+    return this.queryEvents(
+      `SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq LIMIT ?`,
+      ...args,
+    );
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  private all(sql: string, ...args: unknown[]): Row[] {
+    return this.db.prepare(sql).all(...(args as never[])).map((r) => ({ ...r }));
+  }
+
+  private get(sql: string, ...args: unknown[]): Row | undefined {
+    const r = this.db.prepare(sql).get(...(args as never[]));
+    return r ? { ...r } : undefined;
+  }
+
+  private run(sql: string, ...args: unknown[]): void {
+    this.db.prepare(sql).run(...(args as never[]));
+  }
+
+  private row(table: 'fronts' | 'campaigns' | 'tasks', id: string): Row | undefined {
+    return this.get(`SELECT * FROM ${table} WHERE id = ?`, id);
+  }
+
+  private assertExists(table: 'fronts' | 'campaigns', id: string, field: string): void {
+    if (!this.row(table, id)) throw badRequest(`${field}: ${id} does not exist`);
+  }
+
+  private assertSlugFree(slug: string): void {
+    if (this.get('SELECT 1 FROM fronts WHERE slug = ?', slug)) {
+      throw new ApiError('conflict', `slug "${slug}" is already taken`);
+    }
+  }
+
+  private assertVersion(sent: number, current: Row, load: () => unknown): void {
+    if (sent !== current.version) {
+      throw new ApiError('version_conflict',
+        `version ${sent} is stale; current version is ${current.version}`, { current: load() });
+    }
+  }
+
+  private nextPosition(sql: string, ...args: unknown[]): number {
+    const p = this.get(sql, ...args)?.p as number | null | undefined;
+    return p == null ? 1 : Math.floor(p) + 1;
+  }
+
+  private nextTaskPosition(campaignId: string | null): number {
+    return campaignId
+      ? this.nextPosition('SELECT MAX(position) p FROM tasks WHERE campaign_id = ?', campaignId)
+      : this.nextPosition('SELECT MAX(position) p FROM tasks WHERE campaign_id IS NULL');
+  }
+
+  private writeChanges(table: 'fronts' | 'campaigns' | 'tasks', id: string, version: number, changes: Changes): void {
+    const fields = Object.keys(changes);
+    const sets = fields.map((f) => `${f} = ?`).join(', ');
+    const result = this.db.prepare(
+      `UPDATE ${table} SET ${sets}, version = version + 1, updated_at = ? WHERE id = ? AND version = ?`,
+    ).run(...(fields.map((f) => changes[f][1]) as never[]), this.now(), id, version);
+    // Can't happen inside an IMMEDIATE transaction, but never write silently on a race.
+    if (result.changes !== 1) throw new ApiError('version_conflict', `${table} ${id} changed concurrently`);
+  }
+
+  private appendEvent(
+    ctx: WriteCtx, entityType: EntityType, entityId: string, action: EventAction,
+    frontId: string | null, campaignId: string | null, data: unknown,
+  ): void {
+    this.run(
+      `INSERT INTO events (id, at, source, batch_id, entity_type, entity_id, action, front_id, campaign_id, data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ulid(), this.now(), ctx.source, ctx.batchId ?? null, entityType, entityId, action,
+      frontId, campaignId, JSON.stringify(data),
+    );
+  }
+
+  /** Records progress in a front. Not an edit of the front, so its version is unchanged. */
+  private touchFront(frontId: string | null): void {
+    if (frontId) this.run('UPDATE fronts SET last_touched_at = ? WHERE id = ?', this.now(), frontId);
+  }
+
+  private frontOfCampaign(campaignId: string | null): string | null {
+    if (!campaignId) return null;
+    return (this.get('SELECT front_id FROM campaigns WHERE id = ?', campaignId)?.front_id as string) ?? null;
+  }
+
+  private tagsOf(campaignId: string): string[] {
+    return this.all('SELECT front_id FROM campaign_fronts WHERE campaign_id = ? ORDER BY front_id', campaignId)
+      .map((r) => r.front_id as string);
+  }
+
+  /** Tags are secondary fronts: existing, unique, sorted, and never the primary front. */
+  private normalizeTags(tags: string[], primary: string): string[] {
+    const out = [...new Set(tags)].filter((t) => t !== primary).sort();
+    for (const t of out) this.assertExists('fronts', t, 'tag_front_ids');
+    return out;
+  }
+
+  private setTags(campaignId: string, tags: string[]): void {
+    this.run('DELETE FROM campaign_fronts WHERE campaign_id = ?', campaignId);
+    for (const t of tags) {
+      this.run('INSERT INTO campaign_fronts (campaign_id, front_id) VALUES (?, ?)', campaignId, t);
+    }
+  }
+
+  private hydrateFronts(rows: Row[]): Front[] {
+    const counts = new Map<string, Front['campaign_counts']>();
+    for (const r of this.all('SELECT front_id, status, COUNT(*) n FROM campaigns GROUP BY front_id, status')) {
+      const id = r.front_id as string;
+      if (!counts.has(id)) counts.set(id, { active: 0, next: 0, someday: 0, done: 0, dropped: 0 });
+      counts.get(id)![r.status as keyof Front['campaign_counts']] = r.n as number;
+    }
+    return rows.map((r) => ({
+      ...(r as Omit<Front, 'campaign_counts'>),
+      campaign_counts: counts.get(r.id as string) ?? { active: 0, next: 0, someday: 0, done: 0, dropped: 0 },
+    }));
+  }
+
+  private hydrateCampaigns(rows: Row[]): Campaign[] {
+    const tags = groupBy(
+      this.all('SELECT campaign_id, front_id FROM campaign_fronts ORDER BY front_id'),
+      (r) => r.campaign_id as string,
+    );
+    return rows.map((r) => ({
+      ...(r as Omit<Campaign, 'tag_front_ids'>),
+      tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
+    }));
+  }
+
+  private queryEvents(sql: string, ...args: unknown[]): Event[] {
+    return this.all(sql, ...args).map((r) => ({ ...(r as Event), data: JSON.parse(r.data as string) }));
+  }
+}
+
+// ------------------------------------------------------------------ pure helpers
+
+function diff(current: Row, patch: Record<string, unknown>, fields: readonly string[]): Changes {
+  const changes: Changes = {};
+  for (const f of fields) {
+    if (patch[f] !== undefined && patch[f] !== current[f]) changes[f] = [current[f], patch[f]];
+  }
+  return changes;
+}
+
+function actionFor(changes: Changes, moveField: string | null): EventAction {
+  if ('status' in changes) return 'status_changed';
+  if (moveField && moveField in changes) return 'moved';
+  if (Object.keys(changes).every((k) => k === 'position')) return 'reordered';
+  return 'updated';
+}
+
+function stamp(changes: Changes, current: Row, field: string, value: unknown): void {
+  if (current[field] !== value) changes[field] = [current[field], value];
+}
+
+function taskStatusStamps(current: Row, status: Task['status'], now: string): Changes {
+  const c: Changes = {};
+  if (status === 'todo') { stamp(c, current, 'started_at', null); stamp(c, current, 'completed_at', null); }
+  if (status === 'started') { stamp(c, current, 'started_at', current.started_at ?? now); stamp(c, current, 'completed_at', null); }
+  if (status === 'done') { stamp(c, current, 'started_at', current.started_at ?? now); stamp(c, current, 'completed_at', now); }
+  if (status === 'dropped') stamp(c, current, 'completed_at', null);
+  return c;
+}
+
+function campaignStatusStamps(current: Row, status: Campaign['status'], now: string): Changes {
+  const c: Changes = {};
+  if (status === 'active' || status === 'done') stamp(c, current, 'started_at', current.started_at ?? now);
+  stamp(c, current, 'completed_at', status === 'done' ? now : null);
+  return c;
+}
+
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const it of items) {
+    const k = key(it);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(it);
+  }
+  return m;
+}

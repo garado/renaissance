@@ -1,0 +1,117 @@
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import openapiGlue from 'fastify-openapi-glue';
+import { join } from 'node:path';
+import type { operations } from './api-types.ts';
+import { type Client, clientForToken } from './auth.ts';
+import type { Db } from './db.ts';
+import { ApiError, badRequest } from './errors.ts';
+import { type Created, Service, type WriteCtx } from './service.ts';
+import type { Clock } from './time.ts';
+import { ULID_RE } from './ulid.ts';
+
+export const SPEC_PATH = join(import.meta.dirname, '..', '..', 'api', 'openapi.yaml');
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    client: Client | null;
+  }
+}
+
+type Body<Op extends keyof operations> =
+  operations[Op] extends { requestBody: { content: { 'application/json': infer B } } } ? B : never;
+type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
+type Req = FastifyRequest;
+type Id = { id: string };
+
+export interface AppOptions {
+  db: Db;
+  timezone: string;
+  clock?: Clock;
+  logger?: boolean | object;
+}
+
+export async function buildApp(opts: AppOptions) {
+  const app = Fastify({
+    logger: opts.logger ?? false,
+    // Reject unknown fields instead of silently dropping them.
+    ajv: { customOptions: { removeAdditional: false } },
+  });
+  const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock });
+
+  app.decorateRequest('client', null);
+
+  /** The event source comes from the token, never from the request body. */
+  const ctx = (req: Req): WriteCtx => {
+    const header = req.headers['x-batch-id'];
+    const batchId = typeof header === 'string' ? header : null;
+    if (batchId !== null && !ULID_RE.test(batchId)) throw badRequest('X-Batch-Id must be a ULID');
+    return { source: req.client!.name, batchId };
+  };
+  const created = <T>(reply: FastifyReply, r: Created<T>): T => {
+    reply.code(r.created ? 201 : 200);
+    return r.entity;
+  };
+
+  const handlers = {
+    getHealth: async () => ({
+      ok: true, now: service.now(), timezone: service.timezone, today: service.today(),
+    }),
+
+    listFronts: async (req: Req) => service.listFronts(req.query as Query<'listFronts'>),
+    createFront: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createFront(req.body as Body<'createFront'>, ctx(req))),
+    getFront: async (req: Req) => service.getFront((req.params as Id).id),
+    updateFront: async (req: Req) =>
+      service.updateFront((req.params as Id).id, req.body as Body<'updateFront'>, ctx(req)),
+
+    listCampaigns: async (req: Req) => service.listCampaigns(req.query as Query<'listCampaigns'>),
+    createCampaign: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createCampaign(req.body as Body<'createCampaign'>, ctx(req))),
+    getCampaign: async (req: Req) => service.getCampaign((req.params as Id).id),
+    updateCampaign: async (req: Req) =>
+      service.updateCampaign((req.params as Id).id, req.body as Body<'updateCampaign'>, ctx(req)),
+
+    listTasks: async (req: Req) => service.listTasks(req.query as Query<'listTasks'>),
+    createTask: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createTask(req.body as Body<'createTask'>, ctx(req))),
+    getTask: async (req: Req) => service.getTask((req.params as Id).id),
+    updateTask: async (req: Req) =>
+      service.updateTask((req.params as Id).id, req.body as Body<'updateTask'>, ctx(req)),
+
+    getBoard: async (req: Req) => service.board(req.query as Query<'getBoard'>),
+    getSlipstream: async (req: Req) => service.slipstream(req.query as Query<'getSlipstream'>),
+    listEvents: async (req: Req) => service.listEvents(req.query as Query<'listEvents'>),
+  } satisfies Record<keyof operations, (req: Req, reply: FastifyReply) => Promise<unknown>>;
+
+  const securityHandlers = {
+    bearerAuth: async (req: Req) => {
+      const match = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
+      const client = match ? clientForToken(opts.db, match[1]) : null;
+      if (!client) throw new ApiError('unauthorized', 'Missing or invalid bearer token');
+      req.client = client;
+    },
+  };
+
+  app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
+    if (err instanceof ApiError) {
+      return reply.code(err.status).send({ error: { code: err.code, message: err.message, details: err.details } });
+    }
+    if (err.validation) {
+      return reply.code(400).send({ error: { code: 'bad_request', message: err.message, details: err.validation } });
+    }
+    if (err.statusCode === 401) {
+      return reply.code(401).send({ error: { code: 'unauthorized', message: 'Missing or invalid bearer token' } });
+    }
+    if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
+      return reply.code(err.statusCode).send({ error: { code: 'bad_request', message: err.message } });
+    }
+    req.log.error(err);
+    return reply.code(500).send({ error: { code: 'internal', message: 'Internal server error' } });
+  });
+
+  app.setNotFoundHandler((req, reply) =>
+    reply.code(404).send({ error: { code: 'not_found', message: `No route ${req.method} ${req.url}` } }));
+
+  await app.register(openapiGlue, { specification: SPEC_PATH, serviceHandlers: handlers, securityHandlers });
+  return app;
+}

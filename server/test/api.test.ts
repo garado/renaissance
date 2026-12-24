@@ -1,0 +1,410 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { setup } from './helpers.ts';
+
+describe('auth', () => {
+  test('health needs no token and reports the server timezone and today', async () => {
+    const { app } = await setup();
+    const res = await app.inject({ url: '/health' });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(
+      { tz: res.json().timezone, today: res.json().today },
+      { tz: 'America/Los_Angeles', today: '2026-12-23' },
+    );
+  });
+
+  test('missing or wrong token is 401 with the error shape', async () => {
+    const { app } = await setup();
+    for (const authorization of [undefined, 'Bearer nope', 'Basic abc']) {
+      const res = await app.inject({ url: '/fronts', headers: authorization ? { authorization } : {} });
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.json().error.code, 'unauthorized');
+    }
+  });
+
+  test('event source comes from the token', async () => {
+    const { req, app, phoneToken, lastEvent } = await setup();
+    await req('POST', '/tasks', { title: 'from web' });
+    assert.equal((await lastEvent()).source, 'test');
+    await app.inject({
+      method: 'POST', url: '/tasks', payload: { title: 'from phone' },
+      headers: { authorization: `Bearer ${phoneToken}` },
+    });
+    assert.equal((await lastEvent()).source, 'phone');
+  });
+});
+
+describe('validation', () => {
+  test('unknown fields, bad enums, bad dates and bad ids are 400', async () => {
+    const { req, front } = await setup();
+    const f = await front();
+    const cases: [string, string, object][] = [
+      ['POST', '/fronts', { slug: 'x', name: 'X', color: 'red' }],
+      ['POST', '/fronts', { slug: 'Not A Slug', name: 'X' }],
+      ['POST', '/campaigns', { front_id: f.id, name: 'X', status: 'paused' }],
+      ['POST', '/tasks', { title: 'X', scheduled_on: '2026-13-45' }],
+      ['POST', '/tasks', { title: 'X', id: 'not-a-ulid' }],
+      ['POST', '/tasks', { title: '' }],
+      ['PATCH', `/fronts/${f.id}`, { name: 'no version' }],
+    ];
+    for (const [method, url, body] of cases) {
+      const res = await req(method, url, body);
+      assert.equal(res.status, 400, `${method} ${url} ${JSON.stringify(body)}`);
+      assert.equal(res.body.error.code, 'bad_request');
+    }
+  });
+
+  test('references to missing fronts or campaigns are 400', async () => {
+    const { req } = await setup();
+    const missing = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    assert.equal((await req('POST', '/campaigns', { front_id: missing, name: 'X' })).status, 400);
+    assert.equal((await req('POST', '/tasks', { title: 'X', campaign_id: missing })).status, 400);
+  });
+
+  test('unknown ids are 404, unknown routes are 404', async () => {
+    const { req } = await setup();
+    assert.equal((await req('GET', '/tasks/01ARZ3NDEKTSV4RRFFQ69G5FAV')).status, 404);
+    assert.equal((await req('GET', '/nope')).status, 404);
+  });
+
+  test('X-Batch-Id must be a ULID and is stored on the event', async () => {
+    const { req, lastEvent } = await setup();
+    assert.equal((await req('POST', '/tasks', { title: 'X' }, { 'x-batch-id': 'nope' })).status, 400);
+    const batch = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    await req('POST', '/tasks', { title: 'X' }, { 'x-batch-id': batch });
+    assert.equal((await lastEvent()).batch_id, batch);
+  });
+});
+
+describe('events', () => {
+  test('every write appends exactly one event, in the same transaction', async () => {
+    const { req, eventCount, front, campaign, task } = await setup();
+    const f = await front();
+    assert.equal(eventCount(), 1);
+    const c = await campaign(f.id);
+    assert.equal(eventCount(), 2);
+    const t = await task({ campaign_id: c.id });
+    assert.equal(eventCount(), 3);
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, status: 'started', title: 'Renamed' });
+    assert.equal(eventCount(), 4);
+    await req('PATCH', `/campaigns/${c.id}`, { version: 1, name: 'The Great War' });
+    assert.equal(eventCount(), 5);
+    await req('PATCH', `/fronts/${f.id}`, { version: 1, status: 'paused' });
+    assert.equal(eventCount(), 6);
+  });
+
+  test('failed writes leave no event and no change', async () => {
+    const { req, eventCount, front, task } = await setup();
+    const f = await front();
+    const t = await task();
+    const before = eventCount();
+    assert.equal((await req('POST', '/fronts', { slug: 'intellectual', name: 'dup' })).status, 409);
+    assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: 7, title: 'stale' })).status, 409);
+    assert.equal((await req('PATCH', `/fronts/${f.id}`, { version: 1, status: 'bogus' })).status, 400);
+    assert.equal(eventCount(), before);
+    assert.equal((await req('GET', `/tasks/${t.id}`)).body.title, t.title);
+  });
+
+  test('a no-op patch writes no event and keeps the version', async () => {
+    const { req, eventCount, task } = await setup();
+    const t = await task();
+    const before = eventCount();
+    const res = await req('PATCH', `/tasks/${t.id}`, { version: 1, title: t.title });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.version, 1);
+    assert.equal(eventCount(), before);
+  });
+
+  test('created events hold the entity; updates hold [old, new] diffs', async () => {
+    const { req, lastEvent, task } = await setup();
+    const t = await task();
+    const created = await lastEvent();
+    assert.equal(created.action, 'created');
+    assert.equal(created.data.title, t.title);
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, title: 'New title' });
+    const updated = await lastEvent();
+    assert.equal(updated.action, 'updated');
+    assert.deepEqual(updated.data, { title: [t.title, 'New title'] });
+  });
+
+  test('actions: status_changed, moved, reordered', async () => {
+    const { req, lastEvent, front, campaign, task } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const t = await task();
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, position: 5.5 });
+    assert.equal((await lastEvent()).action, 'reordered');
+    await req('PATCH', `/tasks/${t.id}`, { version: 2, campaign_id: c.id });
+    const moved = await lastEvent();
+    assert.equal(moved.action, 'moved');
+    assert.deepEqual(moved.data.campaign_id, [null, c.id]);
+    assert.equal(moved.front_id, f.id);
+    await req('PATCH', `/tasks/${t.id}`, { version: 3, status: 'done', title: 'and renamed' });
+    assert.equal((await lastEvent()).action, 'status_changed');
+  });
+
+  test('events are append-only at the database level', async () => {
+    const { db, task } = await setup();
+    await task();
+    assert.throws(() => db.exec(`UPDATE events SET source = 'x'`), /append-only/);
+    assert.throws(() => db.exec('DELETE FROM events'), /append-only/);
+  });
+
+  test('GET /events?after= follows new changes by seq', async () => {
+    const { req, task } = await setup();
+    await task();
+    const all = (await req('GET', '/events')).body;
+    const last = all.at(-1).seq;
+    assert.deepEqual((await req('GET', `/events?after=${last}`)).body, []);
+    await task({ title: 'another' });
+    const next = (await req('GET', `/events?after=${last}`)).body;
+    assert.equal(next.length, 1);
+    assert.equal(next[0].seq, last + 1);
+  });
+});
+
+describe('idempotent creates and versions', () => {
+  test('re-sending a create with the same id returns 200 and the original', async () => {
+    const { req, eventCount } = await setup();
+    const id = '01MAKDNK72ZMMNS8MGA284MSAH';
+    const first = await req('POST', '/tasks', { id, title: 'Captured on the phone' });
+    assert.equal(first.status, 201);
+    const before = eventCount();
+    const retry = await req('POST', '/tasks', { id, title: 'Captured on the phone' });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.body, first.body);
+    assert.equal(eventCount(), before);
+  });
+
+  test('stale version is 409 with the current entity in details', async () => {
+    const { req, task } = await setup();
+    const t = await task();
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, title: 'web edit' });
+    const res = await req('PATCH', `/tasks/${t.id}`, { version: 1, status: 'done' });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'version_conflict');
+    assert.equal(res.body.error.details.current.title, 'web edit');
+    assert.equal(res.body.error.details.current.version, 2);
+  });
+});
+
+describe('status rules', () => {
+  test('task timestamps follow status', async () => {
+    const { req, clock, task } = await setup();
+    const t = await task();
+    assert.equal(t.started_at, null);
+    clock.advance(10);
+    const started = (await req('PATCH', `/tasks/${t.id}`, { version: 1, status: 'started' })).body;
+    assert.equal(started.started_at, '2026-12-23T18:10:00.000Z');
+    clock.advance(10);
+    const done = (await req('PATCH', `/tasks/${t.id}`, { version: 2, status: 'done' })).body;
+    assert.equal(done.started_at, '2026-12-23T18:10:00.000Z');
+    assert.equal(done.completed_at, '2026-12-23T18:20:00.000Z');
+    const reopened = (await req('PATCH', `/tasks/${t.id}`, { version: 3, status: 'todo' })).body;
+    assert.equal(reopened.started_at, null);
+    assert.equal(reopened.completed_at, null);
+  });
+
+  test('campaign timestamps follow status', async () => {
+    const { req, front, campaign } = await setup();
+    const f = await front();
+    const c = await campaign(f.id, { status: 'next' });
+    assert.equal(c.started_at, null);
+    const active = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, status: 'active' })).body;
+    assert.ok(active.started_at);
+    const done = (await req('PATCH', `/campaigns/${c.id}`, { version: 2, status: 'done' })).body;
+    assert.ok(done.completed_at);
+    assert.equal(done.started_at, active.started_at);
+  });
+});
+
+describe('fronts: last touched counts only progress', () => {
+  test('progress touches the front; edits do not', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const f = await front();
+    assert.equal(f.last_touched_at, null);
+    const touched = async () => (await req('GET', `/fronts/${f.id}`)).body.last_touched_at;
+
+    clock.set('2026-12-23T19:00:00.000Z');
+    const c = await campaign(f.id, { status: 'next' });
+    assert.equal(await touched(), '2026-12-23T19:00:00.000Z', 'campaign created');
+
+    clock.set('2026-12-23T20:00:00.000Z');
+    await req('PATCH', `/campaigns/${c.id}`, { version: 1, name: 'Renamed' });
+    await req('PATCH', `/fronts/${f.id}`, { version: 1, description: 'edited' });
+    assert.equal(await touched(), '2026-12-23T19:00:00.000Z', 'renames are not progress');
+
+    const t = await task({ campaign_id: c.id });
+    assert.equal(await touched(), '2026-12-23T20:00:00.000Z', 'task created');
+
+    clock.set('2026-12-23T21:00:00.000Z');
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, title: 'Renamed task' });
+    await req('PATCH', `/tasks/${t.id}`, { version: 2, status: 'dropped' });
+    assert.equal(await touched(), '2026-12-23T20:00:00.000Z', 'rename and drop are not progress');
+
+    await req('PATCH', `/tasks/${t.id}`, { version: 3, status: 'done' });
+    assert.equal(await touched(), '2026-12-23T21:00:00.000Z', 'task done');
+  });
+
+  test('touching a front does not bump its version', async () => {
+    const { req, front, campaign } = await setup();
+    const f = await front();
+    await campaign(f.id);
+    const after = (await req('GET', `/fronts/${f.id}`)).body;
+    assert.equal(after.version, 1);
+    assert.equal(after.campaign_counts.active, 1);
+  });
+
+  test('slugs are unique', async () => {
+    const { req, front } = await setup();
+    const a = await front('a');
+    await front('b');
+    const res = await req('PATCH', `/fronts/${a.id}`, { version: 1, slug: 'b' });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'conflict');
+  });
+});
+
+describe('campaigns', () => {
+  test('tags are secondary fronts and never include the primary', async () => {
+    const { req, front, campaign } = await setup();
+    const a = await front('a');
+    const b = await front('b');
+    const c = await campaign(a.id, { tag_front_ids: [b.id, a.id] });
+    assert.deepEqual(c.tag_front_ids, [b.id]);
+    // Moving the primary front onto a tag removes that tag.
+    const moved = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, front_id: b.id })).body;
+    assert.equal(moved.front_id, b.id);
+    assert.deepEqual(moved.tag_front_ids, []);
+    const ev = (await req('GET', `/events?entity_id=${c.id}`)).body.at(-1);
+    assert.equal(ev.action, 'moved');
+    assert.deepEqual(ev.data.tag_front_ids, [[b.id], []]);
+  });
+
+  test('list filters by status and front', async () => {
+    const { req, front, campaign } = await setup();
+    const a = await front('a');
+    const b = await front('b');
+    await campaign(a.id, { name: 'A1' });
+    await campaign(a.id, { name: 'A2', status: 'someday' });
+    await campaign(b.id, { name: 'B1' });
+    assert.deepEqual((await req('GET', `/campaigns?front_id=${a.id}`)).body.map((c: any) => c.name), ['A1', 'A2']);
+    assert.deepEqual((await req('GET', '/campaigns?status=active')).body.map((c: any) => c.name), ['A1', 'B1']);
+  });
+});
+
+describe('views', () => {
+  test('today, started and inbox', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    await task({ title: 'overdue', campaign_id: c.id, scheduled_on: '2026-12-20' });
+    await task({ title: 'today', scheduled_on: '2026-12-23' });
+    await task({ title: 'tomorrow', scheduled_on: '2026-12-24' });
+    await task({ title: 'done today', scheduled_on: '2026-12-23', status: 'done' });
+    await task({ title: 'started', campaign_id: c.id, status: 'started' });
+    const titles = async (url: string) => (await req('GET', url)).body.map((t: any) => t.title);
+    assert.deepEqual(await titles('/tasks?view=today'), ['overdue', 'today']);
+    assert.deepEqual(await titles('/tasks?view=started'), ['started']);
+    assert.deepEqual(await titles('/tasks?view=inbox'), ['today', 'tomorrow']);
+  });
+
+  test('"today" uses the server timezone, not UTC', async () => {
+    const { req, clock, task } = await setup();
+    await task({ title: 'the 24th', scheduled_on: '2026-12-24' });
+    clock.set('2026-12-24T07:00:00.000Z'); // 23:00 on the 23rd in Pacific time
+    assert.deepEqual((await req('GET', '/tasks?view=today')).body, []);
+    clock.set('2026-12-24T08:00:00.000Z'); // midnight Pacific
+    assert.equal((await req('GET', '/tasks?view=today')).body.length, 1);
+  });
+
+  test('board: inbox plus active campaigns with open tasks', async () => {
+    const { req, front, campaign, task } = await setup();
+    const f = await front();
+    const active = await campaign(f.id, { name: 'Active' });
+    await campaign(f.id, { name: 'Someday', status: 'someday' });
+    await task({ title: 'in inbox' });
+    await task({ title: 'open', campaign_id: active.id });
+    await task({ title: 'finished', campaign_id: active.id, status: 'done' });
+    await task({ title: 'dropped', campaign_id: active.id, status: 'dropped' });
+
+    const board = (await req('GET', '/board')).body;
+    assert.deepEqual(board.inbox.map((t: any) => t.title), ['in inbox']);
+    assert.deepEqual(board.campaigns.map((c: any) => c.name), ['Active']);
+    assert.deepEqual(board.campaigns[0].tasks.map((t: any) => t.title), ['open']);
+
+    const withDone = (await req('GET', '/board?include_done=true')).body;
+    assert.deepEqual(withDone.campaigns[0].tasks.map((t: any) => t.title), ['open', 'finished']);
+  });
+
+  test('new tasks go to the end of their column; moved tasks too', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const a = await task({ title: 'a', campaign_id: c.id });
+    const b = await task({ title: 'b', campaign_id: c.id });
+    const x = await task({ title: 'x' });
+    assert.ok(b.position > a.position);
+    const moved = (await req('PATCH', `/tasks/${x.id}`, { version: 1, campaign_id: c.id })).body;
+    assert.ok(moved.position > b.position);
+  });
+
+  test('slipstream: past events, scheduled tasks and campaign due dates in time order', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    clock.set('2026-12-20T18:00:00.000Z');
+    const f = await front();
+    const c = await campaign(f.id, { due_on: '2026-12-31' });
+    clock.set('2026-12-23T18:00:00.000Z');
+    await task({ title: 'next week', campaign_id: c.id, scheduled_on: '2026-12-28' });
+    await task({ title: 'unscheduled' });
+    await task({ title: 'done', scheduled_on: '2026-12-26', status: 'done' });
+
+    const s = (await req('GET', '/slipstream?from=2026-12-01&to=2027-01-31')).body;
+    assert.equal(s.today, '2026-12-23');
+    const summary = s.items.map((i: any) =>
+      i.kind === 'event' ? `event:${i.event.entity_type}:${i.event.action}`
+        : i.kind === 'scheduled_task' ? `task:${i.task.title}@${i.on}`
+          : `due:${i.campaign.name}@${i.on}`);
+    assert.deepEqual(summary, [
+      'event:front:created', 'event:campaign:created',
+      'event:task:created', 'event:task:created', 'event:task:created',
+      'task:next week@2026-12-28', 'due:World War I@2026-12-31',
+    ]);
+    const scheduled = s.items.find((i: any) => i.kind === 'scheduled_task');
+    assert.equal(scheduled.front_id, f.id);
+  });
+
+  test('slipstream filters by front and rejects from > to', async () => {
+    const { req, front, campaign } = await setup();
+    const a = await front('a');
+    const b = await front('b');
+    await campaign(b.id, { due_on: '2026-12-31' });
+    const s = (await req('GET', `/slipstream?front_id=${a.id}`)).body;
+    assert.deepEqual(s.items.map((i: any) => i.kind), ['event']);
+    assert.equal((await req('GET', '/slipstream?from=2027-01-02&to=2027-01-01')).status, 400);
+  });
+});
+
+describe('transactions', () => {
+  test('a failing COMMIT rolls back and leaves later transactions working', async () => {
+    const { openDb, transaction } = await import('../src/db.ts');
+    const db = openDb(':memory:');
+    db.exec('CREATE TABLE t (x INTEGER); CREATE TABLE p (id INTEGER PRIMARY KEY);');
+    db.exec('CREATE TABLE c (p INTEGER REFERENCES p (id) DEFERRABLE INITIALLY DEFERRED)');
+    // A deferred foreign-key failure only shows up at COMMIT.
+    assert.throws(() => transaction(db, () => db.exec('INSERT INTO c VALUES (42)')));
+    assert.equal(db.isTransaction, false);
+    transaction(db, () => transaction(db, () => db.exec('INSERT INTO t VALUES (1)')));
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM t').get()!.n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM c').get()!.n, 0);
+  });
+
+  test('a failing inner savepoint rolls back only the inner part', async () => {
+    const { openDb, transaction } = await import('../src/db.ts');
+    const db = openDb(':memory:');
+    db.exec('CREATE TABLE t (x INTEGER)');
+    transaction(db, () => {
+      db.exec('INSERT INTO t VALUES (1)');
+      assert.throws(() => transaction(db, () => { db.exec('INSERT INTO t VALUES (2)'); throw new Error('inner'); }));
+    });
+    assert.deepEqual(db.prepare('SELECT x FROM t').all().map((r) => r.x), [1]);
+  });
+});
