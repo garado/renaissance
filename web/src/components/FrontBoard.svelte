@@ -5,8 +5,8 @@
   import CampaignLane from './CampaignLane.svelte'
 
   let {
-    front, onEditFront, onEditCampaign,
-  }: { front: Front; onEditFront: () => void; onEditCampaign: (c: Campaign) => void } = $props()
+    front, onEditFront, onEditCampaign, layout = 'board',
+  }: { front: Front; onEditFront: () => void; onEditCampaign: (c: Campaign) => void; layout?: string } = $props()
 </script>
 
 <section class={['front', { paused: front.status === 'paused' }]}>
@@ -21,7 +21,7 @@
     </span>
   </header>
 
-  <div class="lanes">
+  <div class={['lanes', layout]}>
     {#each LANES as status (status)}
       <CampaignLane {front} {status} onOpen={onEditCampaign} />
     {/each}
@@ -70,5 +70,10 @@
   }
   @media (max-width: 48rem) {
     .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* List view: lanes stacked, at a readable width. */
+  .lanes.list {
+    grid-template-columns: minmax(0, 40rem);
+    gap: 0.75rem;
   }
 </style>

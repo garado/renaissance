@@ -2,6 +2,7 @@
   import type { Campaign, Front } from '../lib/api'
   import { frontsState } from '../lib/fronts.svelte'
   import { byOldest, byRecent, byText, Sort } from '../lib/sort.svelte'
+  import { Choice } from '../lib/choice.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import FrontBoard from '../components/FrontBoard.svelte'
   import FrontModal from '../components/FrontModal.svelte'
@@ -12,6 +13,12 @@
     byRecent((f) => f.last_touched_at, 'last touched', 'touched'),
     byOldest((f) => f.last_touched_at, 'stalest', 'stalest'),
   ], 'touched')
+
+  /** Board: lanes side by side. List: lanes stacked. */
+  const view = new Choice('view.fronts', [
+    { id: 'board', label: 'board' },
+    { id: 'list', label: 'list' },
+  ])
 
   const visible = $derived(
     sort.apply(frontsState.fronts.filter((f) => frontsState.includePaused || f.status === 'active')),
@@ -29,7 +36,10 @@
 </script>
 
 <div class="bar">
-  <ChoiceControl label="sort" choice={sort} />
+  <div class="controls">
+    <ChoiceControl label="view" choice={view} />
+    <ChoiceControl label="sort" choice={sort} />
+  </div>
   <div class="controls">
     <span class="muted count">{#if frontsState.loaded}{activeCount} active fronts{/if}</span>
     <button class={{ active: frontsState.includePaused }} onclick={() => (frontsState.includePaused = !frontsState.includePaused)}>show paused</button>
@@ -46,7 +56,7 @@
 {#if frontsState.loaded}
   <div class="fronts">
     {#each visible as front (front.id)}
-      <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
+      <FrontBoard {front} layout={view.current} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
     {/each}
   </div>
 {:else if !frontsState.error}
