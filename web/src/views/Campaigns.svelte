@@ -1,8 +1,24 @@
 <script lang="ts">
-  import type { Task } from '../lib/api'
+  import type { Board, Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import CampaignColumn from '../components/CampaignColumn.svelte'
   import TaskModal from '../components/TaskModal.svelte'
+  import SortControl from '../components/SortControl.svelte'
+  import { byRecent, byText, Sort } from '../lib/sort.svelte'
+
+  type BoardCampaign = Board['campaigns'][number]
+
+  /** Latest change to the campaign or any of its tasks. */
+  const lastActivity = (c: BoardCampaign) =>
+    c.tasks.reduce((latest, t) => (t.updated_at > latest ? t.updated_at : latest), c.updated_at)
+
+  const sort = new Sort<BoardCampaign>('campaigns', [
+    byText((c) => c.name),
+    byRecent((c) => c.created_at, 'newest', 'newest'),
+    byRecent(lastActivity, 'last updated', 'updated'),
+  ], 'updated')
+
+  const campaigns = $derived(boardState.board ? sort.apply(boardState.board.campaigns) : [])
 
   let editing = $state<Task | null>(null)
 
@@ -14,12 +30,15 @@
 </script>
 
 <div class="bar">
-  <span class="muted count">
-    {#if boardState.board}
-      {boardState.board.campaigns.length} active campaigns
-    {/if}
-  </span>
-  <button class={{ active: boardState.includeDone }} onclick={() => boardState.toggleDone()}>show done</button>
+  <SortControl {sort} />
+  <div class="controls">
+    <span class="muted count">
+      {#if boardState.board}
+        {boardState.board.campaigns.length} active campaigns
+      {/if}
+    </span>
+    <button class={{ active: boardState.includeDone }} onclick={() => boardState.toggleDone()}>show done</button>
+  </div>
 </div>
 
 {#if boardState.error}
@@ -32,7 +51,7 @@
 {#if boardState.board}
   <div class="columns">
     <CampaignColumn column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
-    {#each boardState.board.campaigns as campaign (campaign.id)}
+    {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
@@ -56,6 +75,12 @@
     justify-content: space-between;
     align-items: baseline;
     margin-bottom: 1.5rem;
+  }
+  .controls {
+    display: flex;
+    align-items: baseline;
+    gap: 2rem;
+    flex-wrap: wrap;
   }
   .count { font-variant-numeric: tabular-nums; }
 
