@@ -67,7 +67,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.45rem 0.1rem;
+    padding: 0.25rem 0.1rem;
     cursor: grab;
   }
   .row.dragging { opacity: 0.35; }
@@ -75,7 +75,7 @@
   .mark {
     flex: none;
     display: flex;
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
   }
 
   .body {
@@ -84,7 +84,7 @@
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.05rem;
     line-height: 1.35;
     cursor: pointer;
   }

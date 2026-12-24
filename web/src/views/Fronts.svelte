@@ -5,7 +5,7 @@
   import CampaignModal from '../components/CampaignModal.svelte'
   import FrontBoard from '../components/FrontBoard.svelte'
   import FrontModal from '../components/FrontModal.svelte'
-  import SortControl from '../components/SortControl.svelte'
+  import ChoiceControl from '../components/ChoiceControl.svelte'
 
   const sort = new Sort<Front>('fronts', [
     byText((f) => f.name),
@@ -29,7 +29,7 @@
 </script>
 
 <div class="bar">
-  <SortControl {sort} />
+  <ChoiceControl label="sort" choice={sort} />
   <div class="controls">
     <span class="muted count">{#if frontsState.loaded}{activeCount} active fronts{/if}</span>
     <button class={{ active: frontsState.includePaused }} onclick={() => (frontsState.includePaused = !frontsState.includePaused)}>show paused</button>

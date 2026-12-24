@@ -3,7 +3,8 @@
   import { boardState } from '../lib/board.svelte'
   import CampaignColumn from '../components/CampaignColumn.svelte'
   import TaskModal from '../components/TaskModal.svelte'
-  import SortControl from '../components/SortControl.svelte'
+  import ChoiceControl from '../components/ChoiceControl.svelte'
+  import { Choice } from '../lib/choice.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
 
   type BoardCampaign = Board['campaigns'][number]
@@ -18,6 +19,12 @@
     byRecent(lastActivity, 'last updated', 'updated'),
   ], 'updated')
 
+  /** Board (kanban columns), or campaigns stacked in one list. */
+  const view = new Choice('view.campaigns', [
+    { id: 'board', label: 'board' },
+    { id: 'list', label: 'list' },
+  ])
+
   const campaigns = $derived(boardState.board ? sort.apply(boardState.board.campaigns) : [])
 
   let editing = $state<Task | null>(null)
@@ -30,7 +37,10 @@
 </script>
 
 <div class="bar">
-  <SortControl {sort} />
+  <div class="controls">
+    <ChoiceControl label="view" choice={view} />
+    <ChoiceControl label="sort" choice={sort} />
+  </div>
   <div class="controls">
     <span class="muted count">
       {#if boardState.board}
@@ -49,12 +59,13 @@
 {/if}
 
 {#if boardState.board}
-  <div class="columns">
-    <CampaignColumn column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+  <div class={['columns', view.current]}>
+    <CampaignColumn column={null} title="inbox" layout={view.current} tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
+        layout={view.current}
         {campaign}
         tasks={campaign.tasks}
         onOpen={(t) => (editing = t)}
@@ -82,6 +93,15 @@
     gap: 2rem;
     flex-wrap: wrap;
   }
+  /* List view: one campaign under another, at a readable width. */
+  .columns.list {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 40rem);
+    gap: 1.25rem;
+    overflow-x: visible;
+  }
+
   .count { font-variant-numeric: tabular-nums; }
 
   .error {
@@ -99,7 +119,7 @@
     grid-auto-columns: 17rem;
     justify-content: start;
     align-items: start;
-    gap: 2.5rem;
+    gap: 1.75rem;
     overflow-x: auto;
     padding-bottom: 1.5rem;
     scrollbar-width: thin;

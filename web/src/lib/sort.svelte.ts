@@ -1,9 +1,7 @@
-import { load, save } from './storage'
+import { Choice, type ChoiceOption } from './choice.svelte'
 
 /** One way to sort a list. */
-export interface SortOption<T> {
-  id: string
-  label: string
+export interface SortOption<T> extends ChoiceOption {
   compare: (a: T, b: T) => number
 }
 
@@ -13,29 +11,16 @@ export interface SortOption<T> {
  *
  *   const sort = new Sort('campaigns', [byName, byNewest, byUpdated], 'updated')
  *   const sorted = $derived(sort.apply(items))
- *   <SortControl {sort} />
+ *   <ChoiceControl label="sort" choice={sort} />
  */
-export class Sort<T> {
-  readonly options: SortOption<T>[]
-  readonly #key: string
-  current = $state('')
-
-  constructor(page: string, options: SortOption<T>[], defaultId: string = options[0].id) {
-    this.options = options
-    this.#key = `renaissance.sort.${page}`
-    const saved = load(this.#key)
-    this.current = options.some((o) => o.id === saved) ? saved! : defaultId
-  }
-
-  set(id: string): void {
-    this.current = id
-    save(this.#key, id)
+export class Sort<T> extends Choice<SortOption<T>> {
+  constructor(page: string, options: SortOption<T>[], defaultId?: string) {
+    super(`sort.${page}`, options, defaultId)
   }
 
   /** A sorted copy; the input is not changed. Ties keep their original order. */
   apply(items: readonly T[]): T[] {
-    const option = this.options.find((o) => o.id === this.current) ?? this.options[0]
-    return [...items].sort(option.compare)
+    return [...items].sort(this.option.compare)
   }
 }
 

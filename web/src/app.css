@@ -51,6 +51,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: #ebe2c5;
+  color: #1a1a1a; /* dark text stays readable on the light highlight, in both themes */
+}
+
 a { color: inherit; }
 
 button {

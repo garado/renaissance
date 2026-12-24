@@ -7,10 +7,11 @@
   import TaskRow from './TaskRow.svelte'
 
   let {
-    column, title, campaign = null, tasks, onOpen,
+    column, title, campaign = null, tasks, onOpen, layout = 'board',
   }: {
     column: ColumnId
     title: string
+    layout?: string
     campaign?: Campaign | null
     tasks: Task[]
     onOpen: (task: Task) => void
@@ -57,7 +58,7 @@
   }
 </script>
 
-<section class={['column', { target: isTarget }]}>
+<section class={['column', layout, { target: isTarget }]}>
   <header>
     <h2>{title}</h2>
     {#if fronts.length > 0}
@@ -106,8 +107,15 @@
   header {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    padding-bottom: 0.6rem;
+    gap: 0.4rem;
+    padding-bottom: 0.35rem;
+  }
+  /* List view: title, front labels and due date on one line. */
+  .list header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
   }
   h2 {
     font-size: 1.25rem;
@@ -130,7 +138,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0;
     min-height: 3rem;
   }
   li { border-top: 1px solid transparent; }
@@ -138,7 +146,7 @@
 
   .end input {
     width: 100%;
-    padding: 0.45rem 0.1rem;
+    padding: 0.25rem 0.1rem;
     border-bottom: 1px solid transparent;
   }
   .end input:focus { border-bottom-color: var(--fg); }
