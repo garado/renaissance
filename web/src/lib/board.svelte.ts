@@ -1,0 +1,164 @@
+import { api, ApiFailure, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
+import { positionAt } from './positions'
+import { ulid } from './ulid'
+
+/** A board column: a campaign id, or null for the inbox. */
+export type ColumnId = string | null
+
+const POLL_MS = 4000
+
+type Changes = Omit<TaskPatch, 'version'>
+
+class BoardState {
+  board = $state<Board | null>(null)
+  fronts = $state<Front[]>([])
+  campaigns = $state<Campaign[]>([])
+  includeDone = $state(false)
+  error = $state<string | null>(null)
+  unauthorized = $state(false)
+
+  /** Drag-and-drop state, shared by all columns. */
+  dragging = $state<Task | null>(null)
+  dropColumn = $state<ColumnId | undefined>(undefined)
+  dropIndex = $state(0)
+
+  #seq = 0
+  #timer: ReturnType<typeof setInterval> | undefined
+  #loading = false
+
+  front(id: string | null | undefined): Front | undefined {
+    return this.fronts.find((f) => f.id === id)
+  }
+
+  frontName(id: string | null | undefined): string {
+    return this.fronts.find((f) => f.id === id)?.name ?? ''
+  }
+
+  tasksOf(column: ColumnId): Task[] {
+    if (!this.board) return []
+    if (column === null) return this.board.inbox
+    return this.board.campaigns.find((c) => c.id === column)?.tasks ?? []
+  }
+
+  async load(): Promise<void> {
+    if (this.#loading) return
+    this.#loading = true
+    try {
+      const [board, fronts, campaigns] = await Promise.all([
+        call(api.GET('/board', { params: { query: { include_done: this.includeDone } } })),
+        call(api.GET('/fronts')),
+        call(api.GET('/campaigns')),
+      ])
+      this.board = board
+      this.fronts = fronts
+      this.campaigns = campaigns
+      this.#seq = board.last_seq
+      this.unauthorized = false
+    } catch (err) {
+      this.#fail(err)
+    } finally {
+      this.#loading = false
+    }
+  }
+
+  async toggleDone(): Promise<void> {
+    this.includeDone = !this.includeDone
+    await this.load()
+  }
+
+  /** Reloads when another client (the phone, another tab) has changed something. */
+  startPolling(): void {
+    this.stopPolling()
+    this.#timer = setInterval(() => void this.#poll(), POLL_MS)
+  }
+
+  stopPolling(): void {
+    clearInterval(this.#timer)
+  }
+
+  async #poll(): Promise<void> {
+    if (document.hidden || this.dragging || this.#loading || !this.board) return
+    try {
+      const events = await call(api.GET('/events', { params: { query: { after: this.#seq, limit: 1 } } }))
+      if (events.length > 0) await this.load()
+    } catch {
+      /* the next poll retries */
+    }
+  }
+
+  async createTask(column: ColumnId, title: string): Promise<void> {
+    try {
+      const task = await call(api.POST('/tasks', { body: { id: ulid(), title, campaign_id: column } }))
+      this.#put(task)
+      this.error = null
+    } catch (err) {
+      this.#fail(err)
+    }
+  }
+
+  /** Sends only the given changes, with the version we last saw. */
+  async updateTask(task: Task, changes: Changes): Promise<Task | undefined> {
+    try {
+      const updated = await call(api.PATCH('/tasks/{id}', {
+        params: { path: { id: task.id } },
+        body: { version: task.version, ...changes },
+      }))
+      this.#put(updated)
+      this.error = null
+      return updated
+    } catch (err) {
+      if (err instanceof ApiFailure && err.status === 409) {
+        this.error = 'That task changed somewhere else. Showing the latest version.'
+      } else {
+        this.#fail(err)
+      }
+      await this.load()
+    }
+  }
+
+  /** todo → started → done → todo. */
+  async cycleStatus(task: Task): Promise<void> {
+    const next = { todo: 'started', started: 'done', done: 'todo', dropped: 'todo' } as const
+    await this.updateTask(task, { status: next[task.status] })
+  }
+
+  /** Moves a task to `index` in `column` (index counts the column's other tasks). */
+  async moveTask(task: Task, column: ColumnId, index: number): Promise<void> {
+    const others = this.tasksOf(column).filter((t) => t.id !== task.id)
+    const position = positionAt(others.map((t) => t.position), index)
+    const changes: Changes = { position }
+    if (task.campaign_id !== column) changes.campaign_id = column
+    if (position === task.position && changes.campaign_id === undefined) return
+    // Show the move at once; the server's answer replaces it.
+    this.#put({ ...task, ...changes } as Task)
+    await this.updateTask(task, changes)
+  }
+
+  /** Places a task in its column, in position order, or removes it if hidden. */
+  #put(task: Task): void {
+    if (!this.board) return
+    for (const list of [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)]) {
+      const i = list.findIndex((t) => t.id === task.id)
+      if (i !== -1) list.splice(i, 1)
+    }
+    const hidden = task.status === 'dropped' || (task.status === 'done' && !this.includeDone)
+    if (hidden) return
+    const list = task.campaign_id === null
+      ? this.board.inbox
+      : this.board.campaigns.find((c) => c.id === task.campaign_id)?.tasks
+    if (!list) return // its campaign isn't on the board
+    const at = list.findIndex((t) => t.position > task.position)
+    list.splice(at === -1 ? list.length : at, 0, task)
+  }
+
+  #fail(err: unknown): void {
+    if (err instanceof ApiFailure && err.status === 401) {
+      this.unauthorized = true
+      this.stopPolling()
+    } else {
+      this.error = err instanceof Error ? err.message : String(err)
+    }
+  }
+}
+
+export const boardState = new BoardState()

@@ -4,10 +4,10 @@ Hierarchy: **Front > Campaign > Task**. The SQL is in `server/migrations/`.
 
 | Table | What it holds |
 |---|---|
-| `fronts` | Permanent life categories from the Renaissance Plan. Status `active` or `paused`. |
+| `fronts` | Permanent life categories from the Renaissance Plan. Status `active` or `paused`. A `color` (`#rrggbb`) for its labels; new fronts take the next colour from a default palette. |
 | `campaigns` | Projects. One primary front (`front_id`). Status `active / next / someday / done / dropped`. Optional `due_on`. |
 | `campaign_fronts` | Secondary fronts ("tags") of a campaign. Never includes the primary front. |
-| `tasks` | Status `todo / started / done / dropped`. `campaign_id` NULL means the task is in the **inbox**. Optional `scheduled_on` and `due_on`. |
+| `tasks` | Status `todo / started / done / dropped`. `campaign_id` NULL means the task is in the **inbox**. Optional `scheduled_on` and `due_on`. A `checklist`: a list of `{ text, done }` items, replaced as a whole on PATCH. |
 | `events` | Append-only log of every change (see [events.md](events.md)). |
 | `clients` | One bearer token per client (web, phone, ...). Only a SHA-256 hash of the token is stored. |
 
@@ -27,5 +27,6 @@ Hierarchy: **Front > Campaign > Task**. The SQL is in `server/migrations/`.
 - a campaign is created, or its status changes
 - a task is created in one of its campaigns
 - a task becomes `started` or `done`
+- a checklist item is ticked
 
 Renames and other edits don't count. Updating `last_touched_at` is not an edit of the front, so it doesn't change the front's `version`.

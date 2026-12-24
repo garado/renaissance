@@ -1,0 +1,122 @@
+<script lang="ts">
+  import { getToken, setToken } from './lib/api'
+  import { boardState } from './lib/board.svelte'
+  import { currentTheme, setTheme } from './lib/theme'
+  import Campaigns from './views/Campaigns.svelte'
+  import Placeholder from './views/Placeholder.svelte'
+  import TokenGate from './views/TokenGate.svelte'
+
+  const routes = ['campaigns', 'fronts', 'slipstream'] as const
+  type Route = (typeof routes)[number]
+
+  const parse = (): Route => {
+    const r = location.hash.replace(/^#\/?/, '')
+    return (routes as readonly string[]).includes(r) ? (r as Route) : 'campaigns'
+  }
+
+  let route = $state<Route>(parse())
+  let hasToken = $state(Boolean(getToken()))
+  let theme = $state(currentTheme())
+
+  $effect(() => {
+    const onHash = () => (route = parse())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
+
+  // A 401 anywhere sends you back to the token screen.
+  $effect(() => {
+    if (boardState.unauthorized) hasToken = false
+  })
+
+  function signIn(token: string) {
+    setToken(token)
+    boardState.unauthorized = false
+    hasToken = true
+  }
+
+  function signOut() {
+    setToken(null)
+    hasToken = false
+  }
+
+  function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(theme)
+  }
+</script>
+
+{#if !hasToken}
+  <TokenGate onSubmit={signIn} rejected={boardState.unauthorized} />
+{:else}
+  <div class="page">
+    <header>
+      <a class="title" href="#/campaigns">renaissance</a>
+      <nav>
+        {#each routes as r (r)}
+          <a href="#/{r}" class={{ active: route === r }}>{r}</a>
+        {/each}
+      </nav>
+      <div class="tools">
+        <button onclick={toggleTheme}>{theme === 'dark' ? 'light' : 'dark'}</button>
+        <button onclick={signOut}>sign out</button>
+      </div>
+    </header>
+
+    <main>
+      {#if route === 'campaigns'}
+        <Campaigns />
+      {:else if route === 'fronts'}
+        <Placeholder name="fronts" />
+      {:else}
+        <Placeholder name="slipstream" />
+      {/if}
+    </main>
+  </div>
+{/if}
+
+<style>
+  .page {
+    padding: var(--page-pad-y) var(--page-pad-x);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 2.5rem;
+    flex-wrap: wrap;
+  }
+
+  .title {
+    font-size: 1.25rem;
+    text-decoration: none;
+  }
+  .title:hover { color: var(--muted); }
+
+  nav, .tools {
+    display: flex;
+    gap: 1.25rem;
+  }
+  .tools { margin-left: auto; }
+
+  nav a {
+    text-decoration: none;
+    text-underline-offset: 0.25em;
+  }
+  nav a:hover { color: var(--muted); }
+  nav a.active { text-decoration: underline; }
+
+  .tools button { color: var(--muted); }
+  .tools button:hover { color: var(--fg); }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+</style>

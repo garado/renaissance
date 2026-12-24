@@ -281,6 +281,20 @@ describe('campaigns', () => {
     assert.deepEqual(ev.data.tag_front_ids, [[b.id], []]);
   });
 
+  test('changing only the tags works and bumps the version', async () => {
+    const { req, lastEvent, front, campaign } = await setup();
+    const a = await front('a');
+    const b = await front('b');
+    const c = await campaign(a.id);
+    const res = await req('PATCH', `/campaigns/${c.id}`, { version: 1, tag_front_ids: [b.id] });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.tag_front_ids, [b.id]);
+    assert.equal(res.body.version, 2);
+    const ev = await lastEvent();
+    assert.equal(ev.action, 'updated');
+    assert.deepEqual(ev.data, { tag_front_ids: [[], [b.id]] });
+  });
+
   test('list filters by status and front', async () => {
     const { req, front, campaign } = await setup();
     const a = await front('a');
@@ -328,6 +342,7 @@ describe('views', () => {
     await task({ title: 'dropped', campaign_id: active.id, status: 'dropped' });
 
     const board = (await req('GET', '/board')).body;
+    assert.equal(board.last_seq, (await req('GET', '/events?limit=1000')).body.at(-1).seq);
     assert.deepEqual(board.inbox.map((t: any) => t.title), ['in inbox']);
     assert.deepEqual(board.campaigns.map((c: any) => c.name), ['Active']);
     assert.deepEqual(board.campaigns[0].tasks.map((t: any) => t.title), ['open']);
@@ -406,5 +421,95 @@ describe('transactions', () => {
       assert.throws(() => transaction(db, () => { db.exec('INSERT INTO t VALUES (2)'); throw new Error('inner'); }));
     });
     assert.deepEqual(db.prepare('SELECT x FROM t').all().map((r) => r.x), [1]);
+  });
+});
+
+describe('front colours', () => {
+  test('new fronts take the next palette colour; colour can be changed', async () => {
+    const { req, front } = await setup();
+    const { FRONT_PALETTE } = await import('../src/service.ts');
+    const a = await front('a');
+    const b = await front('b');
+    assert.equal(a.color, FRONT_PALETTE[0]);
+    assert.equal(b.color, FRONT_PALETTE[1]);
+    const c = await front('c', { color: '#123abc' });
+    assert.equal(c.color, '#123abc');
+    const res = await req('PATCH', `/fronts/${a.id}`, { version: 1, color: '#000000' });
+    assert.equal(res.body.color, '#000000');
+    assert.equal((await req('PATCH', `/fronts/${b.id}`, { version: 1, color: 'red' })).status, 400);
+  });
+
+  test('migration 002 colours fronts that already existed, in board order', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { migrate } = await import('../src/db.ts');
+    const { readFileSync } = await import('node:fs');
+    const db = new DatabaseSync(':memory:');
+    db.exec(readFileSync(new URL('../migrations/001_init.sql', import.meta.url), 'utf8'));
+    db.exec(`CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;
+      INSERT INTO schema_migrations VALUES ('001_init.sql', 'x');
+      INSERT INTO fronts (id, slug, name, position, created_at, updated_at) VALUES
+        ('B', 'b', 'B', 2, 'x', 'x'), ('A', 'a', 'A', 1, 'x', 'x');`);
+    migrate(db);
+    assert.deepEqual(
+      db.prepare('SELECT slug, color FROM fronts ORDER BY position').all().map((r) => [r.slug, r.color]),
+      [['a', '#e06c75'], ['b', '#e5a04b']],
+    );
+  });
+});
+
+describe('checklists', () => {
+  test('a task holds a checklist; PATCH replaces it and logs the diff', async () => {
+    const { req, lastEvent, task } = await setup();
+    const t = await task({ checklist: [{ text: 'chapter 1', done: false }, { text: 'chapter 2', done: false }] });
+    assert.equal(t.checklist.length, 2);
+    const next = [{ text: 'chapter 1', done: true }, { text: 'chapter 2', done: false }];
+    const res = await req('PATCH', `/tasks/${t.id}`, { version: 1, checklist: next });
+    assert.deepEqual(res.body.checklist, next);
+    const ev = await lastEvent();
+    assert.equal(ev.action, 'updated');
+    assert.deepEqual(ev.data.checklist, [t.checklist, next]);
+    assert.deepEqual((await req('GET', '/board')).body.inbox[0].checklist, next);
+  });
+
+  test('an unchanged checklist is a no-op', async () => {
+    const { req, eventCount, task } = await setup();
+    const t = await task({ checklist: [{ text: 'x', done: false }] });
+    const before = eventCount();
+    const res = await req('PATCH', `/tasks/${t.id}`, { version: 1, checklist: [{ text: 'x', done: false }] });
+    assert.equal(res.body.version, 1);
+    assert.equal(eventCount(), before);
+  });
+
+  test('ticking an item is progress; unticking or editing is not', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const t = await task({ campaign_id: c.id, checklist: [{ text: 'a', done: false }] });
+    const touched = async () => (await req('GET', `/fronts/${f.id}`)).body.last_touched_at;
+    const start = await touched();
+    clock.advance(60);
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, checklist: [{ text: 'renamed', done: false }] });
+    assert.equal(await touched(), start);
+    await req('PATCH', `/tasks/${t.id}`, { version: 2, checklist: [{ text: 'renamed', done: true }] });
+    assert.equal(await touched(), '2026-12-23T19:00:00.000Z');
+  });
+
+  test('invalid checklist items are 400', async () => {
+    const { req } = await setup();
+    for (const checklist of [[{ text: '', done: false }], [{ text: 'x' }], [{ text: 'x', done: false, extra: 1 }], 'nope']) {
+      assert.equal((await req('POST', '/tasks', { title: 'x', checklist })).status, 400, JSON.stringify(checklist));
+    }
+  });
+});
+
+describe('client tokens', () => {
+  test('rotating a token keeps the client name and retires the old token', async () => {
+    const { app, db, token } = await setup();
+    const { rotateClientToken } = await import('../src/auth.ts');
+    const fresh = rotateClientToken(db, 'test');
+    const get = (t: string) => app.inject({ url: '/fronts', headers: { authorization: `Bearer ${t}` } });
+    assert.equal((await get(token)).statusCode, 401);
+    assert.equal((await get(fresh)).statusCode, 200);
+    assert.throws(() => rotateClientToken(db, 'nobody'), /No client/);
   });
 });

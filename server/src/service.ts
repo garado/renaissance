@@ -34,11 +34,16 @@ export interface Created<T> {
 type Row = Record<string, unknown>;
 type Changes = Record<string, [unknown, unknown]>;
 
-const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'position'] as const;
+const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'due_on', 'position'] as const;
-const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'status', 'scheduled_on', 'due_on', 'position'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'scheduled_on', 'due_on', 'position'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
+
+/** Default front colours, in order. Same list as migration 002. */
+export const FRONT_PALETTE = [
+  '#e06c75', '#e5a04b', '#d8c25a', '#7fb87f', '#5fb3b3', '#6f9fd8', '#a689d9', '#d97fb3',
+] as const;
 
 export class Service {
   readonly db: Db;
@@ -83,9 +88,10 @@ export class Service {
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO fronts (id, slug, name, description, status, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO fronts (id, slug, name, description, status, color, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, input.slug, input.name, input.description ?? null, input.status ?? 'active',
+        input.color ?? this.nextColor(),
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM fronts'), now, now,
       );
       const entity = this.getFront(id);
@@ -218,13 +224,13 @@ export class Service {
     return this.all(
       `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${order}`,
       ...args,
-    ) as Task[];
+    ).map(toTask);
   }
 
   getTask(id: string): Task {
     const row = this.row('tasks', id);
     if (!row) throw notFound('Task', id);
-    return row as Task;
+    return toTask(row);
   }
 
   createTask(input: S['TaskCreate'], ctx: WriteCtx): Created<Task> {
@@ -238,10 +244,10 @@ export class Service {
       const now = this.now();
       const status = input.status ?? 'todo';
       this.run(
-        `INSERT INTO tasks (id, campaign_id, title, notes, status, scheduled_on, due_on, position,
+        `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, scheduled_on, due_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, campaignId, input.title, input.notes ?? null, status,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status,
         input.scheduled_on ?? null, input.due_on ?? null,
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
@@ -258,8 +264,9 @@ export class Service {
 
   updateTask(id: string, patch: S['TaskPatch'], ctx: WriteCtx): Task {
     return transaction(this.db, () => {
-      const current = this.row('tasks', id);
-      if (!current) throw notFound('Task', id);
+      const raw = this.row('tasks', id);
+      if (!raw) throw notFound('Task', id);
+      const current: Row = toTask(raw);
       this.assertVersion(patch.version, current, () => this.getTask(id));
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
 
@@ -276,9 +283,9 @@ export class Service {
       this.writeChanges('tasks', id, patch.version, changes);
       const frontId = this.frontOfCampaign(campaignId);
       this.appendEvent(ctx, 'task', id, actionFor(changes, 'campaign_id'), frontId, campaignId, changes);
-      if (patch.status === 'started' || patch.status === 'done') {
-        if ('status' in changes) this.touchFront(frontId);
-      }
+      const progressed = ('status' in changes && (patch.status === 'started' || patch.status === 'done'))
+        || ('checklist' in changes && ticked(changes.checklist[1]) > ticked(changes.checklist[0]));
+      if (progressed) this.touchFront(frontId);
       return this.getTask(id);
     });
   }
@@ -290,15 +297,16 @@ export class Service {
     const inbox = this.all(
       `SELECT * FROM tasks WHERE campaign_id IS NULL AND status IN ${statuses}
        ORDER BY position, created_at`,
-    ) as Task[];
+    ).map(toTask);
     const campaigns = this.listCampaigns({ status: 'active' });
     const tasks = this.all(
       `SELECT t.* FROM tasks t JOIN campaigns c ON c.id = t.campaign_id
        WHERE c.status = 'active' AND t.status IN ${statuses}
        ORDER BY t.position, t.created_at`,
-    ) as Task[];
+    ).map(toTask);
     const byCampaign = groupBy(tasks, (t) => t.campaign_id!);
     return {
+      last_seq: this.lastSeq(),
       inbox,
       campaigns: campaigns.map((c) => ({ ...c, tasks: byCampaign.get(c.id) ?? [] })),
     };
@@ -336,7 +344,7 @@ export class Service {
       const on = task.scheduled_on as string;
       items.push({
         key: dayKey(on),
-        item: { kind: 'scheduled_task', on, task: task as Task, front_id: (_front_id as string) ?? null },
+        item: { kind: 'scheduled_task', on, task: toTask(task), front_id: (_front_id as string) ?? null },
       });
     }
 
@@ -351,7 +359,7 @@ export class Service {
 
     // Stable sort keeps seq order among events with the same timestamp.
     items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-    return { now: this.now(), today, items: items.map((i) => i.item) };
+    return { last_seq: this.lastSeq(), now: this.now(), today, items: items.map((i) => i.item) };
   }
 
   listEvents(q: Query<'listEvents'> = {}): Event[] {
@@ -368,6 +376,10 @@ export class Service {
       `SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq LIMIT ?`,
       ...args,
     );
+  }
+
+  lastSeq(): number {
+    return (this.get('SELECT COALESCE(MAX(seq), 0) s FROM events')!.s as number);
   }
 
   // --------------------------------------------------------------- helpers
@@ -406,6 +418,11 @@ export class Service {
     }
   }
 
+  private nextColor(): string {
+    const n = this.get('SELECT COUNT(*) n FROM fronts')!.n as number;
+    return FRONT_PALETTE[n % FRONT_PALETTE.length];
+  }
+
   private nextPosition(sql: string, ...args: unknown[]): number {
     const p = this.get(sql, ...args)?.p as number | null | undefined;
     return p == null ? 1 : Math.floor(p) + 1;
@@ -419,10 +436,11 @@ export class Service {
 
   private writeChanges(table: 'fronts' | 'campaigns' | 'tasks', id: string, version: number, changes: Changes): void {
     const fields = Object.keys(changes);
-    const sets = fields.map((f) => `${f} = ?`).join(', ');
+    // No column changes is valid (e.g. only campaign tags changed): still bump version and updated_at.
+    const sets = fields.map((f) => `${f} = ?, `).join('');
     const result = this.db.prepare(
-      `UPDATE ${table} SET ${sets}, version = version + 1, updated_at = ? WHERE id = ? AND version = ?`,
-    ).run(...(fields.map((f) => changes[f][1]) as never[]), this.now(), id, version);
+      `UPDATE ${table} SET ${sets}version = version + 1, updated_at = ? WHERE id = ? AND version = ?`,
+    ).run(...(fields.map((f) => toColumn(changes[f][1])) as never[]), this.now(), id, version);
     // Can't happen inside an IMMEDIATE transaction, but never write silently on a race.
     if (result.changes !== 1) throw new ApiError('version_conflict', `${table} ${id} changed concurrently`);
   }
@@ -499,10 +517,29 @@ export class Service {
 
 // ------------------------------------------------------------------ pure helpers
 
+/** Task rows store the checklist as JSON text. */
+function toTask(row: Row): Task {
+  return { ...(row as Task), checklist: JSON.parse(row.checklist as string) };
+}
+
+/** Arrays and objects are stored as JSON text. */
+function toColumn(value: unknown): unknown {
+  return value !== null && typeof value === 'object' ? JSON.stringify(value) : value;
+}
+
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  return typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b);
+}
+
+function ticked(checklist: unknown): number {
+  return (checklist as Task['checklist']).filter((i) => i.done).length;
+}
+
 function diff(current: Row, patch: Record<string, unknown>, fields: readonly string[]): Changes {
   const changes: Changes = {};
   for (const f of fields) {
-    if (patch[f] !== undefined && patch[f] !== current[f]) changes[f] = [current[f], patch[f]];
+    if (patch[f] !== undefined && !same(patch[f], current[f])) changes[f] = [current[f], patch[f]];
   }
   return changes;
 }

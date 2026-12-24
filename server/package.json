@@ -12,6 +12,7 @@
     "typecheck": "npm run gen:types && tsc --noEmit",
     "gen:types": "openapi-typescript ../api/openapi.yaml -o src/api-types.ts",
     "client:add": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/client-add.ts",
+    "client:token": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/client-token.ts",
     "seed": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {

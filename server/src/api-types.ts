@@ -187,6 +187,14 @@ export interface components {
         /** Format: date */
         Date: string;
         Version: number;
+        /** @description Hex colour for front labels. */
+        Color: string;
+        ChecklistItem: {
+            text: string;
+            done: boolean;
+        };
+        /** @description Replaced as a whole on PATCH. */
+        Checklist: components["schemas"]["ChecklistItem"][];
         Error: {
             error: {
                 /** @enum {string} */
@@ -207,6 +215,7 @@ export interface components {
             name: string;
             description: string | null;
             status: components["schemas"]["FrontStatus"];
+            color: components["schemas"]["Color"];
             position: number;
             /**
              * Format: date-time
@@ -231,6 +240,7 @@ export interface components {
             name: string;
             description?: string | null;
             status?: components["schemas"]["FrontStatus"];
+            color?: components["schemas"]["Color"];
             position?: number;
         };
         FrontPatch: {
@@ -239,6 +249,7 @@ export interface components {
             name?: string;
             description?: string | null;
             status?: components["schemas"]["FrontStatus"];
+            color?: components["schemas"]["Color"];
             position?: number;
         };
         Campaign: {
@@ -288,6 +299,7 @@ export interface components {
             campaign_id: string | null;
             title: string;
             notes: string | null;
+            checklist: components["schemas"]["Checklist"];
             status: components["schemas"]["TaskStatus"];
             /** Format: date */
             scheduled_on: string | null;
@@ -307,6 +319,7 @@ export interface components {
             campaign_id?: string | null;
             title: string;
             notes?: string | null;
+            checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
             /** Format: date */
             scheduled_on?: string | null;
@@ -319,6 +332,7 @@ export interface components {
             campaign_id?: string | null;
             title?: string;
             notes?: string | null;
+            checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
             /** Format: date */
             scheduled_on?: string | null;
@@ -782,6 +796,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Seq of the latest event when this snapshot was taken. Follow changes with GET /events?after=last_seq. */
+                        last_seq: number;
                         inbox: components["schemas"]["Task"][];
                         campaigns: (components["schemas"]["Campaign"] & {
                             tasks: components["schemas"]["Task"][];
@@ -814,6 +830,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Seq of the latest event when this snapshot was taken. */
+                        last_seq: number;
                         now: components["schemas"]["Timestamp"];
                         today: components["schemas"]["Date"];
                         items: components["schemas"]["SlipstreamItem"][];

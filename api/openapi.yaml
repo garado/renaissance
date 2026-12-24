@@ -250,8 +250,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [inbox, campaigns]
+                required: [last_seq, inbox, campaigns]
                 properties:
+                  last_seq:
+                    description: Seq of the latest event when this snapshot was taken. Follow changes with GET /events?after=last_seq.
+                    type: integer
                   inbox:
                     type: array
                     items: { $ref: '#/components/schemas/Task' }
@@ -295,8 +298,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [now, today, items]
+                required: [last_seq, now, today, items]
                 properties:
+                  last_seq:
+                    description: Seq of the latest event when this snapshot was taken.
+                    type: integer
                   now: { $ref: '#/components/schemas/Timestamp' }
                   today: { $ref: '#/components/schemas/Date' }
                   items:
@@ -423,6 +429,22 @@ components:
     Version:
       type: integer
       minimum: 1
+    Color:
+      description: Hex colour for front labels.
+      type: string
+      pattern: '^#[0-9a-f]{6}$'
+    ChecklistItem:
+      type: object
+      additionalProperties: false
+      required: [text, done]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
+        done: { type: boolean }
+    Checklist:
+      description: Replaced as a whole on PATCH.
+      type: array
+      maxItems: 100
+      items: { $ref: '#/components/schemas/ChecklistItem' }
 
     Error:
       type: object
@@ -451,13 +473,14 @@ components:
     Front:
       type: object
       required: [id, slug, name, description, status, position, last_touched_at,
-                 campaign_counts, version, created_at, updated_at]
+                 campaign_counts, color, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         slug: { type: string }
         name: { type: string }
         description: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/FrontStatus' }
+        color: { $ref: '#/components/schemas/Color' }
         position: { type: number }
         last_touched_at:
           description: Last progress in this front (task started/done/created, campaign created or status changed).
@@ -486,6 +509,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/FrontStatus' }
+        color: { $ref: '#/components/schemas/Color' }
         position: { type: number }
     FrontPatch:
       type: object
@@ -497,6 +521,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/FrontStatus' }
+        color: { $ref: '#/components/schemas/Color' }
         position: { type: number }
 
     Campaign:
@@ -565,7 +590,7 @@ components:
 
     Task:
       type: object
-      required: [id, campaign_id, title, notes, status, scheduled_on, due_on, position,
+      required: [id, campaign_id, title, notes, checklist, status, scheduled_on, due_on, position,
                  started_at, completed_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -575,6 +600,7 @@ components:
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         title: { type: string }
         notes: { type: [string, 'null'] }
+        checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
         scheduled_on:
           type: [string, 'null']
@@ -603,6 +629,7 @@ components:
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         title: { type: string, minLength: 1, maxLength: 500 }
         notes: { type: [string, 'null'], maxLength: 10000 }
+        checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
         scheduled_on:
           type: [string, 'null']
@@ -622,6 +649,7 @@ components:
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         title: { type: string, minLength: 1, maxLength: 500 }
         notes: { type: [string, 'null'], maxLength: 10000 }
+        checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
         scheduled_on:
           type: [string, 'null']

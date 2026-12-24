@@ -1,0 +1,27 @@
+{
+  "name": "web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "gen:types": "openapi-typescript ../api/openapi.yaml -o src/lib/api-types.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "npm run gen:types && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^24.19.5",
+    "openapi-typescript": "^7.13.0",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0",
+    "phosphor-svelte": "^3.1.1"
+  }
+}
