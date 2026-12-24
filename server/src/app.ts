@@ -81,6 +81,7 @@ export async function buildApp(opts: AppOptions) {
     getBoard: async (req: Req) => service.board(req.query as Query<'getBoard'>),
     getSlipstream: async (req: Req) => service.slipstream(req.query as Query<'getSlipstream'>),
     listEvents: async (req: Req) => service.listEvents(req.query as Query<'listEvents'>),
+    getEventCursor: async () => ({ last_seq: service.lastSeq() }),
   } satisfies Record<keyof operations, (req: Req, reply: FastifyReply) => Promise<unknown>>;
 
   const securityHandlers = {

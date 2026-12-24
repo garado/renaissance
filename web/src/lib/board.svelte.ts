@@ -1,11 +1,11 @@
-import { api, ApiFailure, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
+import { api, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
+import { Live } from './live'
 import { positionAt } from './positions'
+import { errorMessage, isConflict } from './session.svelte'
 import { ulid } from './ulid'
 
 /** A board column: a campaign id, or null for the inbox. */
 export type ColumnId = string | null
-
-const POLL_MS = 4000
 
 type Changes = Omit<TaskPatch, 'version'>
 
@@ -15,17 +15,15 @@ class BoardState {
   campaigns = $state<Campaign[]>([])
   includeDone = $state(false)
   error = $state<string | null>(null)
-  unauthorized = $state(false)
 
   /** Drag-and-drop state, shared by all columns. */
   dragging = $state<Task | null>(null)
   dropColumn = $state<ColumnId | undefined>(undefined)
   dropIndex = $state(0)
 
-  #seq = 0
-  #timer: ReturnType<typeof setInterval> | undefined
   #loading = false
   #reloadQueued = false
+  readonly live = new Live(() => this.load(), () => this.dragging !== null || this.#loading || !this.board)
 
   front(id: string | null | undefined): Front | undefined {
     return this.fronts.find((f) => f.id === id)
@@ -57,8 +55,7 @@ class BoardState {
       this.board = board
       this.fronts = fronts
       this.campaigns = campaigns
-      this.#seq = board.last_seq
-      this.unauthorized = false
+      this.live.seq = board.last_seq
     } catch (err) {
       this.#fail(err)
     } finally {
@@ -73,26 +70,6 @@ class BoardState {
   async toggleDone(): Promise<void> {
     this.includeDone = !this.includeDone
     await this.load()
-  }
-
-  /** Reloads when another client (the phone, another tab) has changed something. */
-  startPolling(): void {
-    this.stopPolling()
-    this.#timer = setInterval(() => void this.#poll(), POLL_MS)
-  }
-
-  stopPolling(): void {
-    clearInterval(this.#timer)
-  }
-
-  async #poll(): Promise<void> {
-    if (document.hidden || this.dragging || this.#loading || !this.board) return
-    try {
-      const events = await call(api.GET('/events', { params: { query: { after: this.#seq, limit: 1 } } }))
-      if (events.length > 0) await this.load()
-    } catch {
-      /* the next poll retries */
-    }
   }
 
   /** Returns false if the task could not be created (the error is in `error`). */
@@ -124,7 +101,7 @@ class BoardState {
       this.error = null
       return updated
     } catch (err) {
-      if (err instanceof ApiFailure && err.status === 409) {
+      if (isConflict(err)) {
         this.error = 'That task changed somewhere else. Showing the latest version.'
       } else {
         this.#fail(err)
@@ -169,12 +146,9 @@ class BoardState {
   }
 
   #fail(err: unknown): void {
-    if (err instanceof ApiFailure && err.status === 401) {
-      this.unauthorized = true
-      this.stopPolling()
-    } else {
-      this.error = err instanceof Error ? err.message : String(err)
-    }
+    const message = errorMessage(err)
+    if (message === null) this.live.stop()
+    else this.error = message
   }
 }
 

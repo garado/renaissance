@@ -57,3 +57,16 @@ export function byRecent<T>(get: (item: T) => string | null | undefined, label: 
     },
   }
 }
+
+/** Least recent first; nulls (never) come first. */
+export function byOldest<T>(get: (item: T) => string | null | undefined, label: string, id: string): SortOption<T> {
+  return {
+    id,
+    label,
+    compare: (a, b) => {
+      const x = get(a) ?? ''
+      const y = get(b) ?? ''
+      return x === y ? 0 : x < y ? -1 : 1
+    },
+  }
+}

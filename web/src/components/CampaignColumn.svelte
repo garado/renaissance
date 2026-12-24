@@ -2,6 +2,7 @@
   import type { Campaign, Front, Task } from '../lib/api'
   import { boardState, type ColumnId } from '../lib/board.svelte'
   import { dueText, isPast } from '../lib/dates'
+  import { dropIndexAt } from '../lib/drag'
   import FrontChip from './FrontChip.svelte'
   import TaskRow from './TaskRow.svelte'
 
@@ -30,23 +31,12 @@
   const isTarget = $derived(boardState.dragging !== null && boardState.dropColumn === column)
   const others = $derived(tasks.filter((t) => t.id !== boardState.dragging?.id))
 
-  /** Index among the column's other tasks, from the pointer's height. */
-  function indexAt(y: number): number {
-    const rows = [...list.querySelectorAll<HTMLElement>('[data-task]')]
-      .filter((el) => el.dataset.task !== boardState.dragging?.id)
-    const i = rows.findIndex((el) => {
-      const r = el.getBoundingClientRect()
-      return y < r.top + r.height / 2
-    })
-    return i === -1 ? rows.length : i
-  }
-
   function onDragOver(e: DragEvent) {
     if (!boardState.dragging) return
     e.preventDefault()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
     boardState.dropColumn = column
-    boardState.dropIndex = indexAt(e.clientY)
+    boardState.dropIndex = dropIndexAt(list, e.clientY, boardState.dragging.id, 'task')
   }
 
   function onDrop(e: DragEvent) {

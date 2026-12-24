@@ -150,6 +150,14 @@ describe('events', () => {
     assert.throws(() => db.exec('DELETE FROM events'), /append-only/);
   });
 
+  test('GET /events/cursor returns the latest seq', async () => {
+    const { req, task } = await setup();
+    assert.deepEqual((await req('GET', '/events/cursor')).body, { last_seq: 0 });
+    await task();
+    await task();
+    assert.deepEqual((await req('GET', '/events/cursor')).body, { last_seq: 2 });
+  });
+
   test('GET /events?after= follows new changes by seq', async () => {
     const { req, task } = await setup();
     await task();

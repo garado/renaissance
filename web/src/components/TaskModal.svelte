@@ -4,6 +4,7 @@
   import XIcon from 'phosphor-svelte/lib/XIcon'
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
+  import Modal from './Modal.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
@@ -39,11 +40,6 @@
       .filter((g) => g.campaigns.length > 0),
   )
 
-  let dialog: HTMLDialogElement
-  $effect(() => {
-    dialog.showModal()
-  })
-
   function addItem(e: KeyboardEvent) {
     if (e.key !== 'Enter') return
     e.preventDefault() // don't submit the form
@@ -52,8 +48,7 @@
     newItem = ''
   }
 
-  async function save(e?: SubmitEvent) {
-    e?.preventDefault()
+  async function save() {
     if (!title.trim()) return
     const changes: Omit<TaskPatch, 'version'> = {}
     if (title.trim() !== start.title) changes.title = title.trim()
@@ -84,14 +79,7 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog
-  bind:this={dialog}
-  onclose={onClose}
-  onclick={(e) => e.target === dialog && dialog.close()}
-  aria-label="Edit task"
->
-  <form onsubmit={save}>
+<Modal label="Edit task" {onClose} onSubmit={save} {saving} error={saveError}>
     <input class="field title" bind:value={title} aria-label="Title" />
 
     <div class="row">
@@ -146,60 +134,15 @@
       <input class="add" bind:value={newItem} onkeydown={addItem} placeholder="+ add item" aria-label="Add checklist item" />
     </div>
 
-    <label class="notes">
+    <label class="stack">
       <span class="label">notes</span>
       <textarea bind:value={notes} rows="6"></textarea>
     </label>
 
-    {#if saveError}<p class="save-error">{saveError}</p>{/if}
-
-    <div class="actions">
-      <button type="button" class="muted" onclick={() => dialog.close()}>cancel</button>
-      <button type="submit" class="save" disabled={saving}>{saving ? 'saving…' : 'save'}</button>
-    </div>
-  </form>
-</dialog>
+</Modal>
 
 <style>
-  dialog {
-    background: var(--bg);
-    color: var(--fg);
-    border: 1px solid var(--fg);
-    border-radius: 0;
-    padding: 2rem;
-    width: min(34rem, calc(100vw - 2rem));
-    max-height: 94vh;
-  }
-  dialog::backdrop { background: var(--scrim); }
-
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: 1.1rem;
-  }
-  .title { font-size: 1.25rem; }
-
-  .row {
-    display: flex;
-    align-items: baseline;
-    gap: 1rem;
-  }
-  .row .label { flex: 0 0 6rem; }
-  .options { display: flex; gap: 1rem; flex-wrap: wrap; }
-
-  select {
-    flex: 1;
-    border-bottom: 1px solid var(--fg);
-    padding: 0.2rem 0;
-    cursor: pointer;
-  }
-  select option, select optgroup { background: var(--bg); color: var(--fg); }
-
   .dates { display: flex; flex-direction: column; gap: 0.6rem; }
-  input[type='date'] {
-    border-bottom: 1px solid var(--fg);
-    padding: 0.2rem 0;
-  }
 
   .checklist { display: flex; flex-direction: column; gap: 0.3rem; }
   .tally { margin-left: 0.5rem; }
@@ -212,22 +155,4 @@
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
   .add { padding: 0.15rem 0; border-bottom: 1px solid transparent; margin-left: 1.5rem; }
-
-  .notes { display: flex; flex-direction: column; gap: 0.4rem; }
-  textarea {
-    border: 1px solid var(--border-strong);
-    padding: 0.5rem 0.6rem;
-    resize: vertical;
-    line-height: 1.45;
-  }
-  textarea:focus { border-color: var(--fg); }
-
-  .save-error { color: var(--danger); margin: 0; font-size: 0.85rem; }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1.5rem;
-  }
-  .save { text-decoration: underline; text-underline-offset: 0.25em; }
 </style>

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { getToken, setToken } from './lib/api'
-  import { boardState } from './lib/board.svelte'
+  import { session } from './lib/session.svelte'
   import { currentTheme, setTheme } from './lib/theme'
   import Campaigns from './views/Campaigns.svelte'
+  import Fronts from './views/Fronts.svelte'
   import Placeholder from './views/Placeholder.svelte'
   import TokenGate from './views/TokenGate.svelte'
 
@@ -26,12 +27,12 @@
 
   // A 401 anywhere sends you back to the token screen.
   $effect(() => {
-    if (boardState.unauthorized) hasToken = false
+    if (session.unauthorized) hasToken = false
   })
 
   function signIn(token: string) {
     setToken(token)
-    boardState.unauthorized = false
+    session.unauthorized = false
     hasToken = true
   }
 
@@ -47,7 +48,7 @@
 </script>
 
 {#if !hasToken}
-  <TokenGate onSubmit={signIn} rejected={boardState.unauthorized} />
+  <TokenGate onSubmit={signIn} rejected={session.unauthorized} />
 {:else}
   <div class="page">
     <header>
@@ -67,7 +68,7 @@
       {#if route === 'campaigns'}
         <Campaigns />
       {:else if route === 'fronts'}
-        <Placeholder name="fronts" />
+        <Fronts />
       {:else}
         <Placeholder name="slipstream" />
       {/if}

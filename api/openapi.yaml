@@ -311,6 +311,25 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /events/cursor:
+    get:
+      operationId: getEventCursor
+      tags: [events]
+      description: |
+        The seq of the latest event. Fetch this before loading data, then poll
+        `GET /events?after=<last_seq>` to learn when something changed.
+      responses:
+        '200':
+          description: Cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [last_seq]
+                properties:
+                  last_seq: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /events:
     get:
       operationId: listEvents

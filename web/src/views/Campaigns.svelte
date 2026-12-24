@@ -24,8 +24,8 @@
 
   $effect(() => {
     void boardState.load()
-    boardState.startPolling()
-    return () => boardState.stopPolling()
+    boardState.live.start()
+    return () => boardState.live.stop()
   })
 </script>
 
