@@ -109,17 +109,15 @@
 
 <style>
   .column {
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
   }
 
   header {
-    align-self: stretch;
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
-    padding-bottom: 1rem;
+    padding-bottom: 0.6rem;
   }
   h2 {
     font-size: 1.25rem;

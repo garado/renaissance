@@ -91,16 +91,15 @@
     gap: 0.75rem;
   }
 
-  /* Grid with subgrid columns, so every header line sits at the same height. */
+  /* Columns side by side; each is only as tall as its own content. */
   .columns {
     flex: 1;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
-    grid-template-rows: auto 1fr;
     justify-content: start;
     align-items: start;
-    gap: 0 2.5rem;
+    gap: 2.5rem;
     overflow-x: auto;
     padding-bottom: 1.5rem;
     scrollbar-width: thin;
