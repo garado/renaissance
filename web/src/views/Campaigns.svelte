@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
-  import Column from '../components/Column.svelte'
+  import CampaignColumn from '../components/CampaignColumn.svelte'
   import TaskModal from '../components/TaskModal.svelte'
 
   let editing = $state<Task | null>(null)
@@ -31,9 +31,9 @@
 
 {#if boardState.board}
   <div class="columns">
-    <Column column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+    <CampaignColumn column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
     {#each boardState.board.campaigns as campaign (campaign.id)}
-      <Column
+      <CampaignColumn
         column={campaign.id}
         title={campaign.name}
         {campaign}

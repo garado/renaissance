@@ -122,7 +122,7 @@
     padding-bottom: 1rem;
   }
   h2 {
-    font-size: 1.6rem;
+    font-size: 1.25rem;
     font-weight: 400;
     line-height: 1.2;
     margin: 0;
