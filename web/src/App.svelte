@@ -52,7 +52,7 @@
 {:else}
   <div class="page">
     <header>
-      <a class="title" href="#/campaigns">renaissance</a>
+      <a class="title" href="#/campaigns">Renaissance</a>
       <nav>
         {#each routes as r (r)}
           <a href="#/{r}" class={{ active: route === r }}>{r}</a>

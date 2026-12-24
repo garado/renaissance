@@ -10,7 +10,7 @@
 
 <div class="gate">
   <form onsubmit={submit}>
-    <h1>renaissance</h1>
+    <h1>Renaissance</h1>
     <label class="label" for="token">api token</label>
     <input id="token" class="field" type="password" bind:value={token} autocomplete="off" placeholder="paste token" />
     {#if rejected}
