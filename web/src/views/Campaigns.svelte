@@ -6,6 +6,8 @@
   import TaskModal from '../components/TaskModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
   import { Choice } from '../lib/choice.svelte'
+  import { Toggle } from '../lib/toggle.svelte'
+  import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
 
   type BoardCampaign = Board['campaigns'][number]
@@ -26,7 +28,14 @@
     { id: 'list', label: 'list' },
   ])
 
-  const campaigns = $derived(boardState.board ? sort.apply(boardState.board.campaigns) : [])
+  /** "filter empty": hides campaigns (and the inbox) with no tasks. */
+  const empty = new Toggle('filter.campaigns.empty', 'empty (show)', { onLabel: 'empty (hide)' })
+
+  const campaigns = $derived(
+    boardState.board
+      ? sort.apply(boardState.board.campaigns.filter((c) => !empty.on || c.tasks.length > 0))
+      : [],
+  )
 
   let editing = $state<Task | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -42,11 +51,12 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     <ChoiceControl label="sort" choice={sort} />
+    <ToggleControl label="filter" toggles={[empty]} />
   </div>
   <div class="controls">
     <span class="muted count">
       {#if boardState.board}
-        {boardState.board.campaigns.length} active campaigns
+        {empty.on ? `${campaigns.length} of ` : ''}{boardState.board.campaigns.length} active campaigns
       {/if}
     </span>
     <button class={{ active: boardState.includeDone }} onclick={() => boardState.toggleDone()}>show done</button>
@@ -62,7 +72,9 @@
 
 {#if boardState.board}
   <div class={['columns', view.current]}>
-    <CampaignColumn column={null} title="inbox" layout={view.current} tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+    {#if !empty.on || boardState.board.inbox.length > 0}
+      <CampaignColumn column={null} title="inbox" layout={view.current} tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+    {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
