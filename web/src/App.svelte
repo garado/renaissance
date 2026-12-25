@@ -6,6 +6,9 @@
   import Fronts from './views/Fronts.svelte'
   import Slipstream from './views/Slipstream.svelte'
   import TokenGate from './views/TokenGate.svelte'
+  import WorkLogModal from './components/WorkLogModal.svelte'
+  import { frontsState } from './lib/fronts.svelte'
+  import { slipstreamState } from './lib/slipstream.svelte'
 
   const routes = ['campaigns', 'fronts', 'slipstream'] as const
   type Route = (typeof routes)[number]
@@ -18,6 +21,13 @@
   let route = $state<Route>(parse())
   let hasToken = $state(Boolean(getToken()))
   let theme = $state(currentTheme())
+  let loggingWork = $state(false)
+
+  /** A new work log shows on Slipstream and touches a front: refresh those pages if they're loaded. */
+  function afterLog() {
+    if (slipstreamState.loaded) void slipstreamState.reload()
+    if (frontsState.loaded) void frontsState.load()
+  }
 
   $effect(() => {
     const onHash = () => (route = parse())
@@ -58,6 +68,7 @@
           <a href="#/{r}" class={{ active: route === r }}>{r}</a>
         {/each}
       </nav>
+      <button class="log" onclick={() => (loggingWork = true)}>+ log work</button>
       <div class="tools">
         <button onclick={toggleTheme}>{theme === 'dark' ? 'light' : 'dark'}</button>
         <button onclick={signOut}>sign out</button>
@@ -74,6 +85,10 @@
       {/if}
     </main>
   </div>
+
+  {#if loggingWork}
+    <WorkLogModal onClose={() => (loggingWork = false)} onSaved={afterLog} />
+  {/if}
 {/if}
 
 <style>
@@ -103,6 +118,9 @@
     gap: 1.25rem;
   }
   .tools { margin-left: auto; }
+
+  /* Set well apart from the views: it's an action, not a place. */
+  .log { margin-left: 3rem; }
 
   nav a {
     text-decoration: none;

@@ -27,6 +27,7 @@ tags:
   - name: campaigns
   - name: tasks
   - name: views
+  - name: work-logs
   - name: events
 
 paths:
@@ -233,6 +234,61 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /work-logs:
+    get:
+      operationId: listWorkLogs
+      tags: [work-logs]
+      parameters:
+        - name: from
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: campaign_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Work logs (not deleted), newest day first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createWorkLog
+      tags: [work-logs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkLogCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/WorkLogExisting' }
+        '201': { $ref: '#/components/responses/WorkLogOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /work-logs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateWorkLog
+      tags: [work-logs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkLogPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/WorkLogOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /board:
     get:
       operationId: getBoard
@@ -412,6 +468,16 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Task' }
+    WorkLogOk:
+      description: Work log
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/WorkLog' }
+    WorkLogExisting:
+      description: A work log with this id already existed; it is returned unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/WorkLog' }
     BadRequest:
       description: Invalid request
       content:
@@ -680,14 +746,15 @@ components:
 
     EntityType:
       type: string
-      enum: [front, campaign, task]
+      enum: [front, campaign, task, work_log]
     EventAction:
       type: string
       description: |
         `created`; `status_changed` (status was among the changes); `moved` (task changed
         campaign, or campaign changed primary front); `reordered` (only position changed);
         `updated` (anything else).
-      enum: [created, updated, status_changed, moved, reordered]
+        `deleted`: a work log was removed (it stays in the database with `deleted_at` set).
+      enum: [created, updated, status_changed, moved, reordered, deleted]
     Event:
       type: object
       required: [seq, id, at, source, batch_id, entity_type, entity_id, action,
@@ -724,12 +791,14 @@ components:
         - $ref: '#/components/schemas/SlipstreamEvent'
         - $ref: '#/components/schemas/SlipstreamScheduledTask'
         - $ref: '#/components/schemas/SlipstreamCampaignDue'
+        - $ref: '#/components/schemas/SlipstreamWorkLog'
       discriminator:
         propertyName: kind
         mapping:
           event: '#/components/schemas/SlipstreamEvent'
           scheduled_task: '#/components/schemas/SlipstreamScheduledTask'
           campaign_due: '#/components/schemas/SlipstreamCampaignDue'
+          work_log: '#/components/schemas/SlipstreamWorkLog'
     SlipstreamEvent:
       type: object
       required: [kind, at, event, entity_name]
@@ -757,3 +826,56 @@ components:
         kind: { type: string, const: campaign_due }
         'on': { $ref: '#/components/schemas/Date' }
         campaign: { $ref: '#/components/schemas/Campaign' }
+    SlipstreamWorkLog:
+      type: object
+      required: [kind, on, work_log, campaign_name, front_id]
+      properties:
+        kind: { type: string, const: work_log }
+        'on': { $ref: '#/components/schemas/Date' }
+        work_log: { $ref: '#/components/schemas/WorkLog' }
+        campaign_name: { type: string }
+        front_id:
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+
+    WorkLog:
+      description: Time spent on a campaign on a given day, added by hand (also after the fact).
+      type: object
+      required: [id, campaign_id, worked_on, minutes, note, deleted_at, version, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        worked_on: { $ref: '#/components/schemas/Date' }
+        minutes: { type: [integer, 'null'], minimum: 1 }
+        note: { type: [string, 'null'] }
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    WorkLogCreate:
+      type: object
+      additionalProperties: false
+      required: [campaign_id]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        worked_on:
+          description: Defaults to today. Can't be in the future.
+          $ref: '#/components/schemas/Date'
+        minutes: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
+        note: { type: [string, 'null'], maxLength: 10000 }
+    WorkLogPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        worked_on: { $ref: '#/components/schemas/Date' }
+        minutes: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
+        note: { type: [string, 'null'], maxLength: 10000 }
+        deleted:
+          description: true removes the log (it's kept with `deleted_at` set).
+          type: boolean

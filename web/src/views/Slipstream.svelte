@@ -2,13 +2,13 @@
   import { tick } from 'svelte'
   import SlipItem from '../components/SlipItem.svelte'
   import { addDays, clockTime, localDateOf } from '../lib/dates'
-  import { isActivity, slipstreamState, type SlipItem as Item } from '../lib/slipstream.svelte'
+  import { futureEntries, pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
 
   /** Within this many pixels of an end, load more days. */
   const EDGE_PX = 600
 
   type Column =
-    | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Item[]; label: DayLabel }
+    | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: DayLabel }
     | { type: 'now'; key: string }
 
   type DayLabel = { weekday: string; day: string; month: string | null }
@@ -22,18 +22,8 @@
   const columns = $derived.by(() => {
     const { from, to, today, items } = slipstreamState
     if (!from || !to) return []
-    const past = new Map<string, Item[]>()
-    const future = new Map<string, Item[]>()
-    for (const item of items) {
-      if (item.kind === 'event') {
-        if (!isActivity(item)) continue
-        const date = localDateOf(item.at)
-        past.set(date, [...(past.get(date) ?? []), item])
-      } else {
-        if (item.on < today) continue // overdue: not shown for now
-        future.set(item.on, [...(future.get(item.on) ?? []), item])
-      }
-    }
+    const past = pastEntries(items, localDateOf)
+    const future = futureEntries(items, today) // overdue items aren't shown for now
     const out: Column[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {
       if (date === today) {
@@ -132,8 +122,8 @@
           {/if}
         </header>
         <div class="items">
-          {#each col.items as item, i (i)}
-            <SlipItem {item} />
+          {#each col.items as entry (entry.key)}
+            <SlipItem {entry} />
           {/each}
         </div>
       </section>

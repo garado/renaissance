@@ -122,6 +122,40 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/work-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkLogs"];
+        put?: never;
+        post: operations["createWorkLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateWorkLog"];
+        trace?: never;
+    };
     "/board": {
         parameters: {
             query?: never;
@@ -361,14 +395,15 @@ export interface components {
             position?: number;
         };
         /** @enum {string} */
-        EntityType: "front" | "campaign" | "task";
+        EntityType: "front" | "campaign" | "task" | "work_log";
         /**
          * @description `created`; `status_changed` (status was among the changes); `moved` (task changed
          *     campaign, or campaign changed primary front); `reordered` (only position changed);
          *     `updated` (anything else).
+         *     `deleted`: a work log was removed (it stays in the database with `deleted_at` set).
          * @enum {string}
          */
-        EventAction: "created" | "updated" | "status_changed" | "moved" | "reordered";
+        EventAction: "created" | "updated" | "status_changed" | "moved" | "reordered" | "deleted";
         Event: {
             seq: number;
             id: components["schemas"]["Ulid"];
@@ -388,7 +423,7 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        SlipstreamItem: components["schemas"]["SlipstreamEvent"] | components["schemas"]["SlipstreamScheduledTask"] | components["schemas"]["SlipstreamCampaignDue"];
+        SlipstreamItem: components["schemas"]["SlipstreamEvent"] | components["schemas"]["SlipstreamScheduledTask"] | components["schemas"]["SlipstreamCampaignDue"] | components["schemas"]["SlipstreamWorkLog"];
         SlipstreamEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -418,6 +453,47 @@ export interface components {
             kind: "campaign_due";
             on: components["schemas"]["Date"];
             campaign: components["schemas"]["Campaign"];
+        };
+        SlipstreamWorkLog: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "work_log";
+            on: components["schemas"]["Date"];
+            work_log: components["schemas"]["WorkLog"];
+            campaign_name: string;
+            front_id: string | null;
+        };
+        /** @description Time spent on a campaign on a given day, added by hand (also after the fact). */
+        WorkLog: {
+            id: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            worked_on: components["schemas"]["Date"];
+            minutes: number | null;
+            note: string | null;
+            /** Format: date-time */
+            deleted_at: string | null;
+            version: components["schemas"]["Version"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        WorkLogCreate: {
+            id?: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            /** @description Defaults to today. Can't be in the future. */
+            worked_on?: components["schemas"]["Date"];
+            minutes?: number | null;
+            note?: string | null;
+        };
+        WorkLogPatch: {
+            version: components["schemas"]["Version"];
+            campaign_id?: components["schemas"]["Ulid"];
+            worked_on?: components["schemas"]["Date"];
+            minutes?: number | null;
+            note?: string | null;
+            /** @description true removes the log (it's kept with `deleted_at` set). */
+            deleted?: boolean;
         };
     };
     responses: {
@@ -473,6 +549,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Task"];
+            };
+        };
+        /** @description Work log */
+        WorkLogOk: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkLog"];
+            };
+        };
+        /** @description A work log with this id already existed; it is returned unchanged. */
+        WorkLogExisting: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkLog"];
             };
         };
         /** @description Invalid request */
@@ -793,6 +887,72 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["TaskOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWorkLogs: {
+        parameters: {
+            query?: {
+                from?: components["schemas"]["Date"];
+                to?: components["schemas"]["Date"];
+                campaign_id?: components["schemas"]["Ulid"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Work logs (not deleted), newest day first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkLog"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createWorkLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkLogCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["WorkLogExisting"];
+            201: components["responses"]["WorkLogOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateWorkLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkLogPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["WorkLogOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

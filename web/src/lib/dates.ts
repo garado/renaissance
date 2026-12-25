@@ -64,3 +64,28 @@ export function localDateOf(timestamp: string): string {
 export function clockTime(timestamp: string): string {
   return new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
 }
+
+/**
+ * Minutes from what someone types: "90", "45m", "1h", "1h 30m", "1h30", "1.5h".
+ * Empty → null. Anything else → undefined (invalid).
+ */
+export function parseDuration(text: string): number | null | undefined {
+  const s = text.trim().toLowerCase().replace(/\s+/g, '')
+  if (!s) return null
+  let m: RegExpMatchArray | null
+  if ((m = s.match(/^(\d+)m?$/))) return positive(Number(m[1]))
+  if ((m = s.match(/^(\d+(?:\.\d+)?)h$/))) return positive(Math.round(Number(m[1]) * 60))
+  if ((m = s.match(/^(\d+)h(\d+)m?$/))) return positive(Number(m[1]) * 60 + Number(m[2]))
+  return undefined
+}
+
+function positive(n: number): number | undefined {
+  return n > 0 && n <= 1440 ? n : undefined
+}
+
+/** 90 → "1h 30m", 45 → "45m", 120 → "2h". */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ')
+}

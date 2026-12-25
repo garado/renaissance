@@ -81,6 +81,11 @@ export async function buildApp(opts: AppOptions) {
     getBoard: async (req: Req) => service.board(req.query as Query<'getBoard'>),
     getSlipstream: async (req: Req) => service.slipstream(req.query as Query<'getSlipstream'>),
     listEvents: async (req: Req) => service.listEvents(req.query as Query<'listEvents'>),
+    listWorkLogs: async (req: Req) => service.listWorkLogs(req.query as Query<'listWorkLogs'>),
+    createWorkLog: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createWorkLog(req.body as Body<'createWorkLog'>, ctx(req))),
+    updateWorkLog: async (req: Req) =>
+      service.updateWorkLog((req.params as Id).id, req.body as Body<'updateWorkLog'>, ctx(req)),
     getEventCursor: async () => ({ last_seq: service.lastSeq() }),
   } satisfies Record<keyof operations, (req: Req, reply: FastifyReply) => Promise<unknown>>;
 

@@ -532,3 +532,85 @@ describe('slipstream names', () => {
     assert.deepEqual(names, ['New title', 'New title']);
   });
 });
+
+describe('work logs', () => {
+  test('logging work writes one event, touches the front, and shows in slipstream', async () => {
+    const { req, clock, eventCount, lastEvent, front, campaign } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    clock.advance(60);
+    const before = eventCount();
+    const res = await req('POST', '/work-logs', { campaign_id: c.id, minutes: 90, note: 'read ch. 4' });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.worked_on, '2026-12-23');
+    assert.equal(eventCount(), before + 1);
+    const ev = await lastEvent();
+    assert.deepEqual([ev.entity_type, ev.action, ev.front_id, ev.campaign_id], ['work_log', 'created', f.id, c.id]);
+    assert.equal((await req('GET', `/fronts/${f.id}`)).body.last_touched_at, '2026-12-23T19:00:00.000Z');
+
+    const s = (await req('GET', '/slipstream')).body;
+    const log = s.items.find((i: any) => i.kind === 'work_log');
+    assert.deepEqual([log.on, log.campaign_name, log.front_id, log.work_log.minutes], ['2026-12-23', 'World War I', f.id, 90]);
+    const logEvent = s.items.find((i: any) => i.kind === 'event' && i.event.entity_type === 'work_log');
+    assert.equal(logEvent.entity_name, 'World War I');
+  });
+
+  test('past dates are fine; future dates, bad durations and missing campaigns are 400', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, worked_on: '2026-11-02' })).status, 201);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, worked_on: '2026-12-24' })).status, 400);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, minutes: 0 })).status, 400);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' })).status, 400);
+  });
+
+  test('a repeated create returns the original; list filters by day range', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    const id = '01MAKDNK72ZMMNS8MGA284MSAH';
+    const first = await req('POST', '/work-logs', { id, campaign_id: c.id, worked_on: '2026-12-20' });
+    const again = await req('POST', '/work-logs', { id, campaign_id: c.id, worked_on: '2026-12-20' });
+    assert.equal(again.status, 200);
+    assert.deepEqual(again.body, first.body);
+    await req('POST', '/work-logs', { campaign_id: c.id, worked_on: '2026-12-22' });
+    const days = (await req('GET', '/work-logs?from=2026-12-21&to=2026-12-23')).body.map((w: any) => w.worked_on);
+    assert.deepEqual(days, ['2026-12-22']);
+  });
+
+  test('editing logs an update; deleting hides it everywhere and logs a deleted event', async () => {
+    const { req, lastEvent, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    const w = (await req('POST', '/work-logs', { campaign_id: c.id })).body;
+    const edited = (await req('PATCH', `/work-logs/${w.id}`, { version: 1, minutes: 30, note: 'x' })).body;
+    assert.equal(edited.version, 2);
+    assert.deepEqual((await lastEvent()).data, { minutes: [null, 30], note: [null, 'x'] });
+    const deleted = (await req('PATCH', `/work-logs/${w.id}`, { version: 2, deleted: true })).body;
+    assert.ok(deleted.deleted_at);
+    assert.equal((await lastEvent()).action, 'deleted');
+    assert.deepEqual((await req('GET', '/work-logs')).body, []);
+    const kinds = (await req('GET', '/slipstream')).body.items.map((i: any) => i.kind);
+    assert.ok(!kinds.includes('work_log'));
+    assert.equal((await req('PATCH', `/work-logs/${w.id}`, { version: 1, note: 'stale' })).status, 409);
+  });
+
+  test('migration 003 keeps every existing event and its seq', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { migrate } = await import('../src/db.ts');
+    const { readFileSync } = await import('node:fs');
+    const db = new DatabaseSync(':memory:');
+    const sql = (f: string) => readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8');
+    db.exec(sql('001_init.sql'));
+    db.exec(sql('002_front_color_task_checklist.sql'));
+    db.exec(`CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT;
+      INSERT INTO schema_migrations VALUES ('001_init.sql', 'x'), ('002_front_color_task_checklist.sql', 'x');
+      INSERT INTO events (id, at, source, entity_type, entity_id, action, data) VALUES
+        ('E1', 't1', 'web', 'task', 'T', 'created', '{}'), ('E2', 't2', 'web', 'task', 'T', 'updated', '{}');`);
+    const before = db.prepare('SELECT seq, id FROM events ORDER BY seq').all().map((r) => ({ ...r }));
+    migrate(db);
+    assert.deepEqual(db.prepare('SELECT seq, id FROM events ORDER BY seq').all().map((r) => ({ ...r })), before);
+    db.exec(`INSERT INTO events (id, at, source, entity_type, entity_id, action, data)
+      VALUES ('E3', 't3', 'web', 'work_log', 'W', 'deleted', '{}')`);
+    assert.ok((db.prepare(`SELECT seq FROM events WHERE id = 'E3'`).get()!.seq as number) > (before.at(-1)!.seq as number));
+    assert.throws(() => db.exec(`DELETE FROM events`), /append-only/);
+  });
+});

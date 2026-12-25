@@ -14,6 +14,7 @@ export type Front = S['Front'];
 export type Campaign = S['Campaign'];
 export type Task = S['Task'];
 export type Event = S['Event'];
+export type WorkLog = S['WorkLog'];
 export type SlipstreamItem = S['SlipstreamItem'];
 type EntityType = S['EntityType'];
 type EventAction = S['EventAction'];
@@ -32,11 +33,13 @@ export interface Created<T> {
 }
 
 type Row = Record<string, unknown>;
+type Table = 'fronts' | 'campaigns' | 'tasks' | 'work_logs';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'due_on', 'position'] as const;
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'scheduled_on', 'due_on', 'position'] as const;
+const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
 
@@ -290,6 +293,77 @@ export class Service {
     });
   }
 
+  // ------------------------------------------------------------- work logs
+
+  listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {
+    const where = ['deleted_at IS NULL'];
+    const args: unknown[] = [];
+    if (q.from) { where.push('worked_on >= ?'); args.push(q.from); }
+    if (q.to) { where.push('worked_on <= ?'); args.push(q.to); }
+    if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
+    return this.all(
+      `SELECT * FROM work_logs WHERE ${where.join(' AND ')} ORDER BY worked_on DESC, created_at DESC`,
+      ...args,
+    ) as WorkLog[];
+  }
+
+  getWorkLog(id: string): WorkLog {
+    const row = this.row('work_logs', id);
+    if (!row) throw notFound('Work log', id);
+    return row as WorkLog;
+  }
+
+  /** Logging work is progress: it touches the campaign's front. */
+  createWorkLog(input: S['WorkLogCreate'], ctx: WriteCtx): Created<WorkLog> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('work_logs', input.id)) {
+        return { entity: this.getWorkLog(input.id), created: false };
+      }
+      this.assertExists('campaigns', input.campaign_id, 'campaign_id');
+      const workedOn = input.worked_on ?? this.today();
+      this.assertNotFuture(workedOn);
+      const id = input.id ?? ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO work_logs (id, campaign_id, worked_on, minutes, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        id, input.campaign_id, workedOn, input.minutes ?? null, input.note ?? null, now, now,
+      );
+      const entity = this.getWorkLog(id);
+      const frontId = this.frontOfCampaign(input.campaign_id);
+      this.appendEvent(ctx, 'work_log', id, 'created', frontId, input.campaign_id, entity);
+      this.touchFront(frontId);
+      return { entity, created: true };
+    });
+  }
+
+  updateWorkLog(id: string, patch: S['WorkLogPatch'], ctx: WriteCtx): WorkLog {
+    return transaction(this.db, () => {
+      const current = this.row('work_logs', id);
+      if (!current) throw notFound('Work log', id);
+      this.assertVersion(patch.version, current, () => this.getWorkLog(id));
+      if (patch.campaign_id !== undefined) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
+      if (patch.worked_on !== undefined) this.assertNotFuture(patch.worked_on);
+
+      const changes = diff(current, patch, WORK_LOG_FIELDS);
+      const deleting = patch.deleted === true && current.deleted_at === null;
+      const restoring = patch.deleted === false && current.deleted_at !== null;
+      if (deleting) changes.deleted_at = [null, this.now()];
+      if (restoring) changes.deleted_at = [current.deleted_at, null];
+      if (Object.keys(changes).length === 0) return this.getWorkLog(id);
+
+      this.writeChanges('work_logs', id, patch.version, changes);
+      const campaignId = (patch.campaign_id ?? current.campaign_id) as string;
+      this.appendEvent(ctx, 'work_log', id, deleting ? 'deleted' : 'updated',
+        this.frontOfCampaign(campaignId), campaignId, changes);
+      return this.getWorkLog(id);
+    });
+  }
+
+  private assertNotFuture(date: string): void {
+    if (date > this.today()) throw badRequest(`worked_on: ${date} is in the future`);
+  }
+
   // ----------------------------------------------------------------- views
 
   board(q: Query<'getBoard'> = {}) {
@@ -360,6 +434,25 @@ export class Service {
       items.push({ key: dayKey(campaign.due_on!), item: { kind: 'campaign_due', on: campaign.due_on!, campaign } });
     }
 
+    const logs = this.all(
+      `SELECT w.*, c.name AS _campaign_name, c.front_id AS _front_id
+       FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id
+       WHERE w.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
+       ${q.front_id ? 'AND c.front_id = ?' : ''}
+       ORDER BY w.worked_on, w.created_at`,
+      from, to, ...frontArgs,
+    );
+    for (const { _campaign_name, _front_id, ...log } of logs) {
+      const on = log.worked_on as string;
+      items.push({
+        key: dayKey(on),
+        item: {
+          kind: 'work_log', on, work_log: log as WorkLog,
+          campaign_name: _campaign_name as string, front_id: (_front_id as string) ?? null,
+        },
+      });
+    }
+
     // Stable sort keeps seq order among events with the same timestamp.
     items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     return { last_seq: this.lastSeq(), now: this.now(), today, items: items.map((i) => i.item) };
@@ -400,7 +493,7 @@ export class Service {
     this.db.prepare(sql).run(...(args as never[]));
   }
 
-  private row(table: 'fronts' | 'campaigns' | 'tasks', id: string): Row | undefined {
+  private row(table: Table, id: string): Row | undefined {
     return this.get(`SELECT * FROM ${table} WHERE id = ?`, id);
   }
 
@@ -437,7 +530,7 @@ export class Service {
       : this.nextPosition('SELECT MAX(position) p FROM tasks WHERE campaign_id IS NULL');
   }
 
-  private writeChanges(table: 'fronts' | 'campaigns' | 'tasks', id: string, version: number, changes: Changes): void {
+  private writeChanges(table: Table, id: string, version: number, changes: Changes): void {
     const fields = Object.keys(changes);
     // No column changes is valid (e.g. only campaign tags changed): still bump version and updated_at.
     const sets = fields.map((f) => `${f} = ?, `).join('');
@@ -523,8 +616,9 @@ export class Service {
       for (const r of this.all(
         `SELECT id, title AS name FROM tasks WHERE id IN (${marks})
          UNION ALL SELECT id, name FROM campaigns WHERE id IN (${marks})
-         UNION ALL SELECT id, name FROM fronts WHERE id IN (${marks})`,
-        ...chunk, ...chunk, ...chunk,
+         UNION ALL SELECT id, name FROM fronts WHERE id IN (${marks})
+         UNION ALL SELECT w.id, c.name FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id WHERE w.id IN (${marks})`,
+        ...chunk, ...chunk, ...chunk, ...chunk,
       )) names.set(r.id as string, r.name as string);
     }
     return names;
