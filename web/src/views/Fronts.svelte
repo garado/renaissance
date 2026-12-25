@@ -14,7 +14,7 @@
     byOldest((f) => f.last_touched_at, 'stalest', 'stalest'),
   ], 'touched')
 
-  /** Board: lanes side by side. List: lanes stacked. */
+  /** Board: one kanban column per front. List: fronts stacked, lanes side by side. */
   const view = new Choice('view.fronts', [
     { id: 'board', label: 'board' },
     { id: 'list', label: 'list' },
@@ -52,7 +52,7 @@
 {/if}
 
 {#if frontsState.loaded}
-  <div class="fronts">
+  <div class={['fronts', view.current]}>
     {#each visible as front (front.id)}
       <FrontBoard {front} layout={view.current} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
     {/each}
@@ -95,5 +95,18 @@
     flex-direction: column;
     gap: 2rem;
     padding-bottom: 2rem;
+  }
+  /* Board view: fronts side by side, scrolling sideways, like the campaigns board. */
+  .fronts.board {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 17rem;
+    justify-content: start;
+    align-items: start;
+    gap: 1.75rem;
+    overflow-x: auto;
+    padding-bottom: 1.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 </style>
