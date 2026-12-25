@@ -43,11 +43,10 @@
   /** "filter empty": hides campaigns (and the inbox) with no tasks. */
   const empty = new Toggle('filter.campaigns.empty', 'empty (show)', { onLabel: 'empty (hide)' })
 
-  const campaigns = $derived(
-    boardState.board
-      ? sort.apply(boardState.board.campaigns.filter((c) => !empty.on || c.tasks.length > 0))
-      : [],
+  const filtered = $derived(
+    boardState.board ? boardState.board.campaigns.filter((c) => !empty.on || c.tasks.length > 0) : [],
   )
+  const campaigns = $derived(sort.apply(filtered))
 
   let editing = $state<Task | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -62,7 +61,8 @@
 <div class="bar">
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
-    <ChoiceControl label="sort" choice={sort} />
+    <!-- The sheet sorts by its column headers instead. -->
+    {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     <ChoiceControl label="tasks" choice={taskSort} />
     <ToggleControl label="filter" toggles={[empty]} />
   </div>
@@ -85,10 +85,9 @@
 
 {#if boardState.board && view.current === 'sheets'}
   <CampaignSheet
-    {campaigns}
+    campaigns={filtered}
     inbox={boardState.board.inbox}
     showInbox={!empty.on || boardState.board.inbox.length > 0}
-    {sort}
     orderTasks={(tasks) => taskSort.apply(tasks)}
     {lastActivity}
     onOpenTask={(t) => (editing = t)}
