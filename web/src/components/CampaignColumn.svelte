@@ -8,11 +8,10 @@
   import PriorityMark from './PriorityMark.svelte'
 
   let {
-    column, title, campaign = null, tasks, onOpen, onEditCampaign, layout = 'board', reorderable = true,
+    column, title, campaign = null, tasks, onOpen, onEditCampaign, reorderable = true,
   }: {
     column: ColumnId
     title: string
-    layout?: string
     campaign?: Campaign | null
     tasks: Task[]
     onOpen: (task: Task) => void
@@ -68,7 +67,7 @@
   }
 </script>
 
-<section class={['column', layout, { target: isTarget }]}>
+<section class={['column', { target: isTarget }]}>
   <header>
     {#if onEditCampaign}
       <button class="title-button" onclick={onEditCampaign}><h2><PriorityMark priority={campaign?.priority} />{title}</h2></button>
@@ -123,13 +122,6 @@
     flex-direction: column;
     gap: 0.4rem;
     padding-bottom: 0.35rem;
-  }
-  /* List view: title, front labels and due date on one line. */
-  .list header {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 1rem;
   }
   h2 {
     font-size: 1.25rem;

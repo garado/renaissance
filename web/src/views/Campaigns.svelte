@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
+  import CampaignSheet from '../components/CampaignSheet.svelte'
   import CampaignColumn from '../components/CampaignColumn.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import TaskModal from '../components/TaskModal.svelte'
@@ -22,6 +23,9 @@
     byRecent((c) => c.created_at, 'newest', 'newest'),
     byRecent(lastActivity, 'last updated', 'updated'),
     byPriority((c) => c.priority),
+    { id: 'front', label: 'front', compare: (a, b) => boardState.frontName(a.front_id).localeCompare(boardState.frontName(b.front_id)) },
+    // Soonest due first; no due date last.
+    { id: 'due', label: 'due', compare: (a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') },
   ], 'updated')
 
   /** Order of tasks inside each column: your drag order, or by priority. */
@@ -30,10 +34,10 @@
     byPriority((t) => t.priority),
   ])
 
-  /** Board (kanban columns), or campaigns stacked in one list. */
+  /** Board (kanban columns), or a spreadsheet of campaigns and their tasks. */
   const view = new Choice('view.campaigns', [
     { id: 'board', label: 'board' },
-    { id: 'list', label: 'list' },
+    { id: 'sheets', label: 'sheets' },
   ])
 
   /** "filter empty": hides campaigns (and the inbox) with no tasks. */
@@ -79,16 +83,26 @@
   </p>
 {/if}
 
-{#if boardState.board}
-  <div class={['columns', view.current]}>
+{#if boardState.board && view.current === 'sheets'}
+  <CampaignSheet
+    {campaigns}
+    inbox={boardState.board.inbox}
+    showInbox={!empty.on || boardState.board.inbox.length > 0}
+    {sort}
+    orderTasks={(tasks) => taskSort.apply(tasks)}
+    {lastActivity}
+    onOpenTask={(t) => (editing = t)}
+    onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
+  />
+{:else if boardState.board}
+  <div class="columns">
     {#if !empty.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" layout={view.current} tasks={taskSort.apply(boardState.board.inbox)} reorderable={taskSort.current === 'manual'} onOpen={(t) => (editing = t)} />
+      <CampaignColumn column={null} title="inbox" tasks={taskSort.apply(boardState.board.inbox)} reorderable={taskSort.current === 'manual'} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
-        layout={view.current}
         {campaign}
         tasks={taskSort.apply(campaign.tasks)}
         reorderable={taskSort.current === 'manual'}
@@ -121,15 +135,6 @@
     gap: 2rem;
     flex-wrap: wrap;
   }
-  /* List view: one campaign under another, at a readable width. */
-  .columns.list {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    grid-template-columns: minmax(0, 40rem);
-    gap: 1.25rem;
-    overflow-x: visible;
-  }
-
   .count { font-variant-numeric: tabular-nums; }
 
   .error {
