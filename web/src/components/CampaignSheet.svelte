@@ -242,7 +242,6 @@
     font-size: 0.8rem;
     color: var(--muted);
     padding: 0 0.75rem 0.3rem 0;
-    border-bottom: 1px solid var(--border-strong);
     white-space: nowrap;
   }
   th button { color: var(--muted); }
