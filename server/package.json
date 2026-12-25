@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --disable-warning=ExperimentalWarning --watch --env-file-if-exists=.env src/main.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch-path=src --watch-path=migrations --watch-path=../api --env-file-if-exists=.env src/main.ts",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/main.ts",
     "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"test/**/*.test.ts\"",
     "typecheck": "npm run gen:types && tsc --noEmit",
