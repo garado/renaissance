@@ -3,6 +3,7 @@
   import SquareIcon from 'phosphor-svelte/lib/SquareIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
+  import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import { boardState } from '../lib/board.svelte'
   import Modal from './Modal.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
@@ -10,7 +11,6 @@
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
-  // The form edits a copy; only changed fields are sent.
   // svelte-ignore state_referenced_locally
   const start = { ...task }
   let title = $state(start.title)
@@ -22,11 +22,6 @@
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
-  let saving = $state(false)
-  let saveError = $state<string | null>(null)
-  // The version we send. After a conflict it moves to the latest one, so saving again overwrites.
-  // svelte-ignore state_referenced_locally
-  let base = task
 
   const statuses: TaskStatus[] = ['todo', 'started', 'done', 'dropped']
 
@@ -51,39 +46,62 @@
     newItem = ''
   }
 
-  async function save() {
-    if (!title.trim()) return
-    const changes: Omit<TaskPatch, 'version'> = {}
-    if (title.trim() !== start.title) changes.title = title.trim()
-    if ((notes.trim() || null) !== start.notes) changes.notes = notes.trim() || null
-    const items = checklist.map((i) => ({ text: i.text.trim(), done: i.done })).filter((i) => i.text)
-    if (JSON.stringify(items) !== JSON.stringify(start.checklist)) changes.checklist = items
-    if (status !== start.status) changes.status = status
-    if (priority !== (start.priority ?? null)) changes.priority = priority
-    if ((campaignId || null) !== start.campaign_id) changes.campaign_id = campaignId || null
-    if ((scheduledOn || null) !== start.scheduled_on) changes.scheduled_on = scheduledOn || null
-    if ((dueOn || null) !== start.due_on) changes.due_on = dueOn || null
-    if (Object.keys(changes).length > 0) {
-      saving = true
-      const updated = await boardState.updateTask(base, changes)
-      saving = false
-      if (!updated) {
-        // Keep the window open so nothing typed is lost.
-        const latest = boardState.findTask(task.id)
-        if (latest && latest.version !== base.version) {
-          base = latest
-          saveError = 'This task was changed somewhere else. Save again to overwrite those changes, or cancel.'
-        } else {
-          saveError = boardState.error ?? 'Could not save.'
-        }
-        return
+  type Changes = Omit<TaskPatch, 'version'>
+
+  /** The form as field values, in the API's shape. */
+  function current(): Required<Changes> {
+    return {
+      title: title.trim() || saved.title, // an empty title isn't saved
+      notes: notes.trim() || null,
+      checklist: checklist.map((i) => ({ text: i.text.trim(), done: i.done })).filter((i) => i.text),
+      status,
+      priority,
+      campaign_id: campaignId || null,
+      scheduled_on: scheduledOn || null,
+      due_on: dueOn || null,
+      position: saved.position,
+    }
+  }
+
+  // What the form last saved (changes are measured against this), and the
+  // entity whose version we send.
+  // svelte-ignore state_referenced_locally
+  let saved: Required<Changes> = { ...start, priority: start.priority ?? null }
+  // svelte-ignore state_referenced_locally
+  let base = task
+
+  async function persist(): Promise<string | null | undefined> {
+    const now = current()
+    const changes: Changes = {}
+    for (const [k, v] of Object.entries(now) as [keyof Changes, unknown][]) {
+      if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
+    }
+    if (Object.keys(changes).length === 0) return undefined
+    let updated = await boardState.updateTask(base, changes)
+    if (!updated) {
+      // Changed elsewhere meanwhile: retry on the newest version. Only the fields
+      // changed here are sent, so changes made elsewhere to other fields stay.
+      const latest = boardState.findTask(task.id)
+      if (latest && latest.version !== base.version) {
+        base = latest
+        updated = await boardState.updateTask(base, changes)
       }
     }
-    onClose()
+    if (!updated) return boardState.error ?? 'Could not save.'
+    base = updated
+    saved = { ...saved, ...changes } as Required<Changes>
+    return null
   }
+
+  const autosave = new Autosave(persist)
+  watchChanges(
+    () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn]),
+    () => autosave.schedule(),
+  )
 </script>
 
-<Modal label="Edit task" {onClose} onSubmit={save} {saving} error={saveError}>
+
+<Modal label="Edit task" {onClose} {autosave}>
     <input class="field title" bind:value={title} aria-label="Title" />
 
     <div class="row">

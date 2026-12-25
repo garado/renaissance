@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
   import type { Front } from '../lib/api'
+  import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import { frontsState } from '../lib/fronts.svelte'
   import { FRONT_PALETTE } from '../lib/palette'
   import Modal from './Modal.svelte'
@@ -13,37 +14,49 @@
   let name = $state(start.name)
   let color = $state(start.color)
   let description = $state(start.description ?? '')
-  let saving = $state(false)
-  let saveError = $state<string | null>(null)
+
+  type Changes = Omit<components['schemas']['FrontPatch'], 'version'>
+  type Fields = { name: string; color: string; description: string | null }
+
+  const current = (): Fields => ({
+    name: name.trim() || saved.name, // an empty name isn't saved
+    color: color.toLowerCase(),
+    description: description.trim() || null,
+  })
+
+  // What the form last saved, and the entity whose version we send.
+  // svelte-ignore state_referenced_locally
+  let saved: Fields = { name: start.name, color: start.color, description: start.description }
   // svelte-ignore state_referenced_locally
   let base = front
 
-  async function save() {
-    if (!name.trim()) return
-    const changes: Omit<components['schemas']['FrontPatch'], 'version'> = {}
-    if (name.trim() !== start.name) changes.name = name.trim()
-    if (color.toLowerCase() !== start.color) changes.color = color.toLowerCase()
-    if ((description.trim() || null) !== start.description) changes.description = description.trim() || null
-    if (Object.keys(changes).length > 0) {
-      saving = true
-      const updated = await frontsState.updateFront(base, changes)
-      saving = false
-      if (!updated) {
-        const latest = frontsState.front(front.id)
-        if (latest && latest.version !== base.version) {
-          base = latest
-          saveError = 'This front was changed somewhere else. Save again to overwrite those changes, or cancel.'
-        } else {
-          saveError = frontsState.error ?? 'Could not save.'
-        }
-        return
+  async function persist(): Promise<string | null | undefined> {
+    const changes: Changes = {}
+    for (const [k, v] of Object.entries(current()) as [keyof Fields, unknown][]) {
+      if (v !== saved[k]) (changes as Record<string, unknown>)[k] = v
+    }
+    if (Object.keys(changes).length === 0) return undefined
+    let updated = await frontsState.updateFront(base, changes)
+    if (!updated) {
+      // Changed elsewhere meanwhile: retry on the newest version with only our changes.
+      const latest = frontsState.front(front.id)
+      if (latest && latest.version !== base.version) {
+        base = latest
+        updated = await frontsState.updateFront(base, changes)
       }
     }
-    onClose()
+    if (!updated) return frontsState.error ?? 'Could not save.'
+    base = updated
+    saved = { ...saved, ...changes } as Fields
+    return null
   }
+
+  const autosave = new Autosave(persist)
+  watchChanges(() => JSON.stringify([name, color, description]), () => autosave.schedule())
 </script>
 
-<Modal label="Edit front" {onClose} onSubmit={save} {saving} error={saveError}>
+
+<Modal label="Edit front" {onClose} {autosave}>
   <input class="field title" bind:value={name} aria-label="Name" />
 
 

@@ -1,19 +1,27 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import type { Autosave } from '../lib/autosave.svelte'
 
   /**
-   * The edit-window shell: a bordered dialog with a form, an error line, and
-   * cancel / save. Closes on Escape, backdrop click or cancel. Shared form styles
-   * (.row, .label, .options, select, date inputs, textarea) apply to the children.
+   * The edit-window shell: a bordered dialog with a form and an error line.
+   * Closes on Escape, backdrop click or the close/cancel button.
+   *
+   * With `autosave`, changes save on their own: the buttons are just
+   * "saving… / saved" and "close", Enter saves now, and closing (any way)
+   * saves whatever is pending first. Without it: cancel / save, as for new items.
+   *
+   * Shared form styles (.row, .label, .options, select, date inputs, textarea)
+   * apply to the children.
    */
   let {
-    label, onClose, onSubmit, onDelete, saving = false, error = null, children,
+    label, onClose, onSubmit, onDelete, autosave, saving = false, error = null, children,
   }: {
     label: string
     onClose: () => void
-    onSubmit: () => void
+    onSubmit?: () => void
     /** Shows a delete button on the left when given. */
     onDelete?: () => void
+    autosave?: Autosave
     saving?: boolean
     error?: string | null
     children: Snippet
@@ -26,26 +34,43 @@
 
   function submit(e: SubmitEvent) {
     e.preventDefault()
-    onSubmit()
+    if (autosave) void autosave.flush()
+    else onSubmit?.()
   }
+
+  function closed() {
+    // Nothing is lost on Escape: pending changes are saved as the window closes.
+    if (autosave) void autosave.flush()
+    onClose()
+  }
+
+  const shownError = $derived(autosave?.error ?? error)
 </script>
+
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
-  onclose={onClose}
+  onclose={closed}
   onclick={(e) => e.target === dialog && dialog.close()}
   aria-label={label}
 >
   <form onsubmit={submit}>
     {@render children()}
 
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if shownError}<p class="error">{shownError}</p>{/if}
 
     <div class="actions">
       {#if onDelete}<button type="button" class="delete" onclick={onDelete} disabled={saving}>delete</button>{/if}
-      <button type="button" class="muted" onclick={() => dialog.close()}>cancel</button>
-      <button type="submit" class="save" disabled={saving}>{saving ? 'saving…' : 'save'}</button>
+      {#if autosave}
+        <span class={['state', autosave.state]} aria-live="polite">
+          {autosave.state === 'saving' ? 'saving…' : autosave.state === 'saved' ? 'saved' : autosave.state === 'error' ? 'not saved' : ''}
+        </span>
+        <button type="button" class="save" onclick={() => dialog.close()}>close</button>
+      {:else}
+        <button type="button" class="muted" onclick={() => dialog.close()}>cancel</button>
+        <button type="submit" class="save" disabled={saving}>{saving ? 'saving…' : 'save'}</button>
+      {/if}
     </div>
   </form>
 </dialog>
@@ -106,4 +131,7 @@
   }
   .save { text-decoration: underline; text-underline-offset: 0.25em; }
   .delete { color: var(--danger); margin-right: auto; }
+  .state { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  .delete + .state { margin-left: 0; }
+  .state.error { color: var(--danger); }
 </style>

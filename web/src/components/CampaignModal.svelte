@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
   import type { Campaign } from '../lib/api'
+  import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import type { CampaignEditor } from '../lib/campaign-editor'
   import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
@@ -19,10 +20,6 @@
   let tags = $state<string[]>([...start.tag_front_ids])
   let dueOn = $state(start.due_on ?? '')
   let description = $state(start.description ?? '')
-  let saving = $state(false)
-  let saveError = $state<string | null>(null)
-  // svelte-ignore state_referenced_locally
-  let base = campaign
 
   const statuses: CampaignStatus[] = ['active', 'next', 'someday', 'done', 'dropped']
   const others = $derived(editor.fronts.filter((f) => f.id !== frontId))
@@ -31,37 +28,60 @@
     tags = tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]
   }
 
-  async function save() {
-    if (!name.trim()) return
-    const changes: Omit<components['schemas']['CampaignPatch'], 'version'> = {}
-    if (name.trim() !== start.name) changes.name = name.trim()
-    if (status !== start.status) changes.status = status
-    if (priority !== (start.priority ?? null)) changes.priority = priority
-    if (frontId !== start.front_id) changes.front_id = frontId
-    const newTags = tags.filter((t) => t !== frontId).sort()
-    if (JSON.stringify(newTags) !== JSON.stringify([...start.tag_front_ids].sort())) changes.tag_front_ids = newTags
-    if ((dueOn || null) !== start.due_on) changes.due_on = dueOn || null
-    if ((description.trim() || null) !== start.description) changes.description = description.trim() || null
-    if (Object.keys(changes).length > 0) {
-      saving = true
-      const updated = await editor.updateCampaign(base, changes)
-      saving = false
-      if (!updated) {
-        const latest = editor.findCampaign(campaign.id)
-        if (latest && latest.version !== base.version) {
-          base = latest
-          saveError = 'This campaign was changed somewhere else. Save again to overwrite those changes, or cancel.'
-        } else {
-          saveError = editor.error ?? 'Could not save.'
-        }
-        return
+  type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
+  type Fields = Required<Pick<Changes, 'name' | 'status' | 'priority' | 'front_id' | 'tag_front_ids' | 'due_on' | 'description'>>
+
+  function current(): Fields {
+    return {
+      name: name.trim() || saved.name, // an empty name isn't saved
+      status,
+      priority,
+      front_id: frontId,
+      tag_front_ids: tags.filter((t) => t !== frontId).sort(),
+      due_on: dueOn || null,
+      description: description.trim() || null,
+    }
+  }
+
+  // What the form last saved, and the entity whose version we send.
+  // svelte-ignore state_referenced_locally
+  let saved: Fields = {
+    name: start.name, status: start.status, priority: start.priority ?? null, front_id: start.front_id,
+    tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, description: start.description,
+  }
+  // svelte-ignore state_referenced_locally
+  let base = campaign
+
+  async function persist(): Promise<string | null | undefined> {
+    const changes: Changes = {}
+    for (const [k, v] of Object.entries(current()) as [keyof Fields, unknown][]) {
+      if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
+    }
+    if (Object.keys(changes).length === 0) return undefined
+    let updated = await editor.updateCampaign(base, changes)
+    if (!updated) {
+      // Changed elsewhere meanwhile: retry on the newest version with only our changes.
+      const latest = editor.findCampaign(campaign.id)
+      if (latest && latest.version !== base.version) {
+        base = latest
+        updated = await editor.updateCampaign(base, changes)
       }
     }
-    onClose()
+    if (!updated) return editor.error ?? 'Could not save.'
+    base = updated
+    saved = { ...saved, ...changes } as Fields
+    return null
   }
+
+  const autosave = new Autosave(persist)
+  watchChanges(
+    () => JSON.stringify([name, status, priority, frontId, tags, dueOn, description]),
+    () => autosave.schedule(),
+  )
 </script>
 
-<Modal label="Edit campaign" {onClose} onSubmit={save} {saving} error={saveError}>
+
+<Modal label="Edit campaign" {onClose} {autosave}>
   <input class="field title" bind:value={name} aria-label="Name" />
 
   <div class="row">

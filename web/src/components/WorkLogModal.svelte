@@ -5,6 +5,7 @@
   import { errorMessage, isConflict } from '../lib/session.svelte'
   import { ulid } from '../lib/ulid'
   import Modal from './Modal.svelte'
+  import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import CampaignPicker from './CampaignPicker.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
@@ -51,51 +52,70 @@
     })()
   })
 
-  async function save() {
-    if (!campaignId) {
-      saveError = 'Pick a campaign.'
-      return
-    }
-    if (minutes === undefined) {
-      saveError = 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
-      return
-    }
-    const fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
-    saving = true
+  type Fields = { campaign_id: string; worked_on: string; minutes: number | null; note: string | null }
+
+  // What was last saved (null until a new log is first created), and the log
+  // whose version we send (null until then too).
+  // svelte-ignore state_referenced_locally
+  let saved: Fields | null = start
+    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note }
+    : null
+  // svelte-ignore state_referenced_locally
+  let base = $state<WorkLog | null>(start)
+  let deleted = false
+
+  /**
+   * Saves on its own (see autosave below). A new log is created as soon as it
+   * has a campaign; after that, only changed fields are sent.
+   */
+  async function persist(): Promise<string | null | undefined> {
+    if (deleted) return undefined
+    if (!campaignId) return base ? 'Pick a campaign.' : undefined // nothing to create yet
+    if (minutes === undefined) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
+    const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
     try {
-      if (start) {
-        // Only what changed, with the version we loaded.
-        const changes = Object.fromEntries(
-          Object.entries(fields).filter(([k, v]) => v !== start[k as keyof typeof fields]),
-        )
-        if (Object.keys(changes).length > 0) {
-          await call(api.PATCH('/work-logs/{id}', {
-            params: { path: { id: start.id } },
-            body: { version: start.version, ...changes },
-          }))
-        }
-      } else {
-        await call(api.POST('/work-logs', { body: { id, ...fields } }))
+      if (!base) {
+        // The client-made id makes a retried create harmless.
+        base = await call(api.POST('/work-logs', { body: { id, ...now } }))
+        saved = now
+        onSaved?.()
+        return null
       }
+      const changes = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== saved![k as keyof Fields]))
+      if (Object.keys(changes).length === 0) return undefined
+      const send = (version: number) => call(api.PATCH('/work-logs/{id}', {
+        params: { path: { id: base!.id } },
+        body: { version, ...changes },
+      }))
+      try {
+        base = await send(base.version)
+      } catch (err) {
+        // Changed elsewhere meanwhile: retry on the newest version with only our changes.
+        const latest = (err as { body?: { error?: { details?: { current?: WorkLog } } } }).body?.error?.details?.current
+        if (!isConflict(err) || !latest) throw err
+        base = await send(latest.version)
+      }
+      saved = { ...saved!, ...changes }
       onSaved?.()
-      onClose()
+      return null
     } catch (err) {
-      saveError = isConflict(err)
-        ? 'This log was changed somewhere else. Close and open it again to see the latest.'
-        : errorMessage(err)
-    } finally {
-      saving = false
+      return errorMessage(err) ?? 'Could not save.'
     }
   }
 
+  const autosave = new Autosave(persist)
+  watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note]), () => autosave.schedule())
+
   async function remove() {
-    if (!start) return
+
+    if (!base) return
     saving = true
     try {
       await call(api.PATCH('/work-logs/{id}', {
-        params: { path: { id: start.id } },
-        body: { version: start.version, deleted: true },
+        params: { path: { id: base.id } },
+        body: { version: base.version, deleted: true },
       }))
+      deleted = true // nothing left to autosave
       onSaved?.()
       onClose()
     } catch (err) {
@@ -108,7 +128,8 @@
   }
 </script>
 
-<Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onSubmit={save} onDelete={start ? remove : undefined} {saving} error={saveError}>
+
+<Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
   <h2 class="title">{start ? 'edit work log' : 'log work'}</h2>
 
   <div class="row">
