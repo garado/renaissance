@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { tick } from 'svelte'
+  import { addDays, clockTime, localDateOf } from '../lib/dates'
+  import { centreOn, loadAtEdges } from '../lib/edge-scroll'
+  import { futureEntries, pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
+  import SlipItem from './SlipItem.svelte'
+
+  /** Slipstream as a vertical timeline: one row per day, past on top, future below. */
+
+  type Row =
+    | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: string; month: string | null }
+    | { type: 'now'; key: string }
+
+  let scroller = $state<HTMLElement>()
+
+  /** Today is split by the now line: what happened before it, what's still scheduled after it. */
+  const rows = $derived.by(() => {
+    const { from, to, today, items } = slipstreamState
+    if (!from || !to) return []
+    const past = pastEntries(items, localDateOf)
+    const future = futureEntries(items, today) // overdue items aren't shown for now
+    const out: Row[] = []
+    for (let date = from; date <= to; date = addDays(date, 1)) {
+      const base = { type: 'day' as const, date, label: dayLabel(date), month: monthLabel(date) }
+      if (date === today) {
+        out.push({ ...base, key: `${date}:past`, part: 'past', items: past.get(date) ?? [] })
+        out.push({ type: 'now', key: 'now' })
+        const later = future.get(date) ?? []
+        if (later.length > 0) out.push({ ...base, key: `${date}:future`, part: 'future', items: later, month: null })
+      } else {
+        const list = date < today ? past.get(date) : future.get(date)
+        out.push({ ...base, key: date, part: 'all', items: list ?? [] })
+      }
+    }
+    return out
+  })
+
+  function dayLabel(date: string): string {
+    const d = new Date(`${date}T00:00:00Z`)
+    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).toLowerCase()
+  }
+
+  function monthLabel(date: string): string | null {
+    if (!date.endsWith('-01') && date !== slipstreamState.from) return null
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  }
+
+  // Open centred on now (once the days are there).
+  let centred = false
+  $effect(() => {
+    if (!slipstreamState.loaded || centred) return
+    centred = true
+    void tick().then(() => centreOn(scroller, scroller?.querySelector<HTMLElement>('[data-now]'), 'y'))
+  })
+</script>
+
+<div class="timeline" bind:this={scroller} onscroll={() => scroller && loadAtEdges(scroller, 'y')}>
+  {#each rows as row (row.key)}
+    {#if row.type === 'now'}
+      <div class="now" data-now>now <span class="muted">{slipstreamState.now ? clockTime(slipstreamState.now) : ''}</span></div>
+    {:else}
+      {#if row.month}<div class="month label">{row.month}</div>{/if}
+      <section class={['day', { empty: row.items.length === 0, future: row.date > slipstreamState.today || row.part === 'future' }]}>
+        <span class={['date', { today: row.date === slipstreamState.today && row.part !== 'future' }]}>
+          {#if row.part === 'future'}later today{:else if row.date === slipstreamState.today}today{:else}{row.label}{/if}
+        </span>
+        <div class="items">
+          {#each row.items as entry (entry.key)}
+            <SlipItem {entry} />
+          {/each}
+        </div>
+      </section>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  .timeline {
+    height: calc(100vh - 12rem); /* a fixed height, so it scrolls itself and can centre on now */
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .month { padding: 1.2rem 0 0.3rem; }
+
+  .day {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+  }
+  /* Days with nothing in them shrink to a thin line. */
+  .day.empty { padding: 0.05rem 0; }
+  .empty .date { color: var(--muted); font-size: 0.8rem; }
+  .date.today { text-decoration: underline; text-underline-offset: 0.25em; }
+  .future .date { color: var(--muted); }
+
+  .items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+  .items > :global(*) { width: 15rem; }
+  /* Future items are what's planned, not what happened: lighter. */
+  .future .items { opacity: 0.75; }
+
+  .now {
+    border-top: 1px solid var(--fg);
+    margin: 0.5rem 0;
+    padding-top: 0.3rem;
+    font-size: 0.8rem;
+  }
+</style>

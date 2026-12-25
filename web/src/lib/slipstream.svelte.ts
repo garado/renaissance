@@ -20,6 +20,8 @@ export interface Entry {
   frontId: string | null
   /** Secondary: shown lighter than work logs. */
   faded: boolean
+  /** Logged minutes, for work logs (null = not given). */
+  minutes?: number | null
 }
 
 /**
@@ -39,7 +41,7 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
     if (item.kind === 'work_log') {
       const w = item.work_log
       const sub = [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
-      push(item.on, { key: `w:${w.id}`, icon: 'work', title: item.campaign_name, sub, frontId: item.front_id, faded: false })
+      push(item.on, { key: `w:${w.id}`, icon: 'work', title: item.campaign_name, sub, frontId: item.front_id, faded: false, minutes: w.minutes })
     } else if (item.kind === 'event' && item.event.action === 'status_changed') {
       const e = item.event
       if (e.entity_type !== 'task' && e.entity_type !== 'campaign') continue
