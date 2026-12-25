@@ -8,6 +8,6 @@
         { "name": "Read a history of the Roman Republic", "status": "active", "due_on": "2027-03-31" }
       ]
     },
-    { "slug": "financial", "name": "Financial", "status": "paused" }
+    { "slug": "financial", "name": "Financial" }
   ]
 }

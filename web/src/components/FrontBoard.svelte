@@ -9,7 +9,7 @@
   }: { front: Front; onEditFront: () => void; onEditCampaign: (c: Campaign) => void; layout?: string } = $props()
 </script>
 
-<section class={['front', { paused: front.status === 'paused' }]}>
+<section class="front">
   <header>
     <button class="name" onclick={onEditFront}>
       <span class="swatch" style:--c={front.color} aria-hidden="true"></span>
@@ -17,7 +17,6 @@
     </button>
     <span class="meta">
       {front.last_touched_at ? `touched ${timeAgo(front.last_touched_at)}` : 'never touched'}
-      {#if front.status === 'paused'} · paused{/if}
     </span>
   </header>
 
@@ -61,7 +60,6 @@
   }
   .name:hover h2 { color: var(--muted); }
   .meta { color: var(--muted); font-size: 0.85rem; }
-  .paused h2 { color: var(--muted); }
 
   .lanes {
     display: grid;

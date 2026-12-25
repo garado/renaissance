@@ -20,7 +20,6 @@ class FrontsState {
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
   loaded = $state(false)
-  includePaused = $state(false)
   error = $state<string | null>(null)
 
   /** Drag-and-drop state, shared by all lanes of all fronts. */

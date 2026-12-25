@@ -21,9 +21,8 @@
   ])
 
   const visible = $derived(
-    sort.apply(frontsState.fronts.filter((f) => frontsState.includePaused || f.status === 'active')),
+    sort.apply(frontsState.fronts),
   )
-  const activeCount = $derived(frontsState.fronts.filter((f) => f.status === 'active').length)
 
   let editingFront = $state<Front | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -41,8 +40,7 @@
     <ChoiceControl label="sort" choice={sort} />
   </div>
   <div class="controls">
-    <span class="muted count">{#if frontsState.loaded}{activeCount} active fronts{/if}</span>
-    <button class={{ active: frontsState.includePaused }} onclick={() => (frontsState.includePaused = !frontsState.includePaused)}>show paused</button>
+    <span class="muted count">{#if frontsState.loaded}{frontsState.fronts.length} fronts{/if}</span>
   </div>
 </div>
 

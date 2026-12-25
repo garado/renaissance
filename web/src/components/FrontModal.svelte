@@ -10,7 +10,6 @@
   // svelte-ignore state_referenced_locally
   const start = { ...front }
   let name = $state(start.name)
-  let status = $state(start.status)
   let color = $state(start.color)
   let description = $state(start.description ?? '')
   let saving = $state(false)
@@ -22,7 +21,6 @@
     if (!name.trim()) return
     const changes: Omit<components['schemas']['FrontPatch'], 'version'> = {}
     if (name.trim() !== start.name) changes.name = name.trim()
-    if (status !== start.status) changes.status = status
     if (color.toLowerCase() !== start.color) changes.color = color.toLowerCase()
     if ((description.trim() || null) !== start.description) changes.description = description.trim() || null
     if (Object.keys(changes).length > 0) {
@@ -47,14 +45,6 @@
 <Modal label="Edit front" {onClose} onSubmit={save} {saving} error={saveError}>
   <input class="field title" bind:value={name} aria-label="Name" />
 
-  <div class="row">
-    <span class="label">status</span>
-    <div class="options">
-      {#each ['active', 'paused'] as const as s (s)}
-        <button type="button" class={{ active: status === s }} onclick={() => (status = s)}>{s}</button>
-      {/each}
-    </div>
-  </div>
 
   <div class="row">
     <span class="label">colour</span>
