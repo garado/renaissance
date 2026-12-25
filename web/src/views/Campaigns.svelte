@@ -2,6 +2,7 @@
   import type { Board, Campaign, Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import CampaignSheet from '../components/CampaignSheet.svelte'
+  import { sheetCollapsed } from '../lib/collapsed.svelte'
   import CampaignColumn from '../components/CampaignColumn.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import TaskModal from '../components/TaskModal.svelte'
@@ -48,6 +49,10 @@
   )
   const campaigns = $derived(sort.apply(filtered))
 
+  /** Sheet groups (campaign ids, plus the inbox) that are showing their tasks. */
+  const groupKeys = $derived([...filtered.map((c) => c.id), 'inbox'])
+  const allCollapsed = $derived(groupKeys.every((k) => sheetCollapsed.has(k)))
+
   let editing = $state<Task | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
 
@@ -65,6 +70,9 @@
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     <ChoiceControl label="tasks" choice={taskSort} />
     <ToggleControl label="filter" toggles={[empty]} />
+    {#if view.current === 'sheets'}
+      <button onclick={() => sheetCollapsed.set(allCollapsed ? [] : groupKeys)}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
+    {/if}
   </div>
   <div class="controls">
     <span class="muted count">

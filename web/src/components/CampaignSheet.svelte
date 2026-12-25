@@ -8,6 +8,7 @@
   import { timeAgo } from '../lib/dates'
   import { PRIORITIES, priorityRank, type Priority } from '../lib/priority'
   import { load, save } from '../lib/storage'
+  import { sheetCollapsed } from '../lib/collapsed.svelte'
   import DateCell from './DateCell.svelte'
 
   type BoardCampaign = Board['campaigns'][number]
@@ -83,21 +84,8 @@
   const shownCampaigns = $derived(activeColumn ? sorted(campaigns, activeColumn.campaign) : campaigns)
   const tasksIn = (tasks: Task[]) => (activeColumn ? sorted(orderTasks(tasks), activeColumn.task) : orderTasks(tasks))
 
-  // Collapsed groups (campaign ids, 'inbox'), remembered in this browser.
-  const COLLAPSED_KEY = 'renaissance.sheet.collapsed'
-  let collapsed = $state<string[]>(parse(load(COLLAPSED_KEY)))
-  function parse(text: string | null): string[] {
-    try {
-      const value: unknown = JSON.parse(text ?? '[]')
-      return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : []
-    } catch {
-      return []
-    }
-  }
-  function toggle(key: string) {
-    collapsed = collapsed.includes(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key]
-    save(COLLAPSED_KEY, JSON.stringify(collapsed))
-  }
+  // Collapsed groups (campaign ids, 'inbox'); the page bar can expand or collapse all.
+  const collapsed = sheetCollapsed
 
   const drafts = $state<Record<string, string>>({})
 
@@ -150,8 +138,8 @@
   <tbody>
     <tr class="campaign">
       <td class="name">
-        <button class="caret" onclick={() => toggle(column ?? 'inbox')} aria-label={collapsed.includes(column ?? 'inbox') ? 'show tasks' : 'hide tasks'}>
-          {#if collapsed.includes(column ?? 'inbox')}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
+        <button class="caret" onclick={() => collapsed.toggle(column ?? 'inbox')} aria-label={collapsed.has(column ?? 'inbox') ? 'show tasks' : 'hide tasks'}>
+          {#if collapsed.has(column ?? 'inbox')}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
         </button>
         {#if c}
           <button class="title" onclick={() => onOpenCampaign(c)}>{c.name}</button>
@@ -189,7 +177,7 @@
       {/if}
     </tr>
 
-    {#if !collapsed.includes(column ?? 'inbox')}
+    {#if !collapsed.has(column ?? 'inbox')}
       {#each tasksIn(c ? c.tasks : inbox) as t (t.id)}
         <tr class={['task', t.status]}>
           <td class="name">
@@ -264,7 +252,6 @@
 
   td {
     padding: 0.2rem 0.75rem 0.2rem 0;
-    border-bottom: 1px solid var(--border);
     vertical-align: baseline;
     white-space: nowrap;
   }
@@ -273,7 +260,8 @@
 
   /* A gap above each campaign, a firmer line under it. */
   tbody + tbody tr.campaign td { padding-top: 1rem; }
-  tr.campaign td { border-bottom-color: var(--border-strong); }
+  /* The only row line: under each campaign's name row. */
+  tr.campaign td { border-bottom: 1px solid var(--border-strong); }
   tr.campaign .title { font-size: 1.05rem; }
 
   .caret {
@@ -312,7 +300,7 @@
   .due, .tasks, .updated { font-size: 0.9rem; }
   .check { display: inline-flex; align-items: center; gap: 0.25rem; }
 
-  tr.add td { border-bottom: none; padding-left: 1.1rem; }
+  tr.add td { padding-left: 1.1rem; }
   tr.add input {
     width: 100%;
     max-width: 30rem;
