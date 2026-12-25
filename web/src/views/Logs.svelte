@@ -95,9 +95,12 @@
             <li>
               <button class="log" style:--c={front?.color ?? 'var(--border-strong)'} onclick={() => (editing = log)}>
                 <span class="main">
-                  <span class="name">{campaign?.name ?? 'unknown campaign'}</span>
-                  {#if log.minutes || log.note}
-                    <span class="sub">{[log.minutes ? formatDuration(log.minutes) : '', log.note ?? ''].filter(Boolean).join(' · ')}</span>
+                  <!-- Timed on a task: the task is the title, its campaign leads the line under it. -->
+                  <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}</span>
+                  {#if log.started_at && !log.ended_at}
+                    <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
+                  {:else if log.task_title || log.minutes || log.note}
+                    <span class="sub">{[log.task_title ? campaign?.name : '', log.minutes ? formatDuration(log.minutes) : '', log.note ?? ''].filter(Boolean).join(' · ')}</span>
                   {/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
@@ -167,6 +170,7 @@
   .main { display: flex; flex-direction: column; min-width: 0; }
   .name { overflow-wrap: anywhere; }
   .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+  .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
   .log:hover .name { color: var(--muted); }
 

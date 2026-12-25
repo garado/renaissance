@@ -5,6 +5,7 @@
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import Modal from './Modal.svelte'
+  import { timerState } from '../lib/timer.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
@@ -83,6 +84,22 @@
     <input class="field title" bind:value={title} aria-label="Title" />
 
     <div class="row">
+      <span class="label">timer</span>
+      {#if timerState.isRunningOnTask(task.id)}
+        <button type="button" class="timer-btn" onclick={() => timerState.stop()} disabled={timerState.busy}>
+          ■ stop <span class="muted">{timerState.elapsed}</span>
+        </button>
+      {:else if !start.campaign_id}
+        <span class="muted small">move this task into a campaign to time it</span>
+      {:else}
+        <button type="button" class="timer-btn" onclick={() => timerState.startTask(task.id)} disabled={timerState.busy}>▶ start</button>
+        {#if timerState.running}
+          <span class="muted small">stops {timerState.label}</span>
+        {/if}
+      {/if}
+    </div>
+
+    <div class="row">
       <span class="label">status</span>
       <div class="options">
         {#each statuses as s (s)}
@@ -142,6 +159,8 @@
 </Modal>
 
 <style>
+  .timer-btn { font-variant-numeric: tabular-nums; }
+  .small { font-size: 0.8rem; }
   .dates { display: flex; flex-direction: column; gap: 0.6rem; }
 
   .checklist { display: flex; flex-direction: column; gap: 0.3rem; }

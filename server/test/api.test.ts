@@ -614,3 +614,80 @@ describe('work logs', () => {
     assert.throws(() => db.exec(`DELETE FROM events`), /append-only/);
   });
 });
+
+describe('timer', () => {
+  test('start, run, stop: the log gets start, end and minutes', async () => {
+    const { req, clock, front, campaign } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+
+    const started = (await req('POST', '/timer/start', { campaign_id: c.id })).body;
+    assert.equal(started.stopped, null);
+    assert.deepEqual([started.running.campaign_name, started.running.front_id], ['World War I', f.id]);
+    assert.equal(started.running.log.started_at, '2026-12-23T18:00:00.000Z');
+    assert.equal(started.running.log.ended_at, null);
+
+    clock.advance(42);
+    const { stopped } = (await req('POST', '/timer/stop')).body;
+    assert.deepEqual([stopped.ended_at, stopped.minutes], ['2026-12-23T18:42:00.000Z', 42]);
+    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.equal((await req('GET', '/work-logs')).body[0].minutes, 42);
+  });
+
+  test('starting another timer stops the running one', async () => {
+    const { req, clock, front, campaign } = await setup();
+    const f = await front();
+    const a = await campaign(f.id, { name: 'A' });
+    const b = await campaign(f.id, { name: 'B' });
+    await req('POST', '/timer/start', { campaign_id: a.id });
+    clock.advance(10);
+    const res = (await req('POST', '/timer/start', { campaign_id: b.id })).body;
+    assert.equal(res.stopped.minutes, 10);
+    assert.equal(res.running.campaign_name, 'B');
+  });
+
+  test('stop with nothing running is a no-op; a very short timer counts as 1 minute', async () => {
+    const { req, clock, eventCount, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    const before = eventCount();
+    assert.deepEqual((await req('POST', '/timer/stop')).body, { stopped: null });
+    assert.equal(eventCount(), before);
+    await req('POST', '/timer/start', { campaign_id: c.id });
+    clock.advance(0.2);
+    assert.equal((await req('POST', '/timer/stop')).body.stopped.minutes, 1);
+  });
+
+  test('a deleted running log is no longer the timer', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    const { running } = (await req('POST', '/timer/start', { campaign_id: c.id })).body;
+    await req('PATCH', `/work-logs/${running.log.id}`, { version: running.log.version, deleted: true });
+    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+  });
+});
+
+describe('timer on a task', () => {
+  test('logs against the task and its campaign; the title shows everywhere', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const t = await task({ campaign_id: c.id, title: 'Read ch. 4' });
+    const { running } = (await req('POST', '/timer/start', { task_id: t.id })).body;
+    assert.deepEqual([running.log.task_id, running.log.task_title, running.log.campaign_id], [t.id, 'Read ch. 4', c.id]);
+    clock.advance(30);
+    const { stopped } = (await req('POST', '/timer/stop')).body;
+    assert.equal(stopped.task_title, 'Read ch. 4');
+    assert.equal((await req('GET', '/work-logs')).body[0].task_title, 'Read ch. 4');
+    const s = (await req('GET', '/slipstream')).body.items.find((i: any) => i.kind === 'work_log');
+    assert.equal(s.work_log.task_title, 'Read ch. 4');
+  });
+
+  test('an inbox task, an unknown task, or nothing at all is 400', async () => {
+    const { req, task } = await setup();
+    const t = await task();
+    assert.equal((await req('POST', '/timer/start', { task_id: t.id })).status, 400);
+    assert.equal((await req('POST', '/timer/start', { task_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' })).status, 400);
+    assert.equal((await req('POST', '/timer/start', {})).status, 400);
+  });
+});

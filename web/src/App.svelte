@@ -9,6 +9,8 @@
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
   import Tooltip from './components/Tooltip.svelte'
+  import TimerBadge from './components/TimerBadge.svelte'
+  import { timerState } from './lib/timer.svelte'
   import { frontsState } from './lib/fronts.svelte'
   import { slipstreamState } from './lib/slipstream.svelte'
   import { workLogsState } from './lib/worklogs.svelte'
@@ -37,6 +39,19 @@
     const onHash = () => (route = parse())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
+  })
+
+  // The running timer shows in the header on every page.
+  $effect(() => {
+    if (!hasToken) return
+    void timerState.load()
+    timerState.live.start()
+    return () => timerState.live.stop()
+  })
+
+  /** After stopping a timer: its log is saved; refresh pages, then let the window add a note. */
+  $effect(() => {
+    if (timerState.justStopped) afterLog()
   })
 
   // A 401 anywhere sends you back to the token screen.
@@ -73,6 +88,7 @@
         {/each}
       </nav>
       <button class="log" onclick={() => (loggingWork = true)}>+ log work</button>
+      <TimerBadge />
       <div class="tools">
         <button onclick={toggleTheme}>{theme === 'dark' ? 'light' : 'dark'}</button>
         <button onclick={signOut}>sign out</button>
@@ -94,6 +110,9 @@
 
   {#if loggingWork}
     <WorkLogModal onClose={() => (loggingWork = false)} onSaved={afterLog} />
+  {/if}
+  {#if timerState.justStopped}
+    <WorkLogModal log={timerState.justStopped} onClose={() => (timerState.justStopped = null)} onSaved={afterLog} />
   {/if}
   <Tooltip />
 {/if}

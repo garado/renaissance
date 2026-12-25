@@ -122,6 +122,61 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The running timer, if any. */
+        get: operations["getTimer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Starts a timer on a task (or on a whole campaign): creates a work log with
+         *     `started_at` = now. Give `task_id` or `campaign_id`; a task must be in a campaign.
+         *     A timer already running is stopped first (and returned as `stopped`).
+         */
+        post: operations["startTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stops the running timer; its log gets `ended_at` and `minutes`. Returns null if none was running. */
+        post: operations["stopTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/work-logs": {
         parameters: {
             query?: never;
@@ -471,9 +526,23 @@ export interface components {
             campaign_id: components["schemas"]["Ulid"];
             worked_on: components["schemas"]["Date"];
             minutes: number | null;
+            /** @description The task this was for, when timed on a task. */
+            task_id: string | null;
+            /** @description Current title of that task (read-only). */
+            task_title: string | null;
             note: string | null;
             /** Format: date-time */
             deleted_at: string | null;
+            /**
+             * Format: date-time
+             * @description Set for logs made with the timer.
+             */
+            started_at: string | null;
+            /**
+             * Format: date-time
+             * @description null while the timer is running.
+             */
+            ended_at: string | null;
             version: components["schemas"]["Version"];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -495,6 +564,12 @@ export interface components {
             /** @description true removes the log (it's kept with `deleted_at` set). */
             deleted?: boolean;
         };
+        /** @description The running timer, or null. */
+        Timer: {
+            log: components["schemas"]["WorkLog"];
+            campaign_name: string;
+            front_id: components["schemas"]["Ulid"];
+        } | null;
     };
     responses: {
         /** @description Front */
@@ -891,6 +966,84 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Timer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        running: components["schemas"]["Timer"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    task_id?: components["schemas"]["Ulid"];
+                    campaign_id?: components["schemas"]["Ulid"];
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        running: components["schemas"]["Timer"];
+                        stopped: components["schemas"]["WorkLog"] | null;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    stopTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        stopped: components["schemas"]["WorkLog"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listWorkLogs: {

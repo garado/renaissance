@@ -234,6 +234,78 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /timer:
+    get:
+      operationId: getTimer
+      tags: [work-logs]
+      description: The running timer, if any.
+      responses:
+        '200':
+          description: Timer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [running]
+                properties:
+                  running: { $ref: '#/components/schemas/Timer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /timer/start:
+    post:
+      operationId: startTimer
+      tags: [work-logs]
+      description: |
+        Starts a timer on a task (or on a whole campaign): creates a work log with
+        `started_at` = now. Give `task_id` or `campaign_id`; a task must be in a campaign.
+        A timer already running is stopped first (and returned as `stopped`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                task_id: { $ref: '#/components/schemas/Ulid' }
+                campaign_id: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [running, stopped]
+                properties:
+                  running: { $ref: '#/components/schemas/Timer' }
+                  stopped:
+                    oneOf:
+                      - $ref: '#/components/schemas/WorkLog'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /timer/stop:
+    post:
+      operationId: stopTimer
+      tags: [work-logs]
+      description: Stops the running timer; its log gets `ended_at` and `minutes`. Returns null if none was running.
+      responses:
+        '200':
+          description: Stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopped]
+                properties:
+                  stopped:
+                    oneOf:
+                      - $ref: '#/components/schemas/WorkLog'
+                      - type: 'null'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /work-logs:
     get:
       operationId: listWorkLogs
@@ -841,14 +913,29 @@ components:
     WorkLog:
       description: Time spent on a campaign on a given day, added by hand (also after the fact).
       type: object
-      required: [id, campaign_id, worked_on, minutes, note, deleted_at, version, created_at, updated_at]
+      required: [id, campaign_id, worked_on, minutes, note, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id: { $ref: '#/components/schemas/Ulid' }
         worked_on: { $ref: '#/components/schemas/Date' }
         minutes: { type: [integer, 'null'], minimum: 1 }
+        task_id:
+          description: The task this was for, when timed on a task.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        task_title:
+          description: Current title of that task (read-only).
+          type: [string, 'null']
         note: { type: [string, 'null'] }
         deleted_at:
+          type: [string, 'null']
+          format: date-time
+        started_at:
+          description: Set for logs made with the timer.
+          type: [string, 'null']
+          format: date-time
+        ended_at:
+          description: null while the timer is running.
           type: [string, 'null']
           format: date-time
         version: { $ref: '#/components/schemas/Version' }
@@ -879,3 +966,11 @@ components:
         deleted:
           description: true removes the log (it's kept with `deleted_at` set).
           type: boolean
+    Timer:
+      description: The running timer, or null.
+      type: [object, 'null']
+      required: [log, campaign_name, front_id]
+      properties:
+        log: { $ref: '#/components/schemas/WorkLog' }
+        campaign_name: { type: string }
+        front_id: { $ref: '#/components/schemas/Ulid' }

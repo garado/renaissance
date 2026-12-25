@@ -15,6 +15,7 @@ export type Campaign = S['Campaign'];
 export type Task = S['Task'];
 export type Event = S['Event'];
 export type WorkLog = S['WorkLog'];
+export type Timer = NonNullable<S['Timer']>;
 export type SlipstreamItem = S['SlipstreamItem'];
 type EntityType = S['EntityType'];
 type EventAction = S['EventAction'];
@@ -296,21 +297,26 @@ export class Service {
   // ------------------------------------------------------------- work logs
 
   listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {
-    const where = ['deleted_at IS NULL'];
+    const where = ['w.deleted_at IS NULL'];
     const args: unknown[] = [];
-    if (q.from) { where.push('worked_on >= ?'); args.push(q.from); }
-    if (q.to) { where.push('worked_on <= ?'); args.push(q.to); }
-    if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
-    return this.all(
-      `SELECT * FROM work_logs WHERE ${where.join(' AND ')} ORDER BY worked_on DESC, created_at DESC`,
-      ...args,
-    ) as WorkLog[];
+    if (q.from) { where.push('w.worked_on >= ?'); args.push(q.from); }
+    if (q.to) { where.push('w.worked_on <= ?'); args.push(q.to); }
+    if (q.campaign_id) { where.push('w.campaign_id = ?'); args.push(q.campaign_id); }
+    return this.queryWorkLogs(`WHERE ${where.join(' AND ')} ORDER BY w.worked_on DESC, w.created_at DESC`, ...args);
   }
 
   getWorkLog(id: string): WorkLog {
-    const row = this.row('work_logs', id);
-    if (!row) throw notFound('Work log', id);
-    return row as WorkLog;
+    const log = this.queryWorkLogs('WHERE w.id = ?', id)[0];
+    if (!log) throw notFound('Work log', id);
+    return log;
+  }
+
+  /** Work logs with their task's current title. */
+  private queryWorkLogs(clause: string, ...args: unknown[]): WorkLog[] {
+    return this.all(
+      `SELECT w.*, t.title AS task_title FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id ${clause}`,
+      ...args,
+    ) as WorkLog[];
   }
 
   /** Logging work is progress: it touches the campaign's front. */
@@ -358,6 +364,71 @@ export class Service {
         this.frontOfCampaign(campaignId), campaignId, changes);
       return this.getWorkLog(id);
     });
+  }
+
+  // ----------------------------------------------------------------- timer
+
+  /** The running timer: a work log with started_at set and no ended_at. */
+  getTimer(): Timer | null {
+    const row = this.get(
+      `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
+       FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
+       WHERE w.started_at IS NOT NULL AND w.ended_at IS NULL AND w.deleted_at IS NULL
+       ORDER BY w.started_at DESC LIMIT 1`,
+    );
+    if (!row) return null;
+    const { _campaign_name, _front_id, ...log } = row;
+    return { log: log as WorkLog, campaign_name: _campaign_name as string, front_id: _front_id as string };
+  }
+
+  /**
+   * Starts a timer on a task (logged against its campaign) or on a whole campaign.
+   * One runs at a time: a running one is stopped first.
+   */
+  startTimer(input: { task_id?: string; campaign_id?: string }, ctx: WriteCtx): { running: Timer; stopped: WorkLog | null } {
+    return transaction(this.db, () => {
+      let campaignId = input.campaign_id;
+      const taskId = input.task_id ?? null;
+      if (taskId) {
+        const task = this.row('tasks', taskId);
+        if (!task) throw badRequest(`task_id: ${taskId} does not exist`);
+        if (!task.campaign_id) throw badRequest('Move the task into a campaign before timing it');
+        campaignId = task.campaign_id as string;
+      }
+      if (!campaignId) throw badRequest('Give task_id or campaign_id');
+      this.assertExists('campaigns', campaignId, 'campaign_id');
+      const stopped = this.stopRunning(ctx);
+      const id = ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, started_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, taskId, this.today(), now, now, now,
+      );
+      const frontId = this.frontOfCampaign(campaignId);
+      this.appendEvent(ctx, 'work_log', id, 'created', frontId, campaignId, this.getWorkLog(id));
+      this.touchFront(frontId);
+      return { running: this.getTimer()!, stopped };
+    });
+  }
+
+  stopTimer(ctx: WriteCtx): { stopped: WorkLog | null } {
+    return transaction(this.db, () => ({ stopped: this.stopRunning(ctx) }));
+  }
+
+  /** Ends the running timer's log: ended_at = now, minutes = time elapsed (1 min to 24 h). */
+  private stopRunning(ctx: WriteCtx): WorkLog | null {
+    const timer = this.getTimer();
+    if (!timer) return null;
+    const { log } = timer;
+    const now = this.now();
+    const elapsed = Math.round((Date.parse(now) - Date.parse(log.started_at!)) / 60_000);
+    const minutes = Math.min(Math.max(elapsed, 1), 1440);
+    const changes: Changes = { ended_at: [null, now], minutes: [log.minutes, minutes] };
+    this.writeChanges('work_logs', log.id, log.version, changes);
+    this.appendEvent(ctx, 'work_log', log.id, 'updated', timer.front_id, log.campaign_id, changes);
+    this.touchFront(timer.front_id);
+    return this.getWorkLog(log.id);
   }
 
   private assertNotFuture(date: string): void {
@@ -435,8 +506,8 @@ export class Service {
     }
 
     const logs = this.all(
-      `SELECT w.*, c.name AS _campaign_name, c.front_id AS _front_id
-       FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id
+      `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
+       FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
        WHERE w.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
        ${q.front_id ? 'AND c.front_id = ?' : ''}
        ORDER BY w.worked_on, w.created_at`,

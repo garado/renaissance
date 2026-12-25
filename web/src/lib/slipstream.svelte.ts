@@ -40,8 +40,14 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
   for (const item of items) {
     if (item.kind === 'work_log') {
       const w = item.work_log
-      const sub = [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
-      push(item.on, { key: `w:${w.id}`, icon: 'work', title: item.campaign_name, sub, frontId: item.front_id, faded: false, minutes: w.minutes })
+      const running = w.started_at !== null && w.ended_at === null
+      const sub = running
+        ? 'running'
+        : [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
+      // Timed on a task: the task is the title and its campaign leads the line under it.
+      const title = w.task_title ?? item.campaign_name
+      const line = w.task_title ? [item.campaign_name, sub].join(' · ') : sub
+      push(item.on, { key: `w:${w.id}`, icon: 'work', title, sub: line, frontId: item.front_id, faded: false, minutes: w.minutes })
     } else if (item.kind === 'event' && item.event.action === 'status_changed') {
       const e = item.event
       if (e.entity_type !== 'task' && e.entity_type !== 'campaign') continue
