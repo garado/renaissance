@@ -7,11 +7,13 @@
    * (.row, .label, .options, select, date inputs, textarea) apply to the children.
    */
   let {
-    label, onClose, onSubmit, saving = false, error = null, children,
+    label, onClose, onSubmit, onDelete, saving = false, error = null, children,
   }: {
     label: string
     onClose: () => void
     onSubmit: () => void
+    /** Shows a delete button on the left when given. */
+    onDelete?: () => void
     saving?: boolean
     error?: string | null
     children: Snippet
@@ -41,6 +43,7 @@
     {#if error}<p class="error">{error}</p>{/if}
 
     <div class="actions">
+      {#if onDelete}<button type="button" class="delete" onclick={onDelete} disabled={saving}>delete</button>{/if}
       <button type="button" class="muted" onclick={() => dialog.close()}>cancel</button>
       <button type="submit" class="save" disabled={saving}>{saving ? 'saving…' : 'save'}</button>
     </div>
@@ -102,4 +105,5 @@
     gap: 1.5rem;
   }
   .save { text-decoration: underline; text-underline-offset: 0.25em; }
+  .delete { color: var(--danger); margin-right: auto; }
 </style>

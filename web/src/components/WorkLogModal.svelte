@@ -1,31 +1,39 @@
 <script lang="ts">
+  import type { components } from '../lib/api-types'
   import { api, call, type Campaign, type Front } from '../lib/api'
-  import { parseDuration, today } from '../lib/dates'
-  import { errorMessage } from '../lib/session.svelte'
+  import { formatDuration, parseDuration, today } from '../lib/dates'
+  import { errorMessage, isConflict } from '../lib/session.svelte'
   import { ulid } from '../lib/ulid'
   import Modal from './Modal.svelte'
   import CampaignPicker from './CampaignPicker.svelte'
 
-  /** onSaved runs after a successful save, so the open page can refresh. */
-  let { onClose, onSaved }: { onClose: () => void; onSaved?: () => void } = $props()
+  type WorkLog = components['schemas']['WorkLog']
+
+  /**
+   * Logs new work, or edits/deletes `log` when given.
+   * onSaved runs after a successful save or delete, so open pages can refresh.
+   */
+  let { log = null, onClose, onSaved }: { log?: WorkLog | null; onClose: () => void; onSaved?: () => void } = $props()
 
   const now = today()
+  // svelte-ignore state_referenced_locally
+  const start = log
   let fronts = $state<Front[]>([])
   let campaigns = $state<Campaign[]>([])
-  let campaignId = $state('')
-  let workedOn = $state(now)
-  let duration = $state('')
-  let note = $state('')
+  let campaignId = $state(start?.campaign_id ?? '')
+  let workedOn = $state(start?.worked_on ?? now)
+  let duration = $state(start?.minutes ? formatDuration(start.minutes) : '')
+  let note = $state(start?.note ?? '')
   let saving = $state(false)
   let saveError = $state<string | null>(null)
-  // One id per window, so pressing save twice can't log the work twice.
-  const id = ulid()
+  // One id per new log, so pressing save twice can't log the work twice.
+  const id = start?.id ?? ulid()
 
-  /** Open campaigns: active first, then next, then someday; by front within each. */
+  /** Open campaigns (plus the log's own, even if closed): active first, then by front. */
   const rank = { active: 0, next: 1, someday: 2, done: 3, dropped: 4 } as const
   const options = $derived(
     campaigns
-      .filter((c) => c.status === 'active' || c.status === 'next' || c.status === 'someday')
+      .filter((c) => c.status === 'active' || c.status === 'next' || c.status === 'someday' || c.id === start?.campaign_id)
       .sort((a, b) =>
         rank[a.status] - rank[b.status] ||
         fronts.findIndex((f) => f.id === a.front_id) - fronts.findIndex((f) => f.id === b.front_id)),
@@ -52,23 +60,56 @@
       saveError = 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
       return
     }
+    const fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
     saving = true
     try {
-      await call(api.POST('/work-logs', {
-        body: { id, campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null },
+      if (start) {
+        // Only what changed, with the version we loaded.
+        const changes = Object.fromEntries(
+          Object.entries(fields).filter(([k, v]) => v !== start[k as keyof typeof fields]),
+        )
+        if (Object.keys(changes).length > 0) {
+          await call(api.PATCH('/work-logs/{id}', {
+            params: { path: { id: start.id } },
+            body: { version: start.version, ...changes },
+          }))
+        }
+      } else {
+        await call(api.POST('/work-logs', { body: { id, ...fields } }))
+      }
+      onSaved?.()
+      onClose()
+    } catch (err) {
+      saveError = isConflict(err)
+        ? 'This log was changed somewhere else. Close and open it again to see the latest.'
+        : errorMessage(err)
+    } finally {
+      saving = false
+    }
+  }
+
+  async function remove() {
+    if (!start) return
+    saving = true
+    try {
+      await call(api.PATCH('/work-logs/{id}', {
+        params: { path: { id: start.id } },
+        body: { version: start.version, deleted: true },
       }))
       onSaved?.()
       onClose()
     } catch (err) {
-      saveError = errorMessage(err)
+      saveError = isConflict(err)
+        ? 'This log was changed somewhere else. Close and open it again to see the latest.'
+        : errorMessage(err)
     } finally {
       saving = false
     }
   }
 </script>
 
-<Modal label="Log work" {onClose} onSubmit={save} {saving} error={saveError}>
-  <h2 class="title">log work</h2>
+<Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onSubmit={save} onDelete={start ? remove : undefined} {saving} error={saveError}>
+  <h2 class="title">{start ? 'edit work log' : 'log work'}</h2>
 
   <div class="row">
     <span class="label">campaign</span>

@@ -4,14 +4,16 @@
   import { currentTheme, setTheme } from './lib/theme'
   import Campaigns from './views/Campaigns.svelte'
   import Fronts from './views/Fronts.svelte'
+  import Logs from './views/Logs.svelte'
   import Slipstream from './views/Slipstream.svelte'
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
   import Tooltip from './components/Tooltip.svelte'
   import { frontsState } from './lib/fronts.svelte'
   import { slipstreamState } from './lib/slipstream.svelte'
+  import { workLogsState } from './lib/worklogs.svelte'
 
-  const routes = ['campaigns', 'fronts', 'slipstream'] as const
+  const routes = ['campaigns', 'fronts', 'slipstream', 'logs'] as const
   type Route = (typeof routes)[number]
 
   const parse = (): Route => {
@@ -28,6 +30,7 @@
   function afterLog() {
     if (slipstreamState.loaded) void slipstreamState.reload()
     if (frontsState.loaded) void frontsState.load()
+    if (workLogsState.loaded) void workLogsState.reload()
   }
 
   $effect(() => {
@@ -81,8 +84,10 @@
         <Campaigns />
       {:else if route === 'fronts'}
         <Fronts />
-      {:else}
+      {:else if route === 'slipstream'}
         <Slipstream />
+      {:else}
+        <Logs />
       {/if}
     </main>
   </div>
