@@ -39,7 +39,7 @@
 *::before,
 *::after { box-sizing: border-box; }
 
-html { font-size: 20px; }
+html { font-size: 18px; }
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -98,6 +98,5 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .active { text-decoration: underline; text-underline-offset: 0.25em; }
 
 @media (max-width: 48rem) {
-  html { font-size: 16px; }
   :root { --page-pad-x: 1.25rem; --page-pad-y: 1.5rem; }
 }
