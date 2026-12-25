@@ -382,6 +382,11 @@ export interface components {
             started_at: string | null;
             /** Format: date-time */
             completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description Set when deleted (hidden everywhere, kept so it can be restored).
+             */
+            deleted_at: string | null;
             version: components["schemas"]["Version"];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -400,6 +405,11 @@ export interface components {
         };
         CampaignPatch: {
             version: components["schemas"]["Version"];
+            /**
+             * @description true deletes (hidden everywhere; a campaign takes its tasks and work logs
+             *     with it, a task its work logs). false restores, including what went with it.
+             */
+            deleted?: boolean;
             front_id?: components["schemas"]["Ulid"];
             tag_front_ids?: components["schemas"]["Ulid"][];
             name?: string;
@@ -428,6 +438,11 @@ export interface components {
             started_at: string | null;
             /** Format: date-time */
             completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description Set when deleted (hidden everywhere, kept so it can be restored).
+             */
+            deleted_at: string | null;
             version: components["schemas"]["Version"];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -448,6 +463,11 @@ export interface components {
         };
         TaskPatch: {
             version: components["schemas"]["Version"];
+            /**
+             * @description true deletes (hidden everywhere; a campaign takes its tasks and work logs
+             *     with it, a task its work logs). false restores, including what went with it.
+             */
+            deleted?: boolean;
             campaign_id?: string | null;
             title?: string;
             notes?: string | null;

@@ -6,6 +6,9 @@
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import { boardState } from '../lib/board.svelte'
   import Modal from './Modal.svelte'
+  import { api, call } from '../lib/api'
+  import { refreshAll } from '../lib/refresh'
+  import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
   import { timerState } from '../lib/timer.svelte'
 
@@ -46,7 +49,7 @@
     newItem = ''
   }
 
-  type Changes = Omit<TaskPatch, 'version'>
+  type Changes = Omit<TaskPatch, 'version' | 'deleted'>
 
   /** The form as field values, in the API's shape. */
   function current(): Required<Changes> {
@@ -70,7 +73,11 @@
   // svelte-ignore state_referenced_locally
   let base = task
 
+  let deleted = false
+  let deleteError = $state<string | null>(null)
+
   async function persist(): Promise<string | null | undefined> {
+    if (deleted) return undefined // nothing left to save
     const now = current()
     const changes: Changes = {}
     for (const [k, v] of Object.entries(now) as [keyof Changes, unknown][]) {
@@ -93,6 +100,23 @@
     return null
   }
 
+  /** Deletes (hidden everywhere, kept), then offers undo for a few seconds. */
+  async function remove() {
+    deleted = true
+    const gone = await boardState.updateTask(base, { deleted: true })
+    if (!gone) {
+      deleted = false
+      deleteError = boardState.error ?? 'Could not delete.'
+      return
+    }
+    refreshAll()
+    onClose()
+    undoState.offer(`Deleted "${gone.title}"`, async () => {
+      await call(api.PATCH('/tasks/{id}', { params: { path: { id: gone.id } }, body: { version: gone.version, deleted: false } }))
+      refreshAll()
+    })
+  }
+
   const autosave = new Autosave(persist)
   watchChanges(
     () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn]),
@@ -101,7 +125,7 @@
 </script>
 
 
-<Modal label="Edit task" {onClose} {autosave}>
+<Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError}>
     <input class="field title" bind:value={title} aria-label="Title" />
 
     <div class="row">

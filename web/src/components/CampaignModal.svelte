@@ -6,6 +6,9 @@
   import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
   import Modal from './Modal.svelte'
+  import { api, call } from '../lib/api'
+  import { refreshAll } from '../lib/refresh'
+  import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
 
   /** `editor` is the page's data store: frontsState or boardState. */
@@ -52,7 +55,11 @@
   // svelte-ignore state_referenced_locally
   let base = campaign
 
+  let deleted = false
+  let deleteError = $state<string | null>(null)
+
   async function persist(): Promise<string | null | undefined> {
+    if (deleted) return undefined // nothing left to save
     const changes: Changes = {}
     for (const [k, v] of Object.entries(current()) as [keyof Fields, unknown][]) {
       if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
@@ -73,6 +80,23 @@
     return null
   }
 
+  /** Deletes (hidden everywhere, kept), then offers undo for a few seconds. */
+  async function remove() {
+    deleted = true
+    const gone = await editor.updateCampaign(base, { deleted: true })
+    if (!gone) {
+      deleted = false
+      deleteError = editor.error ?? 'Could not delete.'
+      return
+    }
+    refreshAll()
+    onClose()
+    undoState.offer(`Deleted "${gone.name}" and its tasks`, async () => {
+      await call(api.PATCH('/campaigns/{id}', { params: { path: { id: gone.id } }, body: { version: gone.version, deleted: false } }))
+      refreshAll()
+    })
+  }
+
   const autosave = new Autosave(persist)
   watchChanges(
     () => JSON.stringify([name, status, priority, frontId, tags, dueOn, description]),
@@ -81,7 +105,7 @@
 </script>
 
 
-<Modal label="Edit campaign" {onClose} {autosave}>
+<Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError}>
   <input class="field title" bind:value={name} aria-label="Name" />
 
   <div class="row">

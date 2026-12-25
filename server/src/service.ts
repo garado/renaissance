@@ -121,7 +121,7 @@ export class Service {
   // ------------------------------------------------------------- campaigns
 
   listCampaigns(q: Query<'listCampaigns'> = {}): Campaign[] {
-    const where: string[] = [];
+    const where: string[] = ['c.deleted_at IS NULL'];
     const args: unknown[] = [];
     if (q.status) { where.push('c.status = ?'); args.push(q.status); }
     if (q.front_id) { where.push('c.front_id = ?'); args.push(q.front_id); }
@@ -180,6 +180,7 @@ export class Service {
         changes.position = [current.position, this.nextPosition(
           'SELECT MAX(position) p FROM campaigns WHERE front_id = ?', frontId)];
       }
+      const del = this.deleteChange(current, patch.deleted, changes);
       if ('status' in changes) {
         Object.assign(changes, campaignStatusStamps(current, patch.status!, this.now()));
       }
@@ -193,10 +194,17 @@ export class Service {
 
       if (Object.keys(changes).length === 0) return this.getCampaign(id);
 
+      const batch = del ? { ...ctx, batchId: ctx.batchId ?? ulid() } : ctx;
       const { tag_front_ids: _, ...columnChanges } = changes;
       this.writeChanges('campaigns', id, patch.version, columnChanges);
       if (tagsChanged) this.setTags(id, newTags);
-      this.appendEvent(ctx, 'campaign', id, actionFor(changes, 'front_id'), frontId, id, changes);
+      this.appendEvent(batch, 'campaign', id, del === 'delete' ? 'deleted' : actionFor(changes, 'front_id'), frontId, id, changes);
+      // Its tasks and work logs go (and come back) with it.
+      if (del) {
+        const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
+        this.cascade('tasks', 'task', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+        this.cascade('work_logs', 'work_log', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+      }
       if ('status' in changes) this.touchFront(frontId);
       return this.getCampaign(id);
     });
@@ -205,7 +213,7 @@ export class Service {
   // ----------------------------------------------------------------- tasks
 
   listTasks(q: Query<'listTasks'> = {}): Task[] {
-    const where: string[] = [];
+    const where: string[] = ['deleted_at IS NULL'];
     const args: unknown[] = [];
     let order = 'position, created_at';
     switch (q.view) {
@@ -275,6 +283,7 @@ export class Service {
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
 
       const changes = diff(current, patch, TASK_FIELDS);
+      const del = this.deleteChange(current, patch.deleted, changes);
       const campaignId = (patch.campaign_id !== undefined ? patch.campaign_id : current.campaign_id) as string | null;
       if ('campaign_id' in changes && patch.position === undefined) {
         changes.position = [current.position, this.nextTaskPosition(campaignId)];
@@ -284,9 +293,14 @@ export class Service {
       }
       if (Object.keys(changes).length === 0) return this.getTask(id);
 
+      const batch = del ? { ...ctx, batchId: ctx.batchId ?? ulid() } : ctx;
       this.writeChanges('tasks', id, patch.version, changes);
       const frontId = this.frontOfCampaign(campaignId);
-      this.appendEvent(ctx, 'task', id, actionFor(changes, 'campaign_id'), frontId, campaignId, changes);
+      this.appendEvent(batch, 'task', id, del === 'delete' ? 'deleted' : actionFor(changes, 'campaign_id'), frontId, campaignId, changes);
+      if (del) {
+        const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
+        this.cascade('work_logs', 'work_log', 'task_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+      }
       const progressed = ('status' in changes && (patch.status === 'started' || patch.status === 'done'))
         || ('checklist' in changes && ticked(changes.checklist[1]) > ticked(changes.checklist[0]));
       if (progressed) this.touchFront(frontId);
@@ -391,7 +405,7 @@ export class Service {
       const taskId = input.task_id ?? null;
       if (taskId) {
         const task = this.row('tasks', taskId);
-        if (!task) throw badRequest(`task_id: ${taskId} does not exist`);
+        if (!task || task.deleted_at !== null) throw badRequest(`task_id: ${taskId} does not exist`);
         if (!task.campaign_id) throw badRequest('Move the task into a campaign before timing it');
         campaignId = task.campaign_id as string;
       }
@@ -431,6 +445,55 @@ export class Service {
     return this.getWorkLog(log.id);
   }
 
+  /**
+   * Turns patch.deleted into a deleted_at change. Returns what happens:
+   * 'delete', 'restore', or null (no change).
+   */
+  /** The batch of an item's latest delete, to restore what went with it. */
+  private deleteBatchOf(id: string): string | null {
+    return (this.get(
+      `SELECT batch_id FROM events WHERE entity_id = ? AND action = 'deleted' ORDER BY seq DESC LIMIT 1`, id,
+    )?.batch_id as string | null) ?? null;
+  }
+
+  private deleteChange(current: Row, deleted: boolean | undefined, changes: Changes): 'delete' | 'restore' | null {
+    if (deleted === true && current.deleted_at === null) {
+      changes.deleted_at = [null, this.now()];
+      return 'delete';
+    }
+    if (deleted === false && current.deleted_at !== null) {
+      changes.deleted_at = [current.deleted_at, null];
+      return 'restore';
+    }
+    return null;
+  }
+
+  /**
+   * Deletes or restores what belongs to an item, in the same batch as the item.
+   * On restore, only what was deleted in the item's own delete batch comes back,
+   * so things deleted on their own stay deleted.
+   */
+  private cascade(
+    table: 'tasks' | 'work_logs', type: 'task' | 'work_log', where: string, args: unknown[],
+    stamp: [unknown, unknown], ctx: WriteCtx, restoreBatch?: string | null,
+  ): void {
+    const [from, to] = stamp;
+    const rows = from === null
+      ? this.all(`SELECT id, version, campaign_id, deleted_at FROM ${table} WHERE ${where} AND deleted_at IS NULL`, ...args)
+      : this.all(
+        `SELECT id, version, campaign_id, deleted_at FROM ${table} WHERE ${where} AND deleted_at IS NOT NULL
+         AND id IN (SELECT entity_id FROM events WHERE batch_id = ? AND action = 'deleted' AND entity_type = ?)`,
+        ...args, restoreBatch ?? '', type,
+      );
+    for (const r of rows) {
+      const change: Changes = { deleted_at: [r.deleted_at, to] };
+      this.writeChanges(table, r.id as string, r.version as number, change);
+      const campaignId = (r.campaign_id as string | null) ?? null;
+      this.appendEvent(ctx, type, r.id as string, to === null ? 'updated' : 'deleted',
+        this.frontOfCampaign(campaignId), campaignId, change);
+    }
+  }
+
   private assertNotFuture(date: string): void {
     if (date > this.today()) throw badRequest(`worked_on: ${date} is in the future`);
   }
@@ -440,13 +503,13 @@ export class Service {
   board(q: Query<'getBoard'> = {}) {
     const statuses = q.include_done ? `('todo', 'started', 'done')` : OPEN_TASK;
     const inbox = this.all(
-      `SELECT * FROM tasks WHERE campaign_id IS NULL AND status IN ${statuses}
+      `SELECT * FROM tasks WHERE deleted_at IS NULL AND campaign_id IS NULL AND status IN ${statuses}
        ORDER BY position, created_at`,
     ).map(toTask);
     const campaigns = this.listCampaigns({ status: 'active' });
     const tasks = this.all(
       `SELECT t.* FROM tasks t JOIN campaigns c ON c.id = t.campaign_id
-       WHERE c.status = 'active' AND t.status IN ${statuses}
+       WHERE t.deleted_at IS NULL AND c.status = 'active' AND t.status IN ${statuses}
        ORDER BY t.position, t.created_at`,
     ).map(toTask);
     const byCampaign = groupBy(tasks, (t) => t.campaign_id!);
@@ -475,7 +538,9 @@ export class Service {
       `SELECT * FROM events WHERE at >= ? AND at < ? ${front} ORDER BY seq`, start, end, ...frontArgs,
     );
     const names = this.entityNames(events);
+    const deleted = this.deletedIds(events);
     for (const event of events) {
+      if (deleted.has(event.entity_id)) continue // deleted things vanish from the timeline
       const entity_name = names.get(event.entity_id) ?? '';
       items.push({ key: event.at, item: { kind: 'event', at: event.at, event, entity_name } });
     }
@@ -483,7 +548,7 @@ export class Service {
     const dayKey = (date: string) => iso(startOfLocalDay(date, this.timezone));
     const scheduled = this.all(
       `SELECT t.*, c.front_id AS _front_id FROM tasks t LEFT JOIN campaigns c ON c.id = t.campaign_id
-       WHERE t.status IN ${OPEN_TASK} AND t.scheduled_on BETWEEN ? AND ?
+       WHERE t.deleted_at IS NULL AND t.status IN ${OPEN_TASK} AND t.scheduled_on BETWEEN ? AND ?
        ${q.front_id ? 'AND c.front_id = ?' : ''}
        ORDER BY t.scheduled_on, t.position`,
       from, to, ...frontArgs,
@@ -497,7 +562,7 @@ export class Service {
     }
 
     const due = this.hydrateCampaigns(this.all(
-      `SELECT * FROM campaigns WHERE status NOT IN ('done', 'dropped') AND due_on BETWEEN ? AND ?
+      `SELECT * FROM campaigns WHERE deleted_at IS NULL AND status NOT IN ('done', 'dropped') AND due_on BETWEEN ? AND ?
        ${front} ORDER BY due_on, position`,
       from, to, ...frontArgs,
     ));
@@ -508,7 +573,7 @@ export class Service {
     const logs = this.all(
       `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
        FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
-       WHERE w.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
+       WHERE w.deleted_at IS NULL AND c.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
        ${q.front_id ? 'AND c.front_id = ?' : ''}
        ORDER BY w.worked_on, w.created_at`,
       from, to, ...frontArgs,
@@ -569,7 +634,8 @@ export class Service {
   }
 
   private assertExists(table: 'fronts' | 'campaigns', id: string, field: string): void {
-    if (!this.row(table, id)) throw badRequest(`${field}: ${id} does not exist`);
+    const row = this.row(table, id);
+    if (!row || (table === 'campaigns' && row.deleted_at !== null)) throw badRequest(`${field}: ${id} does not exist`);
   }
 
   private assertSlugFree(slug: string): void {
@@ -655,7 +721,7 @@ export class Service {
 
   private hydrateFronts(rows: Row[]): Front[] {
     const counts = new Map<string, Front['campaign_counts']>();
-    for (const r of this.all('SELECT front_id, status, COUNT(*) n FROM campaigns GROUP BY front_id, status')) {
+    for (const r of this.all('SELECT front_id, status, COUNT(*) n FROM campaigns WHERE deleted_at IS NULL GROUP BY front_id, status')) {
       const id = r.front_id as string;
       if (!counts.has(id)) counts.set(id, { active: 0, next: 0, someday: 0, done: 0, dropped: 0 });
       counts.get(id)![r.status as keyof Front['campaign_counts']] = r.n as number;
@@ -678,6 +744,23 @@ export class Service {
   }
 
   /** Current names of the entities these events are about. */
+  /** Which of these events' entities are deleted. */
+  private deletedIds(events: Event[]): Set<string> {
+    const out = new Set<string>();
+    const ids = [...new Set(events.map((e) => e.entity_id))];
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const marks = chunk.map(() => '?').join(', ');
+      for (const r of this.all(
+        `SELECT id FROM tasks WHERE deleted_at IS NOT NULL AND id IN (${marks})
+         UNION ALL SELECT id FROM campaigns WHERE deleted_at IS NOT NULL AND id IN (${marks})
+         UNION ALL SELECT id FROM work_logs WHERE deleted_at IS NOT NULL AND id IN (${marks})`,
+        ...chunk, ...chunk, ...chunk,
+      )) out.add(r.id as string);
+    }
+    return out;
+  }
+
   private entityNames(events: Event[]): Map<string, string> {
     const names = new Map<string, string>();
     const ids = [...new Set(events.map((e) => e.entity_id))];

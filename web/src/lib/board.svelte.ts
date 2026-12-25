@@ -160,7 +160,7 @@ class BoardState implements CampaignEditor {
       const i = list.findIndex((t) => t.id === task.id)
       if (i !== -1) list.splice(i, 1)
     }
-    const hidden = task.status === 'dropped' || (task.status === 'done' && !this.includeDone)
+    const hidden = task.deleted_at !== null || task.status === 'dropped' || (task.status === 'done' && !this.includeDone)
     if (hidden) return
     const list = task.campaign_id === null
       ? this.board.inbox

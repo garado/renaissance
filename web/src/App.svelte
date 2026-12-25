@@ -9,6 +9,7 @@
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
   import Tooltip from './components/Tooltip.svelte'
+  import UndoBar from './components/UndoBar.svelte'
   import TimerBadge from './components/TimerBadge.svelte'
   import { timerState } from './lib/timer.svelte'
   import { frontsState } from './lib/fronts.svelte'
@@ -115,6 +116,7 @@
     <WorkLogModal log={timerState.justStopped} onClose={() => (timerState.justStopped = null)} onSaved={afterLog} />
   {/if}
   <Tooltip />
+  <UndoBar />
 {/if}
 
 <style>

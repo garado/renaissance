@@ -41,7 +41,7 @@ class FrontsState {
 
   /** A lane's campaigns: by position, except done, which shows the latest finished first. */
   lane(frontId: string, status: Lane): Campaign[] {
-    const list = this.campaigns.filter((c) => c.front_id === frontId && c.status === status)
+    const list = this.campaigns.filter((c) => c.front_id === frontId && c.status === status && c.deleted_at === null)
     return status === 'done'
       ? list.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
       : list.sort((a, b) => a.position - b.position)

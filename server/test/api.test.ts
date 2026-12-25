@@ -707,3 +707,62 @@ describe('priority', () => {
     assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: 2, priority: 'urgent' })).status, 400);
   });
 });
+
+describe('deleting', () => {
+  test('a deleted task vanishes everywhere and can be restored', async () => {
+    const { req, lastEvent, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const t = await task({ campaign_id: c.id, scheduled_on: '2026-12-24' });
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, status: 'done' });
+    const del = (await req('PATCH', `/tasks/${t.id}`, { version: 2, deleted: true })).body;
+    assert.ok(del.deleted_at);
+    assert.equal((await lastEvent()).action, 'deleted');
+    assert.deepEqual((await req('GET', '/tasks')).body, []);
+    assert.deepEqual((await req('GET', '/board?include_done=true')).body.campaigns[0].tasks, []);
+    const s = (await req('GET', '/slipstream')).body.items;
+    assert.ok(!s.some((i: any) => i.kind === 'event' && i.event.entity_id === t.id), 'no events about it');
+
+    const back = (await req('PATCH', `/tasks/${t.id}`, { version: del.version, deleted: false })).body;
+    assert.equal(back.deleted_at, null);
+    assert.equal((await req('GET', '/tasks')).body.length, 1);
+  });
+
+  test('deleting a campaign takes its tasks and work logs; restoring brings back only those', async () => {
+    const { req, eventCount, front, campaign, task } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const a = await task({ campaign_id: c.id, title: 'a' });
+    const b = await task({ campaign_id: c.id, title: 'b' });
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 30 });
+    // b was deleted on its own before: it must stay deleted after the campaign is restored.
+    await req('PATCH', `/tasks/${b.id}`, { version: 1, deleted: true });
+
+    const before = eventCount();
+    const del = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, deleted: true })).body;
+    assert.equal(eventCount(), before + 3, 'campaign + task a + work log');
+    const events = (await req('GET', '/events?limit=1000')).body.slice(-3);
+    assert.ok(events.every((e: any) => e.action === 'deleted' && e.batch_id && e.batch_id === events[0].batch_id));
+
+    assert.deepEqual((await req('GET', '/campaigns')).body, []);
+    assert.deepEqual((await req('GET', '/tasks')).body, []);
+    assert.deepEqual((await req('GET', '/work-logs')).body, []);
+    assert.equal((await req('GET', `/fronts/${f.id}`)).body.campaign_counts.active, 0);
+    assert.equal((await req('POST', '/tasks', { title: 'x', campaign_id: c.id })).status, 400);
+
+    await req('PATCH', `/campaigns/${c.id}`, { version: del.version, deleted: false });
+    assert.deepEqual((await req('GET', '/tasks')).body.map((t: any) => t.title), ['a']);
+    assert.equal((await req('GET', '/work-logs')).body.length, 1);
+    void a;
+  });
+
+  test('deleting a task deletes its timed work logs and stops its timer', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const t = await task({ campaign_id: c.id });
+    await req('POST', '/timer/start', { task_id: t.id });
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, deleted: true });
+    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.deepEqual((await req('GET', '/work-logs')).body, []);
+    assert.equal((await req('POST', '/timer/start', { task_id: t.id })).status, 400);
+  });
+});

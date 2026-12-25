@@ -5,6 +5,8 @@
   import { errorMessage, isConflict } from '../lib/session.svelte'
   import { ulid } from '../lib/ulid'
   import Modal from './Modal.svelte'
+  import { refreshAll } from '../lib/refresh'
+  import { undoState } from '../lib/undo.svelte'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import CampaignPicker from './CampaignPicker.svelte'
 
@@ -107,17 +109,20 @@
   watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note]), () => autosave.schedule())
 
   async function remove() {
-
     if (!base) return
     saving = true
     try {
-      await call(api.PATCH('/work-logs/{id}', {
+      const gone = await call(api.PATCH('/work-logs/{id}', {
         params: { path: { id: base.id } },
         body: { version: base.version, deleted: true },
       }))
       deleted = true // nothing left to autosave
       onSaved?.()
       onClose()
+      undoState.offer('Deleted the work log', async () => {
+        await call(api.PATCH('/work-logs/{id}', { params: { path: { id: gone.id } }, body: { version: gone.version, deleted: false } }))
+        refreshAll()
+      })
     } catch (err) {
       saveError = isConflict(err)
         ? 'This log was changed somewhere else. Close and open it again to see the latest.'
