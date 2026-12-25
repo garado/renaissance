@@ -5,6 +5,7 @@ import { load, save } from './storage'
 type S = components['schemas']
 export type Front = S['Front']
 export type Campaign = S['Campaign']
+export type CampaignGroup = S['CampaignGroup']
 export type Task = S['Task']
 export type TaskPatch = S['TaskPatch']
 export type TaskStatus = S['TaskStatus']

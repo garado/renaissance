@@ -15,6 +15,7 @@ export type Campaign = S['Campaign'];
 export type Task = S['Task'];
 export type Event = S['Event'];
 export type WorkLog = S['WorkLog'];
+export type CampaignGroup = S['CampaignGroup'];
 export type Timer = NonNullable<S['Timer']>;
 export type SlipstreamItem = S['SlipstreamItem'];
 type EntityType = S['EntityType'];
@@ -34,13 +35,14 @@ export interface Created<T> {
 }
 
 type Row = Record<string, unknown>;
-type Table = 'fronts' | 'campaigns' | 'tasks' | 'work_logs';
+type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
+const GROUP_FIELDS = ['name', 'position'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
 
@@ -145,15 +147,16 @@ export class Service {
         return { entity: this.getCampaign(input.id), created: false };
       }
       this.assertExists('fronts', input.front_id, 'front_id');
+      if (input.group_id) this.assertGroup(input.group_id, input.front_id);
       const tags = this.normalizeTags(input.tag_front_ids ?? [], input.front_id);
       const id = input.id ?? ulid();
       const now = this.now();
       const status = input.status ?? 'next';
       this.run(
-        `INSERT INTO campaigns (id, front_id, name, description, status, priority, due_on, position,
+        `INSERT INTO campaigns (id, front_id, group_id, name, description, status, priority, due_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.front_id, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, input.group_id ?? null, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
@@ -180,6 +183,12 @@ export class Service {
         changes.position = [current.position, this.nextPosition(
           'SELECT MAX(position) p FROM campaigns WHERE front_id = ?', frontId)];
       }
+      // A group belongs to one front: moving fronts leaves the group unless a new one is given.
+      if ('front_id' in changes && patch.group_id === undefined && current.group_id !== null) {
+        changes.group_id = [current.group_id, null];
+      }
+      const groupId = (changes.group_id ? changes.group_id[1] : current.group_id) as string | null;
+      if (groupId && ('group_id' in changes || 'front_id' in changes)) this.assertGroup(groupId, frontId);
       const del = this.deleteChange(current, patch.deleted, changes);
       if ('status' in changes) {
         Object.assign(changes, campaignStatusStamps(current, patch.status!, this.now()));
@@ -208,6 +217,103 @@ export class Service {
       if ('status' in changes) this.touchFront(frontId);
       return this.getCampaign(id);
     });
+  }
+
+  // ------------------------------------------------------- campaign groups
+
+  listCampaignGroups(q: Query<'listCampaignGroups'> = {}): CampaignGroup[] {
+    return (q.front_id
+      ? this.all('SELECT * FROM campaign_groups WHERE deleted_at IS NULL AND front_id = ? ORDER BY position, created_at', q.front_id)
+      : this.all(
+        `SELECT g.* FROM campaign_groups g JOIN fronts f ON f.id = g.front_id
+         WHERE g.deleted_at IS NULL ORDER BY f.position, g.position, g.created_at`,
+      )) as CampaignGroup[];
+  }
+
+  getCampaignGroup(id: string): CampaignGroup {
+    const row = this.row('campaign_groups', id);
+    if (!row) throw notFound('Campaign group', id);
+    return row as CampaignGroup;
+  }
+
+  createCampaignGroup(input: S['CampaignGroupCreate'], ctx: WriteCtx): Created<CampaignGroup> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('campaign_groups', input.id)) {
+        return { entity: this.getCampaignGroup(input.id), created: false };
+      }
+      this.assertExists('fronts', input.front_id, 'front_id');
+      const name = input.name.trim();
+      this.assertGroupNameFree(input.front_id, name, null);
+      const id = input.id ?? ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO campaign_groups (id, front_id, name, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, name,
+        input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaign_groups WHERE front_id = ?', input.front_id),
+        now, now,
+      );
+      const entity = this.getCampaignGroup(id);
+      this.appendEvent(ctx, 'campaign_group', id, 'created', input.front_id, null, entity);
+      return { entity, created: true };
+    });
+  }
+
+  /**
+   * Renames, reorders, deletes or restores a group. Deleting ungroups its
+   * campaigns (in the same batch); restoring regroups the ones that delete ungrouped.
+   */
+  updateCampaignGroup(id: string, patch: S['CampaignGroupPatch'], ctx: WriteCtx): CampaignGroup {
+    return transaction(this.db, () => {
+      const current = this.row('campaign_groups', id);
+      if (!current) throw notFound('Campaign group', id);
+      this.assertVersion(patch.version, current, () => this.getCampaignGroup(id));
+      const name = patch.name?.trim();
+      const changes = diff(current, { ...patch, name }, GROUP_FIELDS);
+      const frontId = current.front_id as string;
+      const del = this.deleteChange(current, patch.deleted, changes);
+      if ('name' in changes && current.deleted_at === null) this.assertGroupNameFree(frontId, name!, id);
+      if (del === 'restore') this.assertGroupNameFree(frontId, (name ?? current.name) as string, id);
+      if (Object.keys(changes).length === 0) return this.getCampaignGroup(id);
+
+      const batch = del ? { ...ctx, batchId: ctx.batchId ?? ulid() } : ctx;
+      this.writeChanges('campaign_groups', id, patch.version, changes);
+      this.appendEvent(batch, 'campaign_group', id, del === 'delete' ? 'deleted' : actionFor(changes, null), frontId, null, changes);
+      if (del === 'delete') {
+        for (const c of this.all('SELECT id, version FROM campaigns WHERE group_id = ?', id)) {
+          this.setCampaignGroup(c, id, null, frontId, batch);
+        }
+      }
+      if (del === 'restore') {
+        const ungrouped = this.all(
+          `SELECT id, version FROM campaigns WHERE group_id IS NULL AND front_id = ? AND id IN (
+             SELECT entity_id FROM events WHERE batch_id = ? AND entity_type = 'campaign')`,
+          frontId, this.deleteBatchOf(id) ?? '',
+        );
+        for (const c of ungrouped) this.setCampaignGroup(c, null, id, frontId, batch);
+      }
+      return this.getCampaignGroup(id);
+    });
+  }
+
+  private setCampaignGroup(c: Row, from: string | null, to: string | null, frontId: string, ctx: WriteCtx): void {
+    const change: Changes = { group_id: [from, to] };
+    this.writeChanges('campaigns', c.id as string, c.version as number, change);
+    this.appendEvent(ctx, 'campaign', c.id as string, 'updated', frontId, c.id as string, change);
+  }
+
+  /** A group the campaign can join: exists, not deleted, and in the campaign's front. */
+  private assertGroup(groupId: string, frontId: string): void {
+    const g = this.row('campaign_groups', groupId);
+    if (!g || g.deleted_at !== null) throw badRequest(`group_id:  does not exist`);
+    if (g.front_id !== frontId) throw badRequest(`group_id:  belongs to another front`);
+  }
+
+  /** Group names are unique within a front (ignoring case), among groups not deleted. */
+  private assertGroupNameFree(frontId: string, name: string, exceptId: string | null): void {
+    if (this.get(
+      'SELECT 1 FROM campaign_groups WHERE front_id = ? AND deleted_at IS NULL AND lower(name) = lower(?) AND id IS NOT ?',
+      frontId, name, exceptId,
+    )) throw new ApiError('conflict', `a group named "" already exists in this front`);
   }
 
   // ----------------------------------------------------------------- tasks
@@ -754,8 +860,9 @@ export class Service {
       for (const r of this.all(
         `SELECT id FROM tasks WHERE deleted_at IS NOT NULL AND id IN (${marks})
          UNION ALL SELECT id FROM campaigns WHERE deleted_at IS NOT NULL AND id IN (${marks})
-         UNION ALL SELECT id FROM work_logs WHERE deleted_at IS NOT NULL AND id IN (${marks})`,
-        ...chunk, ...chunk, ...chunk,
+         UNION ALL SELECT id FROM work_logs WHERE deleted_at IS NOT NULL AND id IN (${marks})
+         UNION ALL SELECT id FROM campaign_groups WHERE deleted_at IS NOT NULL AND id IN (${marks})`,
+        ...chunk, ...chunk, ...chunk, ...chunk,
       )) out.add(r.id as string);
     }
     return out;
@@ -771,8 +878,9 @@ export class Service {
         `SELECT id, title AS name FROM tasks WHERE id IN (${marks})
          UNION ALL SELECT id, name FROM campaigns WHERE id IN (${marks})
          UNION ALL SELECT id, name FROM fronts WHERE id IN (${marks})
+         UNION ALL SELECT id, name FROM campaign_groups WHERE id IN (${marks})
          UNION ALL SELECT w.id, c.name FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id WHERE w.id IN (${marks})`,
-        ...chunk, ...chunk, ...chunk, ...chunk,
+        ...chunk, ...chunk, ...chunk, ...chunk, ...chunk,
       )) names.set(r.id as string, r.name as string);
     }
     return names;

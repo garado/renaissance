@@ -5,6 +5,9 @@
   import type { CampaignEditor } from '../lib/campaign-editor'
   import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
+  import GroupPicker from './GroupPicker.svelte'
+  import { groupsState } from '../lib/groups.svelte'
+  import { errorMessage } from '../lib/session.svelte'
   import Modal from './Modal.svelte'
   import { api, call } from '../lib/api'
   import { refreshAll } from '../lib/refresh'
@@ -20,19 +23,32 @@
   let status = $state<CampaignStatus>(start.status)
   let priority = $state<Priority | null>(start.priority ?? null)
   let frontId = $state(start.front_id)
+  let groupId = $state<string | null>(start.group_id)
   let tags = $state<string[]>([...start.tag_front_ids])
   let dueOn = $state(start.due_on ?? '')
   let description = $state(start.description ?? '')
 
   const statuses: CampaignStatus[] = ['active', 'next', 'someday', 'done', 'dropped']
   const others = $derived(editor.fronts.filter((f) => f.id !== frontId))
+  const frontGroups = $derived(groupsState.inFront(frontId))
+  let groupError = $state<string | null>(null)
+
+  async function createGroup(name: string): Promise<string | null> {
+    try {
+      groupError = null
+      return (await groupsState.create(frontId, name)).id
+    } catch (err) {
+      groupError = errorMessage(err) ?? 'Could not create the group.'
+      return null
+    }
+  }
 
   function toggleTag(id: string) {
     tags = tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]
   }
 
   type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
-  type Fields = Required<Pick<Changes, 'name' | 'status' | 'priority' | 'front_id' | 'tag_front_ids' | 'due_on' | 'description'>>
+  type Fields = Required<Pick<Changes, 'name' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'description'>>
 
   function current(): Fields {
     return {
@@ -40,6 +56,8 @@
       status,
       priority,
       front_id: frontId,
+      // A group belongs to one front; after a front change the old one no longer applies.
+      group_id: frontGroups.some((g) => g.id === groupId) ? groupId : null,
       tag_front_ids: tags.filter((t) => t !== frontId).sort(),
       due_on: dueOn || null,
       description: description.trim() || null,
@@ -49,7 +67,7 @@
   // What the form last saved, and the entity whose version we send.
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
-    name: start.name, status: start.status, priority: start.priority ?? null, front_id: start.front_id,
+    name: start.name, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
     tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, description: start.description,
   }
   // svelte-ignore state_referenced_locally
@@ -99,7 +117,7 @@
 
   const autosave = new Autosave(persist)
   watchChanges(
-    () => JSON.stringify([name, status, priority, frontId, tags, dueOn, description]),
+    () => JSON.stringify([name, status, priority, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
   )
 </script>
@@ -129,12 +147,18 @@
 
   <label class="row">
     <span class="label">primary front</span>
-    <select bind:value={frontId}>
+    <select bind:value={frontId} onchange={() => (groupId = null)}>
       {#each editor.fronts as f (f.id)}
         <option value={f.id}>{f.name}</option>
       {/each}
     </select>
   </label>
+
+  <div class="row">
+    <span class="label">group</span>
+    <GroupPicker groups={frontGroups} value={groupId} onPick={(id) => (groupId = id)} onCreate={createGroup} />
+  </div>
+  {#if groupError}<p class="group-error">{groupError}</p>{/if}
 
   <div class="row">
     <span class="label">other fronts</span>
@@ -173,4 +197,5 @@
   .tag.on { opacity: 1; }
   .tag:hover { opacity: 0.8; }
   .tag :global(.chip) { min-width: 6rem; }
+  .group-error { color: var(--danger); margin: 0; font-size: 0.85rem; }
 </style>

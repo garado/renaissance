@@ -1,6 +1,7 @@
 import { api, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
 import type { CampaignEditor } from './campaign-editor'
 import { Live } from './live'
+import { groupsState } from './groups.svelte'
 import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
 import { ulid } from './ulid'
@@ -52,6 +53,7 @@ class BoardState implements CampaignEditor {
         call(api.GET('/board', { params: { query: { include_done: this.includeDone } } })),
         call(api.GET('/fronts')),
         call(api.GET('/campaigns')),
+        groupsState.load(),
       ])
       this.board = board
       this.fronts = fronts

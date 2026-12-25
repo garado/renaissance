@@ -65,7 +65,9 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 - **Soft delete:** `deleted_at`, set with `PATCH {deleted: true}` and undone with `{deleted: false}`. Deleting cascades in the same batch: a campaign takes its tasks and work logs; a task takes its work logs. Restore brings back only what was deleted in that batch. Every read must filter `deleted_at IS NULL`.
 - **"dropped" is not "deleted":** dropped means "decided not to do it" and stays in history.
 - A front's `last_touched_at` changes only on real progress, not on every edit.
-- **Migrations:** `server/migrations/NNN_name.sql`, applied in order at startup. Never edit an applied migration; add a new one. Before telling the user to restart, test a migration on a scratchpad copy of `server/data/*.db`.
+- **Migrations:** `server/migrations/NNN_name.sql`, applied in order at startup. Never edit an applied migration; add a new one.
+  - The user's dev server watches `migrations/` and `../api`. Saving a migration file there restarts it, which applies the migration to the user's real database at once.
+  - So write a new migration in the scratchpad first and test it on a copy of `server/data/renaissance.db`. Move it into `migrations/` only after that.
 - TypeScript is pinned to 5, because openapi-typescript needs the TS 5 JS API.
 - `server/seed/fronts.local.json` holds the user's real fronts and is gitignored.
 

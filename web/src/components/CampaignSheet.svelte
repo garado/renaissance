@@ -10,6 +10,8 @@
   import { priorityRank, type Priority } from '../lib/priority'
   import { SheetSort, type SortKey } from '../lib/sheet.svelte'
   import DateCell from './DateCell.svelte'
+  import GroupSelect from './GroupSelect.svelte'
+  import { groupsState } from '../lib/groups.svelte'
   import PrioritySelect from './PrioritySelect.svelte'
   import Sheet from './Sheet.svelte'
 
@@ -49,6 +51,7 @@
     status: (c) => CAMPAIGN_STATUSES.indexOf(c.status),
     priority: (c) => rankOf(c.priority),
     front: (c) => boardState.frontName(c.front_id),
+    group: (c) => groupsState.name(c.group_id) || null,
     due: (c) => c.due_on,
     tasks: openCount,
     updated: (c) => lastActivity(c),
@@ -100,7 +103,7 @@
 
 {#snippet group(column: ColumnId, c: BoardCampaign | null)}
   <tbody>
-    <tr class="group">
+    <tr class="head">
       <td class="name">
         <button class="caret" onclick={() => collapsed.toggle(column ?? 'inbox')} aria-label={collapsed.has(column ?? 'inbox') ? 'show tasks' : 'hide tasks'}>
           {#if collapsed.has(column ?? 'inbox')}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
@@ -126,13 +129,16 @@
             {#each boardState.fronts as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
           </select>
         </td>
+        <td class="group">
+          <GroupSelect frontId={c.front_id} value={c.group_id} label="group of {c.name}" onChange={(g) => setCampaign(c, { group_id: g })} />
+        </td>
         <td class="due">
           <DateCell value={c.due_on} label="due date" warnPast onChange={(d) => setCampaign(c, { due_on: d })} />
         </td>
         <td class="tasks muted">{progress(c)}</td>
         <td class="updated muted">{timeAgo(lastActivity(c))}</td>
       {:else}
-        <td colspan="4"></td>
+        <td colspan="5"></td>
         <td class="tasks muted">{inbox.length} open</td>
         <td></td>
       {/if}
@@ -153,6 +159,7 @@
             <PrioritySelect value={t.priority} label="priority of {t.title}" onChange={(p) => setTask(t, { priority: p })} />
           </td>
           <td class="front"></td>
+          <td class="group"></td>
           <td class="due">
             <DateCell value={t.due_on} label="due date" warnPast={t.status !== 'done'} onChange={(d) => setTask(t, { due_on: d })} />
           </td>

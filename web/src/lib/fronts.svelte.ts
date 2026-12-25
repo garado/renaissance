@@ -1,6 +1,7 @@
 import type { components } from './api-types'
 import { api, call, type Campaign, type Front } from './api'
 import { Live } from './live'
+import { groupsState } from './groups.svelte'
 import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
 import { ulid } from './ulid'
@@ -58,6 +59,7 @@ class FrontsState {
       const [fronts, campaigns] = await Promise.all([
         call(api.GET('/fronts')),
         call(api.GET('/campaigns')),
+        groupsState.load(),
       ])
       this.fronts = fronts
       this.campaigns = campaigns

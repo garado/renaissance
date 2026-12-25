@@ -71,6 +71,12 @@ export async function buildApp(opts: AppOptions) {
     updateCampaign: async (req: Req) =>
       service.updateCampaign((req.params as Id).id, req.body as Body<'updateCampaign'>, ctx(req)),
 
+    listCampaignGroups: async (req: Req) => service.listCampaignGroups(req.query as Query<'listCampaignGroups'>),
+    createCampaignGroup: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createCampaignGroup(req.body as Body<'createCampaignGroup'>, ctx(req))),
+    updateCampaignGroup: async (req: Req) =>
+      service.updateCampaignGroup((req.params as Id).id, req.body as Body<'updateCampaignGroup'>, ctx(req)),
+
     listTasks: async (req: Req) => service.listTasks(req.query as Query<'listTasks'>),
     createTask: async (req: Req, reply: FastifyReply) =>
       created(reply, service.createTask(req.body as Body<'createTask'>, ctx(req))),

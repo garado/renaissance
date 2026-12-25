@@ -166,6 +166,56 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /campaign-groups:
+    get:
+      operationId: listCampaignGroups
+      tags: [campaigns]
+      parameters:
+        - name: front_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Groups (not deleted), by front, then position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CampaignGroup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createCampaignGroup
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignGroupCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/CampaignGroupExisting' }
+        '201': { $ref: '#/components/responses/CampaignGroupOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /campaign-groups/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateCampaignGroup
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CampaignGroupPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/CampaignGroupOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /tasks:
     get:
       operationId: listTasks
@@ -530,6 +580,16 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Campaign' }
+    CampaignGroupOk:
+      description: Campaign group
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CampaignGroup' }
+    CampaignGroupExisting:
+      description: A group with this id already existed; it is returned unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CampaignGroup' }
     TaskOk:
       description: Task
       content:
@@ -687,7 +747,7 @@ components:
 
     Campaign:
       type: object
-      required: [id, front_id, tag_front_ids, name, description, status, priority, due_on, position,
+      required: [id, front_id, tag_front_ids, group_id, name, description, status, priority, due_on, position,
                  started_at, completed_at, deleted_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -696,6 +756,10 @@ components:
           description: Secondary fronts.
           type: array
           items: { $ref: '#/components/schemas/Ulid' }
+        group_id:
+          description: The campaign's group within its front, if any.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         name: { type: string }
         description: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/CampaignStatus' }
@@ -728,6 +792,10 @@ components:
           type: array
           uniqueItems: true
           items: { $ref: '#/components/schemas/Ulid' }
+        group_id:
+          description: The campaign's group within its front, if any.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/CampaignStatus' }
@@ -752,6 +820,10 @@ components:
           type: array
           uniqueItems: true
           items: { $ref: '#/components/schemas/Ulid' }
+        group_id:
+          description: Must be a group of the campaign's front. Changing front_id without group_id ungroups it.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/CampaignStatus' }
@@ -760,6 +832,44 @@ components:
           type: [string, 'null']
           format: date
         position: { type: number }
+
+    CampaignGroup:
+      description: A named group of campaigns inside one front (e.g. "Light Phone").
+      type: object
+      required: [id, front_id, name, position, deleted_at, version, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        front_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string }
+        position: { type: number }
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    CampaignGroupCreate:
+      type: object
+      additionalProperties: false
+      required: [front_id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        front_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        position: { type: number }
+    CampaignGroupPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        position: { type: number }
+        deleted:
+          description: |
+            true deletes the group; its campaigns stay, ungrouped. false restores it
+            and regroups the campaigns that its delete ungrouped.
+          type: boolean
 
     Task:
       type: object
@@ -846,7 +956,7 @@ components:
 
     EntityType:
       type: string
-      enum: [front, campaign, task, work_log]
+      enum: [front, campaign, campaign_group, task, work_log]
     EventAction:
       type: string
       description: |

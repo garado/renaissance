@@ -766,3 +766,65 @@ describe('deleting', () => {
     assert.equal((await req('POST', '/timer/start', { task_id: t.id })).status, 400);
   });
 });
+
+describe('campaign groups', () => {
+  test('create, list by front, idempotent create, rename; names are unique per front', async () => {
+    const { req, lastEvent, front } = await setup();
+    const f = await front();
+    const other = await front('technical');
+    const g = await req('POST', '/campaign-groups', { id: '01KQ0000000000000000000001', front_id: f.id, name: ' Light Phone ' });
+    assert.equal(g.status, 201);
+    assert.equal(g.body.name, 'Light Phone');
+    assert.equal((await lastEvent()).entity_type, 'campaign_group');
+    assert.equal((await req('POST', '/campaign-groups', { id: g.body.id, front_id: f.id, name: 'x' })).status, 200);
+    assert.equal((await req('POST', '/campaign-groups', { front_id: f.id, name: 'light phone' })).status, 409);
+    assert.equal((await req('POST', '/campaign-groups', { front_id: other.id, name: 'Light Phone' })).status, 201);
+    assert.equal((await req('GET', `/campaign-groups?front_id=${f.id}`)).body.length, 1);
+    assert.equal((await req('GET', '/campaign-groups')).body.length, 2);
+    const renamed = (await req('PATCH', `/campaign-groups/${g.body.id}`, { version: 1, name: 'Light' })).body;
+    assert.equal(renamed.name, 'Light');
+    assert.deepEqual((await lastEvent()).data, { name: ['Light Phone', 'Light'] });
+  });
+
+  test('a campaign joins a group of its own front only; moving fronts ungroups it', async () => {
+    const { req, front, campaign } = await setup();
+    const f = await front();
+    const other = await front('technical');
+    const g = (await req('POST', '/campaign-groups', { front_id: f.id, name: 'Light Phone' })).body;
+    const elsewhere = (await req('POST', '/campaign-groups', { front_id: other.id, name: 'Elsewhere' })).body;
+    const c = await campaign(f.id, { group_id: g.id });
+    assert.equal(c.group_id, g.id);
+    assert.equal((await req('POST', '/campaigns', { front_id: f.id, name: 'x', group_id: elsewhere.id })).status, 400);
+    assert.equal((await req('PATCH', `/campaigns/${c.id}`, { version: 1, group_id: elsewhere.id })).status, 400);
+    const moved = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, front_id: other.id })).body;
+    assert.equal(moved.group_id, null);
+    const both = (await req('PATCH', `/campaigns/${c.id}`, { version: moved.version, front_id: f.id, group_id: g.id })).body;
+    assert.equal(both.group_id, g.id);
+    const cleared = (await req('PATCH', `/campaigns/${c.id}`, { version: both.version, group_id: null })).body;
+    assert.equal(cleared.group_id, null);
+  });
+
+  test('deleting a group ungroups its campaigns; restoring regroups only those', async () => {
+    const { req, front, campaign } = await setup();
+    const f = await front();
+    const g = (await req('POST', '/campaign-groups', { front_id: f.id, name: 'Light Phone' })).body;
+    const a = await campaign(f.id, { name: 'A', group_id: g.id });
+    const b = await campaign(f.id, { name: 'B', group_id: g.id });
+    // B leaves the group on its own first: the restore must not pull it back.
+    await req('PATCH', `/campaigns/${b.id}`, { version: 1, group_id: null });
+    const del = (await req('PATCH', `/campaign-groups/${g.id}`, { version: 1, deleted: true })).body;
+    assert.ok(del.deleted_at);
+    assert.deepEqual((await req('GET', '/campaign-groups')).body, []);
+    assert.equal((await req('GET', `/campaigns/${a.id}`)).body.group_id, null);
+    assert.equal((await req('POST', '/campaigns', { front_id: f.id, name: 'x', group_id: g.id })).status, 400);
+    // A new group may reuse the name while the old one is deleted; restoring then clashes.
+    const again = (await req('POST', '/campaign-groups', { front_id: f.id, name: 'Light Phone' })).body;
+    assert.equal((await req('PATCH', `/campaign-groups/${g.id}`, { version: del.version, deleted: false })).status, 409);
+    await req('PATCH', `/campaign-groups/${again.id}`, { version: 1, deleted: true });
+
+    const back = (await req('PATCH', `/campaign-groups/${g.id}`, { version: del.version, deleted: false })).body;
+    assert.equal(back.deleted_at, null);
+    assert.equal((await req('GET', `/campaigns/${a.id}`)).body.group_id, g.id);
+    assert.equal((await req('GET', `/campaigns/${b.id}`)).body.group_id, null);
+  });
+});

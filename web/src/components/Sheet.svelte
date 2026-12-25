@@ -5,7 +5,7 @@
   /**
    * A spreadsheet-style table: sortable column headers, then the rows the page
    * gives as `children` (one <tbody> per group). Rows use these classes:
-   *   tr.group  a group's header row (a line under it), tr.child  a row inside it,
+   *   tr.head   a group's header row (a line under it), tr.child  a row inside it,
    *   tr.child.done  a finished row (faded, struck through); don't put status names like
    *   'active' on rows, as global styles use them,
    *   tr.add    the "+ add" row, td.name  the column that grows and wraps.
@@ -73,9 +73,9 @@
   .sheet :global(td.name) { width: 100%; white-space: normal; font-size: 1rem; }
 
   /* A gap above each group; the only row line is under the group's row. */
-  .sheet :global(tbody + tbody tr.group td) { padding-top: 1rem; }
-  .sheet :global(tr.group td) { border-bottom: 1px solid var(--border-strong); }
-  .sheet :global(tr.group .title) { font-size: 1.05rem; }
+  .sheet :global(tbody + tbody tr.head td) { padding-top: 1rem; }
+  .sheet :global(tr.head td) { border-bottom: 1px solid var(--border-strong); }
+  .sheet :global(tr.head .title) { font-size: 1.05rem; }
 
   .sheet :global(.caret) {
     display: inline-flex;
@@ -104,6 +104,7 @@
   .sheet :global(option) { background: var(--bg); color: var(--fg); }
   .sheet :global(td.priority select) { color: var(--muted); }
   .sheet :global(td.priority select:has(option[value='high']:checked)) { color: var(--fg); font-weight: 700; }
+  .sheet :global(td.group select:has(option[value='']:checked)) { color: var(--muted); }
 
   .sheet :global(.swatch) {
     display: inline-block;

@@ -88,6 +88,40 @@ export interface paths {
         patch: operations["updateCampaign"];
         trace?: never;
     };
+    "/campaign-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCampaignGroups"];
+        put?: never;
+        post: operations["createCampaignGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaign-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateCampaignGroup"];
+        trace?: never;
+    };
     "/tasks": {
         parameters: {
             query?: never;
@@ -371,6 +405,8 @@ export interface components {
             front_id: components["schemas"]["Ulid"];
             /** @description Secondary fronts. */
             tag_front_ids: components["schemas"]["Ulid"][];
+            /** @description The campaign's group within its front, if any. */
+            group_id: string | null;
             name: string;
             description: string | null;
             status: components["schemas"]["CampaignStatus"];
@@ -395,6 +431,8 @@ export interface components {
             id?: components["schemas"]["Ulid"];
             front_id: components["schemas"]["Ulid"];
             tag_front_ids?: components["schemas"]["Ulid"][];
+            /** @description The campaign's group within its front, if any. */
+            group_id?: string | null;
             name: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
@@ -412,6 +450,8 @@ export interface components {
             deleted?: boolean;
             front_id?: components["schemas"]["Ulid"];
             tag_front_ids?: components["schemas"]["Ulid"][];
+            /** @description Must be a group of the campaign's front. Changing front_id without group_id ungroups it. */
+            group_id?: string | null;
             name?: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
@@ -419,6 +459,34 @@ export interface components {
             /** Format: date */
             due_on?: string | null;
             position?: number;
+        };
+        /** @description A named group of campaigns inside one front (e.g. "Light Phone"). */
+        CampaignGroup: {
+            id: components["schemas"]["Ulid"];
+            front_id: components["schemas"]["Ulid"];
+            name: string;
+            position: number;
+            /** Format: date-time */
+            deleted_at: string | null;
+            version: components["schemas"]["Version"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        CampaignGroupCreate: {
+            id?: components["schemas"]["Ulid"];
+            front_id: components["schemas"]["Ulid"];
+            name: string;
+            position?: number;
+        };
+        CampaignGroupPatch: {
+            version: components["schemas"]["Version"];
+            name?: string;
+            position?: number;
+            /**
+             * @description true deletes the group; its campaigns stay, ungrouped. false restores it
+             *     and regroups the campaigns that its delete ungrouped.
+             */
+            deleted?: boolean;
         };
         Task: {
             id: components["schemas"]["Ulid"];
@@ -481,7 +549,7 @@ export interface components {
             position?: number;
         };
         /** @enum {string} */
-        EntityType: "front" | "campaign" | "task" | "work_log";
+        EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log";
         /**
          * @description `created`; `status_changed` (status was among the changes); `moved` (task changed
          *     campaign, or campaign changed primary front); `reordered` (only position changed);
@@ -637,6 +705,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Campaign"];
+            };
+        };
+        /** @description Campaign group */
+        CampaignGroupOk: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["CampaignGroup"];
+            };
+        };
+        /** @description A group with this id already existed; it is returned unchanged. */
+        CampaignGroupExisting: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["CampaignGroup"];
             };
         };
         /** @description Task */
@@ -906,6 +992,71 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["CampaignOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCampaignGroups: {
+        parameters: {
+            query?: {
+                front_id?: components["schemas"]["Ulid"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groups (not deleted), by front, then position */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignGroup"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createCampaignGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignGroupCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CampaignGroupExisting"];
+            201: components["responses"]["CampaignGroupOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateCampaignGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignGroupPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CampaignGroupOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
