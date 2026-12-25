@@ -30,3 +30,6 @@ export class Collapsed {
 
 /** The campaigns sheet: campaign ids, plus 'inbox'. */
 export const sheetCollapsed = new Collapsed('sheet.collapsed')
+
+/** The fronts sheet: front ids. */
+export const frontSheetCollapsed = new Collapsed('sheet.fronts.collapsed')

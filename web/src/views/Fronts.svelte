@@ -5,6 +5,8 @@
   import { Choice } from '../lib/choice.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import FrontBoard from '../components/FrontBoard.svelte'
+  import FrontSheet from '../components/FrontSheet.svelte'
+  import { frontSheetCollapsed } from '../lib/collapsed.svelte'
   import FrontModal from '../components/FrontModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
 
@@ -14,15 +16,16 @@
     byOldest((f) => f.last_touched_at, 'stalest', 'stalest'),
   ], 'touched')
 
-  /** Board: one kanban column per front. List: fronts stacked, lanes side by side. */
+  /** Board: one kanban column per front. Sheets: a spreadsheet of fronts and their campaigns. */
   const view = new Choice('view.fronts', [
     { id: 'board', label: 'board' },
-    { id: 'list', label: 'list' },
+    { id: 'sheets', label: 'sheets' },
   ])
 
   const visible = $derived(
     sort.apply(frontsState.fronts),
   )
+  const allCollapsed = $derived(frontsState.fronts.every((f) => frontSheetCollapsed.has(f.id)))
 
   let editingFront = $state<Front | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -37,7 +40,11 @@
 <div class="bar">
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
-    <ChoiceControl label="sort" choice={sort} />
+    <!-- The sheet sorts by its column headers instead. -->
+    {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
+    {#if view.current === 'sheets'}
+      <button onclick={() => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
+    {/if}
   </div>
   <div class="controls">
     <span class="muted count">{#if frontsState.loaded}{frontsState.fronts.length} fronts{/if}</span>
@@ -51,10 +58,12 @@
   </p>
 {/if}
 
-{#if frontsState.loaded}
-  <div class={['fronts', view.current]}>
+{#if frontsState.loaded && view.current === 'sheets'}
+  <FrontSheet fronts={frontsState.fronts} onEditFront={(f) => (editingFront = f)} onEditCampaign={(c) => (editingCampaign = c)} />
+{:else if frontsState.loaded}
+  <div class="fronts">
     {#each visible as front (front.id)}
-      <FrontBoard {front} layout={view.current} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
+      <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
     {/each}
   </div>
 {:else if !frontsState.error}
@@ -90,14 +99,8 @@
     gap: 0.75rem;
   }
 
-  .fronts {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    padding-bottom: 2rem;
-  }
   /* Board view: fronts side by side, scrolling sideways, like the campaigns board. */
-  .fronts.board {
+  .fronts {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
