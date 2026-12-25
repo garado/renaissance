@@ -7,6 +7,7 @@
   import Slipstream from './views/Slipstream.svelte'
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
+  import Tooltip from './components/Tooltip.svelte'
   import { frontsState } from './lib/fronts.svelte'
   import { slipstreamState } from './lib/slipstream.svelte'
 
@@ -89,6 +90,7 @@
   {#if loggingWork}
     <WorkLogModal onClose={() => (loggingWork = false)} onSaved={afterLog} />
   {/if}
+  <Tooltip />
 {/if}
 
 <style>

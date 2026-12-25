@@ -6,6 +6,7 @@
   import type { Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { dueText, isPast, shortDate } from '../lib/dates'
+  import { tip } from '../lib/tooltip.svelte'
 
   let { task, onOpen }: { task: Task; onOpen: () => void } = $props()
 
@@ -37,7 +38,7 @@
     class="mark"
     onclick={() => boardState.cycleStatus(task)}
     aria-label="Status: {task.status}. Click to advance."
-    title={task.status}
+    {@attach tip(task.status)}
   >
     {#if task.status === 'done'}
       <CheckCircleIcon size="1.05rem" weight="fill" />

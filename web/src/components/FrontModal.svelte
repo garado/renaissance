@@ -4,6 +4,7 @@
   import { frontsState } from '../lib/fronts.svelte'
   import { FRONT_PALETTE } from '../lib/palette'
   import Modal from './Modal.svelte'
+  import { tip } from '../lib/tooltip.svelte'
 
   let { front, onClose }: { front: Front; onClose: () => void } = $props()
 
@@ -59,7 +60,7 @@
           onclick={() => (color = c)}
         ></button>
       {/each}
-      <label class="custom" title="Pick any colour">
+      <label class="custom" {@attach tip('Pick any colour')}>
         <input type="color" bind:value={color} aria-label="Custom colour" />
         <span class="muted">custom</span>
       </label>

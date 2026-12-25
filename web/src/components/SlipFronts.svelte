@@ -3,6 +3,7 @@
   import { addDays, formatDuration, localDateOf } from '../lib/dates'
   import { centreOn, loadAtEdges } from '../lib/edge-scroll'
   import { pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
+  import { tip } from '../lib/tooltip.svelte'
 
   /**
    * Slipstream by front: one row per front, one column per day, from the
@@ -118,7 +119,7 @@
         <span class="name">{front.name}</span>
       </div>
       {#each days as date (date)}
-        <div class={['cell', { today: date === slipstreamState.today }]} title={tooltip(date, cellAt(front.id, date))}>
+        <div class={['cell', { today: date === slipstreamState.today }]} {@attach tip(tooltip(date, cellAt(front.id, date)))}>
           {#if cellAt(front.id, date).past.length > 0}
             <span class="square done" style:--c={front.color} style:opacity={intensity(cellAt(front.id, date).weight)}></span>
           {/if}
