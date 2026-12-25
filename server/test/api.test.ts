@@ -521,3 +521,14 @@ describe('client tokens', () => {
     assert.throws(() => rotateClientToken(db, 'nobody'), /No client/);
   });
 });
+
+describe('slipstream names', () => {
+  test('events carry the current name of their entity', async () => {
+    const { req, task } = await setup();
+    const t = await task({ title: 'Old title' });
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, title: 'New title', status: 'done' });
+    const s = (await req('GET', '/slipstream')).body;
+    const names = s.items.filter((i: any) => i.kind === 'event').map((i: any) => i.entity_name);
+    assert.deepEqual(names, ['New title', 'New title']);
+  });
+});

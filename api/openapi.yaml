@@ -732,10 +732,13 @@ components:
           campaign_due: '#/components/schemas/SlipstreamCampaignDue'
     SlipstreamEvent:
       type: object
-      required: [kind, at, event]
+      required: [kind, at, event, entity_name]
       properties:
         kind: { type: string, const: event }
         at: { $ref: '#/components/schemas/Timestamp' }
+        entity_name:
+          description: Current title or name of the entity (events only store what changed).
+          type: string
         event: { $ref: '#/components/schemas/Event' }
     SlipstreamScheduledTask:
       type: object

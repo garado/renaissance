@@ -396,6 +396,8 @@ export interface components {
              */
             kind: "event";
             at: components["schemas"]["Timestamp"];
+            /** @description Current title or name of the entity (events only store what changed). */
+            entity_name: string;
             event: components["schemas"]["Event"];
         };
         SlipstreamScheduledTask: {

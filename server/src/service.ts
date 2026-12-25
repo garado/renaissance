@@ -326,10 +326,13 @@ export class Service {
     type Keyed = { key: string; item: SlipstreamItem };
     const items: Keyed[] = [];
 
-    for (const event of this.queryEvents(
+    const events = this.queryEvents(
       `SELECT * FROM events WHERE at >= ? AND at < ? ${front} ORDER BY seq`, start, end, ...frontArgs,
-    )) {
-      items.push({ key: event.at, item: { kind: 'event', at: event.at, event } });
+    );
+    const names = this.entityNames(events);
+    for (const event of events) {
+      const entity_name = names.get(event.entity_id) ?? '';
+      items.push({ key: event.at, item: { kind: 'event', at: event.at, event, entity_name } });
     }
 
     const dayKey = (date: string) => iso(startOfLocalDay(date, this.timezone));
@@ -508,6 +511,23 @@ export class Service {
       ...(r as Omit<Campaign, 'tag_front_ids'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
     }));
+  }
+
+  /** Current names of the entities these events are about. */
+  private entityNames(events: Event[]): Map<string, string> {
+    const names = new Map<string, string>();
+    const ids = [...new Set(events.map((e) => e.entity_id))];
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const marks = chunk.map(() => '?').join(', ');
+      for (const r of this.all(
+        `SELECT id, title AS name FROM tasks WHERE id IN (${marks})
+         UNION ALL SELECT id, name FROM campaigns WHERE id IN (${marks})
+         UNION ALL SELECT id, name FROM fronts WHERE id IN (${marks})`,
+        ...chunk, ...chunk, ...chunk,
+      )) names.set(r.id as string, r.name as string);
+    }
+    return names;
   }
 
   private queryEvents(sql: string, ...args: unknown[]): Event[] {

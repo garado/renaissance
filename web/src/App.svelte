@@ -4,7 +4,7 @@
   import { currentTheme, setTheme } from './lib/theme'
   import Campaigns from './views/Campaigns.svelte'
   import Fronts from './views/Fronts.svelte'
-  import Placeholder from './views/Placeholder.svelte'
+  import Slipstream from './views/Slipstream.svelte'
   import TokenGate from './views/TokenGate.svelte'
 
   const routes = ['campaigns', 'fronts', 'slipstream'] as const
@@ -70,7 +70,7 @@
       {:else if route === 'fronts'}
         <Fronts />
       {:else}
-        <Placeholder name="slipstream" />
+        <Slipstream />
       {/if}
     </main>
   </div>
