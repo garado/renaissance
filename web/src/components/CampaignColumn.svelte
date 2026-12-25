@@ -7,7 +7,7 @@
   import TaskRow from './TaskRow.svelte'
 
   let {
-    column, title, campaign = null, tasks, onOpen, layout = 'board',
+    column, title, campaign = null, tasks, onOpen, onEditCampaign, layout = 'board',
   }: {
     column: ColumnId
     title: string
@@ -15,6 +15,8 @@
     campaign?: Campaign | null
     tasks: Task[]
     onOpen: (task: Task) => void
+    /** Opens the campaign edit window (not given for the inbox). */
+    onEditCampaign?: () => void
   } = $props()
 
   let list: HTMLElement
@@ -60,7 +62,11 @@
 
 <section class={['column', layout, { target: isTarget }]}>
   <header>
-    <h2>{title}</h2>
+    {#if onEditCampaign}
+      <button class="title-button" onclick={onEditCampaign}><h2>{title}</h2></button>
+    {:else}
+      <h2>{title}</h2>
+    {/if}
     {#if fronts.length > 0}
       <div class="chips">
         {#each fronts as front (front.id)}<FrontChip {front} />{/each}
@@ -124,6 +130,8 @@
     margin: 0;
     overflow-wrap: break-word;
   }
+  .title-button { text-align: left; }
+  .title-button:hover h2 { color: var(--muted); }
   .chips {
     display: flex;
     flex-wrap: wrap;

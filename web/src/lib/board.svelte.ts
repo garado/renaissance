@@ -1,4 +1,5 @@
 import { api, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
+import type { CampaignEditor } from './campaign-editor'
 import { Live } from './live'
 import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
@@ -9,7 +10,7 @@ export type ColumnId = string | null
 
 type Changes = Omit<TaskPatch, 'version'>
 
-class BoardState {
+class BoardState implements CampaignEditor {
   board = $state<Board | null>(null)
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
@@ -82,6 +83,30 @@ class BoardState {
     } catch (err) {
       this.#fail(err)
       return false
+    }
+  }
+
+  findCampaign(id: string): Campaign | undefined {
+    return this.campaigns.find((c) => c.id === id)
+  }
+
+  /** Saves campaign changes, then reloads: status, front or tags may change which columns show. */
+  async updateCampaign(
+    campaign: Campaign,
+    changes: Parameters<CampaignEditor['updateCampaign']>[1],
+  ): Promise<Campaign | undefined> {
+    try {
+      const updated = await call(api.PATCH('/campaigns/{id}', {
+        params: { path: { id: campaign.id } },
+        body: { version: campaign.version, ...changes },
+      }))
+      this.error = null
+      await this.load()
+      return updated
+    } catch (err) {
+      if (isConflict(err)) this.error = 'That campaign changed somewhere else. Showing the latest version.'
+      else this.#fail(err)
+      await this.load()
     }
   }
 

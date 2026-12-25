@@ -72,7 +72,7 @@
     align-items: baseline;
     gap: 1rem;
   }
-  form :global(.row > .label) { flex: 0 0 6rem; }
+  form :global(.row > .label) { flex: 0 0 8rem; }
   form :global(.options) { display: flex; gap: 1rem; flex-wrap: wrap; }
   form :global(select) {
     flex: 1;

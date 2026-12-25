@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Board, Task } from '../lib/api'
+  import type { Board, Campaign, Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import CampaignColumn from '../components/CampaignColumn.svelte'
+  import CampaignModal from '../components/CampaignModal.svelte'
   import TaskModal from '../components/TaskModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
   import { Choice } from '../lib/choice.svelte'
@@ -28,6 +29,7 @@
   const campaigns = $derived(boardState.board ? sort.apply(boardState.board.campaigns) : [])
 
   let editing = $state<Task | null>(null)
+  let editingCampaign = $state<Campaign | null>(null)
 
   $effect(() => {
     void boardState.load()
@@ -69,6 +71,7 @@
         {campaign}
         tasks={campaign.tasks}
         onOpen={(t) => (editing = t)}
+        onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />
     {/each}
   </div>
@@ -78,6 +81,9 @@
 
 {#if editing}
   <TaskModal task={editing} onClose={() => (editing = null)} />
+{/if}
+{#if editingCampaign}
+  <CampaignModal campaign={editingCampaign} editor={boardState} onClose={() => (editingCampaign = null)} />
 {/if}
 
 <style>

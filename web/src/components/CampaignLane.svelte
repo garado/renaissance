@@ -20,7 +20,7 @@
   const others = $derived(shown.filter((c) => c.id !== frontsState.dragging?.id))
 
   const tagNames = (c: Campaign) =>
-    c.tag_front_ids.map((id) => frontsState.front(id)?.name.replace(/^the\s+|\s+front$/gi, '')).filter(Boolean)
+    c.tag_front_ids.map((id) => frontsState.front(id)?.name).filter(Boolean)
 
   function onDragOver(e: DragEvent) {
     if (!frontsState.dragging) return

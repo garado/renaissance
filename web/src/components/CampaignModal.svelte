@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
   import type { Campaign } from '../lib/api'
-  import { frontsState, type CampaignStatus } from '../lib/fronts.svelte'
+  import type { CampaignEditor } from '../lib/campaign-editor'
+  import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
   import Modal from './Modal.svelte'
 
-  let { campaign, onClose }: { campaign: Campaign; onClose: () => void } = $props()
+  /** `editor` is the page's data store: frontsState or boardState. */
+  let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
@@ -21,7 +23,7 @@
   let base = campaign
 
   const statuses: CampaignStatus[] = ['active', 'next', 'someday', 'done', 'dropped']
-  const others = $derived(frontsState.fronts.filter((f) => f.id !== frontId))
+  const others = $derived(editor.fronts.filter((f) => f.id !== frontId))
 
   function toggleTag(id: string) {
     tags = tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]
@@ -39,15 +41,15 @@
     if ((description.trim() || null) !== start.description) changes.description = description.trim() || null
     if (Object.keys(changes).length > 0) {
       saving = true
-      const updated = await frontsState.updateCampaign(base, changes)
+      const updated = await editor.updateCampaign(base, changes)
       saving = false
       if (!updated) {
-        const latest = frontsState.findCampaign(campaign.id)
+        const latest = editor.findCampaign(campaign.id)
         if (latest && latest.version !== base.version) {
           base = latest
           saveError = 'This campaign was changed somewhere else. Save again to overwrite those changes, or cancel.'
         } else {
-          saveError = frontsState.error ?? 'Could not save.'
+          saveError = editor.error ?? 'Could not save.'
         }
         return
       }
@@ -69,16 +71,16 @@
   </div>
 
   <label class="row">
-    <span class="label">front</span>
+    <span class="label">primary front</span>
     <select bind:value={frontId}>
-      {#each frontsState.fronts as f (f.id)}
+      {#each editor.fronts as f (f.id)}
         <option value={f.id}>{f.name}</option>
       {/each}
     </select>
   </label>
 
   <div class="row">
-    <span class="label">also in</span>
+    <span class="label">other fronts</span>
     <div class="tags">
       {#each others as f (f.id)}
         <button

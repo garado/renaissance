@@ -67,7 +67,7 @@
   <FrontModal front={editingFront} onClose={() => (editingFront = null)} />
 {/if}
 {#if editingCampaign}
-  <CampaignModal campaign={editingCampaign} onClose={() => (editingCampaign = null)} />
+  <CampaignModal campaign={editingCampaign} editor={frontsState} onClose={() => (editingCampaign = null)} />
 {/if}
 
 <style>
