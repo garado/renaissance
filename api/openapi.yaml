@@ -626,6 +626,10 @@ components:
     TaskStatus:
       type: string
       enum: [todo, started, done, dropped]
+    Priority:
+      description: How much it matters. null = not set.
+      type: [string, 'null']
+      enum: [high, med, low, null]
 
     Front:
       type: object
@@ -683,7 +687,7 @@ components:
 
     Campaign:
       type: object
-      required: [id, front_id, tag_front_ids, name, description, status, due_on, position,
+      required: [id, front_id, tag_front_ids, name, description, status, priority, due_on, position,
                  started_at, completed_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -695,6 +699,7 @@ components:
         name: { type: string }
         description: { type: [string, 'null'] }
         status: { $ref: '#/components/schemas/CampaignStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         due_on:
           type: [string, 'null']
           format: date
@@ -722,6 +727,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/CampaignStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         due_on:
           type: [string, 'null']
           format: date
@@ -740,6 +746,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: [string, 'null'], maxLength: 10000 }
         status: { $ref: '#/components/schemas/CampaignStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         due_on:
           type: [string, 'null']
           format: date
@@ -747,7 +754,7 @@ components:
 
     Task:
       type: object
-      required: [id, campaign_id, title, notes, checklist, status, scheduled_on, due_on, position,
+      required: [id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, position,
                  started_at, completed_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -759,6 +766,7 @@ components:
         notes: { type: [string, 'null'] }
         checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         scheduled_on:
           type: [string, 'null']
           format: date
@@ -788,6 +796,7 @@ components:
         notes: { type: [string, 'null'], maxLength: 10000 }
         checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         scheduled_on:
           type: [string, 'null']
           format: date
@@ -808,6 +817,7 @@ components:
         notes: { type: [string, 'null'], maxLength: 10000 }
         checklist: { $ref: '#/components/schemas/Checklist' }
         status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
         scheduled_on:
           type: [string, 'null']
           format: date

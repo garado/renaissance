@@ -691,3 +691,19 @@ describe('timer on a task', () => {
     assert.equal((await req('POST', '/timer/start', {})).status, 400);
   });
 });
+
+describe('priority', () => {
+  test('tasks and campaigns take high/med/low, can be cleared, and changes are logged', async () => {
+    const { req, lastEvent, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id, { priority: 'high' });
+    assert.equal(c.priority, 'high');
+    const t = await task({ campaign_id: c.id });
+    assert.equal(t.priority, null);
+    const high = (await req('PATCH', `/tasks/${t.id}`, { version: 1, priority: 'high' })).body;
+    assert.equal(high.priority, 'high');
+    assert.deepEqual((await lastEvent()).data, { priority: [null, 'high'] });
+    const cleared = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, priority: null })).body;
+    assert.equal(cleared.priority, null);
+    assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: 2, priority: 'urgent' })).status, 400);
+  });
+});

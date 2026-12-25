@@ -5,6 +5,7 @@
   import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
   import Modal from './Modal.svelte'
+  import { PRIORITIES, type Priority } from '../lib/priority'
 
   /** `editor` is the page's data store: frontsState or boardState. */
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
@@ -13,6 +14,7 @@
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
   let name = $state(start.name)
   let status = $state<CampaignStatus>(start.status)
+  let priority = $state<Priority | null>(start.priority ?? null)
   let frontId = $state(start.front_id)
   let tags = $state<string[]>([...start.tag_front_ids])
   let dueOn = $state(start.due_on ?? '')
@@ -34,6 +36,7 @@
     const changes: Omit<components['schemas']['CampaignPatch'], 'version'> = {}
     if (name.trim() !== start.name) changes.name = name.trim()
     if (status !== start.status) changes.status = status
+    if (priority !== (start.priority ?? null)) changes.priority = priority
     if (frontId !== start.front_id) changes.front_id = frontId
     const newTags = tags.filter((t) => t !== frontId).sort()
     if (JSON.stringify(newTags) !== JSON.stringify([...start.tag_front_ids].sort())) changes.tag_front_ids = newTags
@@ -66,6 +69,16 @@
     <div class="options">
       {#each statuses as s (s)}
         <button type="button" class={{ active: status === s }} onclick={() => (status = s)}>{s}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="label">priority</span>
+    <div class="options">
+      {#each PRIORITIES as p (p)}
+        <!-- clicking the chosen one clears it -->
+        <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
       {/each}
     </div>
   </div>

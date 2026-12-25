@@ -5,6 +5,7 @@
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import Modal from './Modal.svelte'
+  import { PRIORITIES, type Priority } from '../lib/priority'
   import { timerState } from '../lib/timer.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
@@ -17,6 +18,7 @@
   let checklist = $state(start.checklist.map((i) => ({ ...i })))
   let newItem = $state('')
   let status = $state<TaskStatus>(start.status)
+  let priority = $state<Priority | null>(start.priority ?? null)
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
@@ -57,6 +59,7 @@
     const items = checklist.map((i) => ({ text: i.text.trim(), done: i.done })).filter((i) => i.text)
     if (JSON.stringify(items) !== JSON.stringify(start.checklist)) changes.checklist = items
     if (status !== start.status) changes.status = status
+    if (priority !== (start.priority ?? null)) changes.priority = priority
     if ((campaignId || null) !== start.campaign_id) changes.campaign_id = campaignId || null
     if ((scheduledOn || null) !== start.scheduled_on) changes.scheduled_on = scheduledOn || null
     if ((dueOn || null) !== start.due_on) changes.due_on = dueOn || null
@@ -104,6 +107,16 @@
       <div class="options">
         {#each statuses as s (s)}
           <button type="button" class={{ active: status === s }} onclick={() => (status = s)}>{s}</button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">priority</span>
+      <div class="options">
+        {#each PRIORITIES as p (p)}
+          <!-- clicking the chosen one clears it -->
+          <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
         {/each}
       </div>
     </div>

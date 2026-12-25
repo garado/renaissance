@@ -9,6 +9,7 @@
   import { Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
+  import { byPriority } from '../lib/priority'
 
   type BoardCampaign = Board['campaigns'][number]
 
@@ -20,7 +21,14 @@
     byText((c) => c.name),
     byRecent((c) => c.created_at, 'newest', 'newest'),
     byRecent(lastActivity, 'last updated', 'updated'),
+    byPriority((c) => c.priority),
   ], 'updated')
+
+  /** Order of tasks inside each column: your drag order, or by priority. */
+  const taskSort = new Sort<Task>('campaigns.tasks', [
+    { id: 'manual', label: 'manual', compare: () => 0 },
+    byPriority((t) => t.priority),
+  ])
 
   /** Board (kanban columns), or campaigns stacked in one list. */
   const view = new Choice('view.campaigns', [
@@ -51,6 +59,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     <ChoiceControl label="sort" choice={sort} />
+    <ChoiceControl label="tasks" choice={taskSort} />
     <ToggleControl label="filter" toggles={[empty]} />
   </div>
   <div class="controls">
@@ -73,7 +82,7 @@
 {#if boardState.board}
   <div class={['columns', view.current]}>
     {#if !empty.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" layout={view.current} tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+      <CampaignColumn column={null} title="inbox" layout={view.current} tasks={taskSort.apply(boardState.board.inbox)} reorderable={taskSort.current === 'manual'} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
@@ -81,7 +90,8 @@
         title={campaign.name}
         layout={view.current}
         {campaign}
-        tasks={campaign.tasks}
+        tasks={taskSort.apply(campaign.tasks)}
+        reorderable={taskSort.current === 'manual'}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />

@@ -3,6 +3,7 @@
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
+  import PriorityMark from './PriorityMark.svelte'
 
   let { front, status, onOpen }: { front: Front; status: Lane; onOpen: (c: Campaign) => void } = $props()
 
@@ -81,7 +82,7 @@
           ondragend={onDragEnd}
           onclick={() => onOpen(c)}
         >
-          <span class="name">{c.name}</span>
+          <span class="name"><PriorityMark priority={c.priority} />{c.name}</span>
           {#if (c.due_on && status !== 'done') || c.tag_front_ids.length > 0}
             <span class="meta">
               {#if c.due_on && status !== 'done'}

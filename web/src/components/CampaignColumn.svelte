@@ -5,9 +5,10 @@
   import { dropIndexAt } from '../lib/drag'
   import FrontChip from './FrontChip.svelte'
   import TaskRow from './TaskRow.svelte'
+  import PriorityMark from './PriorityMark.svelte'
 
   let {
-    column, title, campaign = null, tasks, onOpen, onEditCampaign, layout = 'board',
+    column, title, campaign = null, tasks, onOpen, onEditCampaign, layout = 'board', reorderable = true,
   }: {
     column: ColumnId
     title: string
@@ -17,6 +18,8 @@
     onOpen: (task: Task) => void
     /** Opens the campaign edit window (not given for the inbox). */
     onEditCampaign?: () => void
+    /** False when tasks are shown in a computed order (e.g. priority): drops go to the end. */
+    reorderable?: boolean
   } = $props()
 
   let list: HTMLElement
@@ -39,7 +42,9 @@
     e.preventDefault()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
     boardState.dropColumn = column
-    boardState.dropIndex = dropIndexAt(list, e.clientY, boardState.dragging.id, 'task')
+    boardState.dropIndex = reorderable
+      ? dropIndexAt(list, e.clientY, boardState.dragging.id, 'task')
+      : boardState.tasksOf(column).filter((t) => t.id !== boardState.dragging?.id).length
   }
 
   function onDrop(e: DragEvent) {
@@ -48,7 +53,10 @@
     const index = boardState.dropIndex
     boardState.dragging = null
     boardState.dropColumn = undefined
-    if (task) void boardState.moveTask(task, column, index)
+    if (!task) return
+    // In a computed order, dropping back into the same column would only scramble your manual order.
+    if (!reorderable && task.campaign_id === column) return
+    void boardState.moveTask(task, column, index)
   }
 
   async function add(e: SubmitEvent) {
@@ -63,9 +71,9 @@
 <section class={['column', layout, { target: isTarget }]}>
   <header>
     {#if onEditCampaign}
-      <button class="title-button" onclick={onEditCampaign}><h2>{title}</h2></button>
+      <button class="title-button" onclick={onEditCampaign}><h2><PriorityMark priority={campaign?.priority} />{title}</h2></button>
     {:else}
-      <h2>{title}</h2>
+      <h2><PriorityMark priority={campaign?.priority} />{title}</h2>
     {/if}
     {#if fronts.length > 0}
       <div class="chips">

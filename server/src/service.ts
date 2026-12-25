@@ -38,8 +38,8 @@ type Table = 'fronts' | 'campaigns' | 'tasks' | 'work_logs';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'due_on', 'position'] as const;
-const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'scheduled_on', 'due_on', 'position'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
@@ -150,10 +150,10 @@ export class Service {
       const now = this.now();
       const status = input.status ?? 'next';
       this.run(
-        `INSERT INTO campaigns (id, front_id, name, description, status, due_on, position,
+        `INSERT INTO campaigns (id, front_id, name, description, status, priority, due_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.front_id, input.name, input.description ?? null, status, input.due_on ?? null,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
@@ -248,10 +248,10 @@ export class Service {
       const now = this.now();
       const status = input.status ?? 'todo';
       this.run(
-        `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, scheduled_on, due_on, position,
+        `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
         input.scheduled_on ?? null, input.due_on ?? null,
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,

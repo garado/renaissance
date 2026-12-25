@@ -318,6 +318,11 @@ export interface components {
         CampaignStatus: "active" | "next" | "someday" | "done" | "dropped";
         /** @enum {string} */
         TaskStatus: "todo" | "started" | "done" | "dropped";
+        /**
+         * @description How much it matters. null = not set.
+         * @enum {string|null}
+         */
+        Priority: "high" | "med" | "low" | null;
         Front: {
             id: components["schemas"]["Ulid"];
             slug: string;
@@ -369,6 +374,7 @@ export interface components {
             name: string;
             description: string | null;
             status: components["schemas"]["CampaignStatus"];
+            priority: components["schemas"]["Priority"];
             /** Format: date */
             due_on: string | null;
             position: number;
@@ -387,6 +393,7 @@ export interface components {
             name: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
+            priority?: components["schemas"]["Priority"];
             /** Format: date */
             due_on?: string | null;
             position?: number;
@@ -398,6 +405,7 @@ export interface components {
             name?: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
+            priority?: components["schemas"]["Priority"];
             /** Format: date */
             due_on?: string | null;
             position?: number;
@@ -410,6 +418,7 @@ export interface components {
             notes: string | null;
             checklist: components["schemas"]["Checklist"];
             status: components["schemas"]["TaskStatus"];
+            priority: components["schemas"]["Priority"];
             /** Format: date */
             scheduled_on: string | null;
             /** Format: date */
@@ -430,6 +439,7 @@ export interface components {
             notes?: string | null;
             checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
+            priority?: components["schemas"]["Priority"];
             /** Format: date */
             scheduled_on?: string | null;
             /** Format: date */
@@ -443,6 +453,7 @@ export interface components {
             notes?: string | null;
             checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
+            priority?: components["schemas"]["Priority"];
             /** Format: date */
             scheduled_on?: string | null;
             /** Format: date */
