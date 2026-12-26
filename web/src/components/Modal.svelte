@@ -53,6 +53,14 @@
   bind:this={dialog}
   onclose={closed}
   onclick={(e) => e.target === dialog && dialog.close()}
+  onkeydown={(e) => {
+    // Close on the first Escape: the browser can swallow it when the window was opened
+    // from a key press (e.g. Enter in search). Open pickers stop Escape before it gets here.
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      dialog.close()
+    }
+  }}
   aria-label={label}
 >
   <form onsubmit={submit}>

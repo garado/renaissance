@@ -15,6 +15,13 @@
   import { frontsState } from './lib/fronts.svelte'
   import { slipstreamState } from './lib/slipstream.svelte'
   import { workLogsState } from './lib/worklogs.svelte'
+  import Palette, { type Command, type Picked } from './components/Palette.svelte'
+  import CampaignModal from './components/CampaignModal.svelte'
+  import FrontModal from './components/FrontModal.svelte'
+  import TaskModal from './components/TaskModal.svelte'
+  import { boardState } from './lib/board.svelte'
+  import { refreshAll } from './lib/refresh'
+  import { tip } from './lib/tooltip.svelte'
 
   const routes = ['campaigns', 'fronts', 'slipstream', 'logs'] as const
   type Route = (typeof routes)[number]
@@ -28,6 +35,50 @@
   let hasToken = $state(Boolean(getToken()))
   let theme = $state(currentTheme())
   let loggingWork = $state(false)
+
+  // ---- search palette: Ctrl/⌘+K anywhere, or / when not typing
+
+  let searching = $state(false)
+  /** An item opened from the palette, shown in its edit window over any page. */
+  let opened = $state<Picked | null>(null)
+
+  const commands = $derived<Command[]>([
+    ...routes.map((r) => ({ label: `go to ${r}`, run: () => (location.hash = `#/${r}`) })),
+    { label: 'log work', run: () => (loggingWork = true) },
+    ...(timerState.running ? [{ label: `stop timer (${timerState.label})`, run: () => void timerState.stop() }] : []),
+    { label: `switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, run: toggleTheme },
+  ])
+
+  function openPicked(picked: Picked) {
+    // The edit windows read and save through these stores; load them if this page hasn't.
+    void boardState.load()
+    void frontsState.load()
+    opened = picked
+  }
+
+  function closePicked() {
+    opened = null
+    refreshAll() // the page under it may show what changed
+  }
+
+  $effect(() => {
+    if (!hasToken) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault() // not the browser's own search bar
+        if (!document.querySelector('dialog[open]')) searching = true
+        return
+      }
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement
+      const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)
+      if (typing || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      searching = true
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   /** A new work log shows on Slipstream and touches a front: refresh those pages if they're loaded. */
   function afterLog() {
@@ -91,6 +142,7 @@
       <button class="log" onclick={() => (loggingWork = true)}>+ log work</button>
       <TimerBadge />
       <div class="tools">
+        <button onclick={() => (searching = true)} {@attach tip('ctrl+K or /')}>search</button>
         <button onclick={toggleTheme}>{theme === 'dark' ? 'light' : 'dark'}</button>
         <button onclick={signOut}>sign out</button>
       </div>
@@ -114,6 +166,16 @@
   {/if}
   {#if timerState.justStopped}
     <WorkLogModal log={timerState.justStopped} onClose={() => (timerState.justStopped = null)} onSaved={afterLog} />
+  {/if}
+  {#if searching}
+    <Palette {commands} onPick={openPicked} onClose={() => (searching = false)} />
+  {/if}
+  {#if opened?.kind === 'campaign'}
+    <CampaignModal campaign={opened.campaign} editor={boardState} onClose={closePicked} />
+  {:else if opened?.kind === 'task'}
+    <TaskModal task={opened.task} onClose={closePicked} />
+  {:else if opened?.kind === 'front'}
+    <FrontModal front={opened.front} onClose={closePicked} />
   {/if}
   <Tooltip />
   <UndoBar />
