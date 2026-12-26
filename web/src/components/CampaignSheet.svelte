@@ -23,13 +23,11 @@
    * it, the inbox last. Status, priority, front and dates are edited in the
    * cell and saved at once; the name opens the full edit window.
    */
-  let { campaigns, inbox, showInbox = true, orderTasks, lastActivity, onOpenTask, onOpenCampaign }: {
+  let { campaigns, inbox, showInbox = true, lastActivity, onOpenTask, onOpenCampaign }: {
     /** In their default order; the sheet sorts them by the clicked column header. */
     campaigns: BoardCampaign[]
     inbox: Task[]
     showInbox?: boolean
-    /** Task order when no column sort is on (manual or priority). */
-    orderTasks: (tasks: Task[]) => Task[]
     lastActivity: (c: BoardCampaign) => string
     onOpenTask: (task: Task) => void
     onOpenCampaign: (campaign: BoardCampaign) => void
@@ -68,7 +66,7 @@
   const sort = new SheetSort('sheet.sort', columns)
 
   const shownCampaigns = $derived(sort.sorted(campaigns, (col) => campaignKeys[col]))
-  const tasksIn = (tasks: Task[]) => sort.sorted(orderTasks(tasks), (col) => taskKeys[col])
+  const tasksIn = (tasks: Task[]) => sort.sorted(tasks, (col) => taskKeys[col])
 
   const drafts = $state<Record<string, string>>({})
 

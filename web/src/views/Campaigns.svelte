@@ -29,12 +29,6 @@
     { id: 'due', label: 'due', compare: (a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') },
   ], 'updated')
 
-  /** Order of tasks inside each column: your drag order, or by priority. */
-  const taskSort = new Sort<Task>('campaigns.tasks', [
-    { id: 'manual', label: 'manual', compare: () => 0 },
-    byPriority((t) => t.priority),
-  ])
-
   /** Board (kanban columns), or a spreadsheet of campaigns and their tasks. */
   const view = new Choice('view.campaigns', [
     { id: 'board', label: 'board' },
@@ -68,8 +62,7 @@
     <ChoiceControl label="view" choice={view} />
     <!-- The sheet sorts by its column headers instead. -->
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ChoiceControl label="tasks" choice={taskSort} />
-    <ToggleControl label="filter" toggles={[empty]} />
+    <ToggleControl label="filter" toggles={[empty, boardState.showDone]} />
     {#if view.current === 'sheets'}
       <button onclick={() => sheetCollapsed.set(allCollapsed ? [] : groupKeys)}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}
@@ -77,10 +70,9 @@
   <div class="controls">
     <span class="muted count">
       {#if boardState.board}
-        {empty.on ? `${campaigns.length} of ` : ''}{boardState.board.campaigns.length} active campaigns
+        {empty.on ? `${campaigns.length} of ` : ''}{boardState.board.campaigns.length} campaigns
       {/if}
     </span>
-    <button class={{ active: boardState.includeDone }} onclick={() => boardState.toggleDone()}>show done</button>
   </div>
 </div>
 
@@ -96,7 +88,6 @@
     campaigns={filtered}
     inbox={boardState.board.inbox}
     showInbox={!empty.on || boardState.board.inbox.length > 0}
-    orderTasks={(tasks) => taskSort.apply(tasks)}
     {lastActivity}
     onOpenTask={(t) => (editing = t)}
     onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
@@ -104,15 +95,14 @@
 {:else if boardState.board}
   <div class="columns">
     {#if !empty.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" tasks={taskSort.apply(boardState.board.inbox)} reorderable={taskSort.current === 'manual'} onOpen={(t) => (editing = t)} />
+      <CampaignColumn column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
         {campaign}
-        tasks={taskSort.apply(campaign.tasks)}
-        reorderable={taskSort.current === 'manual'}
+        tasks={campaign.tasks}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />

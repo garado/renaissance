@@ -8,7 +8,7 @@
   import PriorityMark from './PriorityMark.svelte'
 
   let {
-    column, title, campaign = null, tasks, onOpen, onEditCampaign, reorderable = true,
+    column, title, campaign = null, tasks, onOpen, onEditCampaign,
   }: {
     column: ColumnId
     title: string
@@ -17,8 +17,6 @@
     onOpen: (task: Task) => void
     /** Opens the campaign edit window (not given for the inbox). */
     onEditCampaign?: () => void
-    /** False when tasks are shown in a computed order (e.g. priority): drops go to the end. */
-    reorderable?: boolean
   } = $props()
 
   let list: HTMLElement
@@ -41,9 +39,7 @@
     e.preventDefault()
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
     boardState.dropColumn = column
-    boardState.dropIndex = reorderable
-      ? dropIndexAt(list, e.clientY, boardState.dragging.id, 'task')
-      : boardState.tasksOf(column).filter((t) => t.id !== boardState.dragging?.id).length
+    boardState.dropIndex = dropIndexAt(list, e.clientY, boardState.dragging.id, 'task')
   }
 
   function onDrop(e: DragEvent) {
@@ -53,8 +49,6 @@
     boardState.dragging = null
     boardState.dropColumn = undefined
     if (!task) return
-    // In a computed order, dropping back into the same column would only scramble your manual order.
-    if (!reorderable && task.campaign_id === column) return
     void boardState.moveTask(task, column, index)
   }
 

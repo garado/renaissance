@@ -1,6 +1,7 @@
 import { api, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
 import type { CampaignEditor } from './campaign-editor'
 import { Live } from './live'
+import { Toggle } from './toggle.svelte'
 import { groupsState } from './groups.svelte'
 import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
@@ -15,7 +16,11 @@ class BoardState implements CampaignEditor {
   board = $state<Board | null>(null)
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
-  includeDone = $state(false)
+  /** "done (show) / done (hide)": whether the board includes done tasks. Remembered in this browser. */
+  readonly showDone = new Toggle('filter.campaigns.done', 'done (hide)', { onLabel: 'done (show)', onChange: () => void this.load() })
+  get includeDone(): boolean {
+    return this.showDone.on
+  }
   error = $state<string | null>(null)
 
   /** Drag-and-drop state, shared by all columns. */
@@ -68,11 +73,6 @@ class BoardState implements CampaignEditor {
       this.#reloadQueued = false
       await this.load()
     }
-  }
-
-  async toggleDone(): Promise<void> {
-    this.includeDone = !this.includeDone
-    await this.load()
   }
 
   /** Returns false if the task could not be created (the error is in `error`). */
