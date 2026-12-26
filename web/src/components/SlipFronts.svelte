@@ -1,222 +1,285 @@
 <script lang="ts">
-  import { tick } from 'svelte'
+  import type { components } from '../lib/api-types'
   import { addDays, formatDuration, localDateOf } from '../lib/dates'
-  import { centreOn, loadAtEdges } from '../lib/edge-scroll'
   import { pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
-  import { tip } from '../lib/tooltip.svelte'
+  import WorkLogModal from './WorkLogModal.svelte'
+
+  type WorkLog = components['schemas']['WorkLog']
 
   /**
-   * Slipstream by front: one row per front, one column per day, from the
-   * oldest loaded day up to today. A filled square means work that day,
-   * darker for more time. Scheduled and due items aren't shown here.
+   * Slipstream by front, for balance: one column per front, one row per week
+   * (newest first). Each cell has a bar for the week's logged time (relative to
+   * the busiest cell shown), the campaigns worked on, and how many things were
+   * finished. Click a cell for its full log. Older weeks load as you scroll down.
    */
 
-  /** How much a work log without a duration, or a finished task, counts (minutes). */
-  const UNTIMED_LOG = 30
-  const FINISHED_ITEM = 15
-  /** This many minutes in a day gives a fully dark square. */
-  const FULL = 120
+  type Cell = {
+    minutes: number
+    /** Campaigns worked on, in first-seen order. */
+    campaigns: string[]
+    finished: number
+    /** Every entry, newest day first, for the expanded view. */
+    entries: { date: string; entry: Entry }[]
+  }
 
-  type Cell = { past: Entry[]; weight: number }
+  let sentinel = $state<HTMLElement>()
+  let editing = $state<WorkLog | null>(null)
+  /** Expanded cells, as "week|frontId". */
+  let open = $state<string[]>([])
 
-  let scroller = $state<HTMLElement>()
+  /** Monday of the week `date` is in. */
+  const weekOf = (date: string) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7))
 
-  const days = $derived.by(() => {
+  /** Week starts (Mondays), this week first, down to the oldest loaded day's week. */
+  const weeks = $derived.by(() => {
     const out: string[] = []
-    const { from, today } = slipstreamState // past only: ends at today
+    const { from, today } = slipstreamState
     if (!from || !today) return out
-    for (let d = from; d <= today; d = addDays(d, 1)) out.push(d)
+    for (let w = weekOf(today); w >= weekOf(from); w = addDays(w, -7)) out.push(w)
     return out
   })
 
-  /** Cells keyed by "frontId|date" (frontId '' = no front, e.g. inbox tasks). */
+  const byDay = $derived(pastEntries(slipstreamState.items, localDateOf))
+
+  const key = (week: string, frontId: string | null) => `${week}|${frontId ?? ''}`
+
   const cells = $derived.by(() => {
     const out = new Map<string, Cell>()
-    const cell = (front: string | null, date: string) => {
-      const key = `${front ?? ''}|${date}`
-      if (!out.has(key)) out.set(key, { past: [], weight: 0 })
-      return out.get(key)!
+    const cell = (week: string, frontId: string | null) => {
+      const k = key(week, frontId)
+      if (!out.has(k)) out.set(k, { minutes: 0, campaigns: [], finished: 0, entries: [] })
+      return out.get(k)!
     }
-    for (const [date, entries] of pastEntries(slipstreamState.items, localDateOf)) {
-      for (const e of entries) {
-        const c = cell(e.frontId, date)
-        c.past.push(e)
-        c.weight += e.icon === 'work' ? (e.minutes ?? UNTIMED_LOG) : FINISHED_ITEM
+    // Campaign names come from the work logs themselves (a log timed on a task is titled by the task).
+    for (const item of slipstreamState.items) {
+      if (item.kind !== 'work_log') continue
+      const c = cell(weekOf(item.on), item.front_id)
+      if (!c.campaigns.includes(item.campaign_name)) c.campaigns.push(item.campaign_name)
+    }
+    const dates = [...byDay.keys()].sort().reverse()
+    for (const date of dates) {
+      for (const entry of byDay.get(date)!) {
+        const c = cell(weekOf(date), entry.frontId)
+        c.entries.push({ date, entry })
+        if (entry.icon === 'work') c.minutes += entry.minutes ?? 0
+        else c.finished += 1
       }
     }
     return out
   })
 
-  /** Fronts in their usual order, plus a "no front" row if anything needs it. */
-  const rows = $derived.by(() => {
-    const list = slipstreamState.fronts.map((f) => ({ id: f.id as string, name: f.name, color: f.color }))
-    const orphan = [...cells.keys()].some((k) => k.startsWith('|'))
-    if (orphan) list.push({ id: '', name: 'no front', color: 'var(--muted)' })
+  /** The busiest cell sets the full bar width, so the bars compare fronts and weeks. */
+  const most = $derived(Math.max(1, ...[...cells.values()].map((c) => c.minutes)))
+
+  /** Fronts in their usual order, plus "no front" if anything needs it (inbox tasks). */
+  const columns = $derived.by(() => {
+    const list = slipstreamState.fronts.map((f) => ({ id: f.id as string | null, name: f.name, color: f.color }))
+    if ([...cells.keys()].some((k) => k.endsWith('|'))) list.push({ id: null, name: 'no front', color: 'var(--border-strong)' })
     return list
   })
 
-  const EMPTY: Cell = { past: [], weight: 0 }
-  const cellAt = (frontId: string, date: string): Cell => cells.get(`${frontId}|${date}`) ?? EMPTY
+  /** Logged time per front over everything loaded. */
+  const totals = $derived.by(() => {
+    const out = new Map<string, number>()
+    for (const [k, c] of cells) {
+      const front = k.slice(k.indexOf('|') + 1)
+      out.set(front, (out.get(front) ?? 0) + c.minutes)
+    }
+    return out
+  })
 
-  const intensity = (weight: number) => Math.min(1, 0.3 + (0.7 * weight) / FULL)
+  /** Work logs by entry key, so clicking one opens it. */
+  const logs = $derived(new Map<string, WorkLog>(
+    slipstreamState.items.flatMap((i) => (i.kind === 'work_log' ? [[`w:${i.work_log.id}`, i.work_log as WorkLog] as [string, WorkLog]] : [])),
+  ))
 
-  function tooltip(date: string, c: Cell): string | undefined {
-    if (c.past.length === 0) return undefined
-    const minutes = c.past.reduce((sum, e) => sum + (e.minutes ?? 0), 0)
-    const head = `${dayName(date)}${minutes ? ` · ${formatDuration(minutes)} logged` : ''}`
-    return [head, ...c.past.map((e) => `${e.title}: ${e.sub}`)].join('\n')
+  const short = (date: string, withMonth = true) =>
+    new Date(`${date}T00:00:00Z`)
+      .toLocaleDateString('en-GB', { day: 'numeric', month: withMonth ? 'short' : undefined, timeZone: 'UTC' })
+      .toLowerCase()
+
+  /** "this week", "last week", "dec 7–13", "nov 30–dec 6". */
+  function weekName(monday: string): string {
+    const current = weekOf(slipstreamState.today)
+    if (monday === current) return 'this week'
+    if (monday === addDays(current, -7)) return 'last week'
+    const sunday = addDays(monday, 6)
+    const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7)
+    const [m, d] = short(monday).split(' ').reverse()
+    return sameMonth ? `${m} ${d}–${short(sunday, false)}` : `${m} ${d}–${short(sunday).split(' ').reverse().join(' ')}`
   }
 
   const dayName = (date: string) =>
-    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).toLowerCase()
+    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }).toLowerCase()
 
-  function monthLabel(date: string): string | null {
-    if (!date.endsWith('-01') && date !== slipstreamState.from) return null
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  function toggle(k: string) {
+    open = open.includes(k) ? open.filter((x) => x !== k) : [...open, k]
   }
 
-  /** A vertical mouse wheel scrolls the grid sideways. */
+  // Load older days when the bottom comes into view.
   $effect(() => {
-    const el = scroller
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
-      e.preventDefault()
-      el.scrollLeft += e.deltaY
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  })
-
-  // Open centred on today (once the days are there).
-  let centred = false
-  $effect(() => {
-    if (!slipstreamState.loaded || centred) return
-    centred = true
-    void tick().then(() => centreOn(scroller, scroller?.querySelector<HTMLElement>('[data-today]'), 'x'))
+    if (!sentinel) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void slipstreamState.loadPast()
+    }, { rootMargin: '600px' })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
   })
 </script>
 
-<div class="scroller" bind:this={scroller} onscroll={() => scroller && loadAtEdges(scroller, 'x', { future: false })}>
-  <div class="grid" style:--days={days.length}>
-    <!-- header: month names, then day numbers -->
-    <div class="corner"></div>
-    {#each days as date (date)}
-      <div class="month label">{#if monthLabel(date)}<span>{monthLabel(date)}</span>{/if}</div>
-    {/each}
+<div class="grid" style:--cols={columns.length}>
+  <div class="head corner"></div>
+  {#each columns as col (col.id)}
+    <div class="head front" style:--c={col.color}>
+      <span class="name">{col.name}</span>
+      <span class="total">{totals.get(col.id ?? '') ? formatDuration(totals.get(col.id ?? '')!) : '—'}</span>
+    </div>
+  {/each}
 
-    <div class="corner"></div>
-    {#each days as date (date)}
-      <div
-        class={['daynum', { today: date === slipstreamState.today, weekend: [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) }]}
-        data-today={date === slipstreamState.today ? '' : undefined}
-      >{Number(date.slice(8))}</div>
-    {/each}
-
-    {#each rows as front (front.id)}
-      <div class="front">
-        <span class="swatch" style:--c={front.color}></span>
-        <span class="name">{front.name}</span>
-      </div>
-      {#each days as date (date)}
-        <div class={['cell', { today: date === slipstreamState.today }]} {@attach tip(tooltip(date, cellAt(front.id, date)))}>
-          {#if cellAt(front.id, date).past.length > 0}
-            <span class="square done" style:--c={front.color} style:opacity={intensity(cellAt(front.id, date).weight)}></span>
+  {#each weeks as week (week)}
+    <div class={['week', { current: week === weekOf(slipstreamState.today) }]}>{weekName(week)}</div>
+    {#each columns as col (col.id)}
+      {#if cells.get(key(week, col.id))}
+        <div class="cell">
+        <button class="summary" style:--c={col.color} onclick={() => toggle(key(week, col.id))}>
+          <span class="time">
+            <span class="bar" style:width="{(100 * cells.get(key(week, col.id))!.minutes) / most}%"></span>
+            <span class="num">{cells.get(key(week, col.id))!.minutes ? formatDuration(cells.get(key(week, col.id))!.minutes) : ''}</span>
+          </span>
+          {#each cells.get(key(week, col.id))!.campaigns as name (name)}
+            <span class="campaign">{name}</span>
+          {/each}
+          {#if cells.get(key(week, col.id))!.finished}
+            <span class="finished">✓ {cells.get(key(week, col.id))!.finished} finished</span>
           {/if}
+        </button>
+        {#if open.includes(key(week, col.id))}
+          <ul class="detail">
+            {#each cells.get(key(week, col.id))!.entries as { date, entry } (entry.key)}
+              <li>
+                {#if logs.has(entry.key)}
+                  <button class="entry" onclick={() => (editing = logs.get(entry.key)!)}>
+                    <span class="day">{dayName(date)}</span>
+                    <span><span class="title">{entry.title}</span> <span class="sub">{entry.sub}</span></span>
+                  </button>
+                {:else}
+                  <span class="entry faded">
+                    <span class="day">{dayName(date)}</span>
+                    <span class="title">✓ {entry.title}</span>
+                  </span>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
         </div>
-      {/each}
+      {:else}
+        <div class="cell empty">—</div>
+      {/if}
     {/each}
-  </div>
+  {/each}
 </div>
 
-<p class="legend muted">
-  <span class="square done key"></span> worked on (darker = more time)
-</p>
+<div class="more" bind:this={sentinel}>
+  {#if slipstreamState.loadingPast}loading older…{:else}<button class="muted" onclick={() => slipstreamState.loadPast()}>load older</button>{/if}
+</div>
+
+{#if editing}
+  <WorkLogModal log={editing} onClose={() => (editing = null)} onSaved={() => slipstreamState.reload()} />
+{/if}
 
 <style>
-  .scroller {
-    overflow-x: auto;
-    padding-bottom: 0.75rem;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-  }
-
+  /* Week labels, then equal columns, one per front. */
   .grid {
-    --cell: 1.45rem;
-    position: relative; /* offsetLeft of today is measured from here */
     display: grid;
-    grid-template-columns: 9rem repeat(var(--days), var(--cell));
-    width: max-content;
+    grid-template-columns: 6.5rem repeat(var(--cols), minmax(0, 1fr));
+    column-gap: 1rem;
   }
 
-  /* The front names stay put while the days scroll. */
-  .corner, .front {
+  /* Front names stay at the top while the weeks scroll under them. */
+  .head {
     position: sticky;
-    left: 0;
+    top: 0;
     z-index: 2;
     background: var(--bg);
+    padding: 0.3rem 0 0.4rem;
+    border-bottom: 1px solid var(--border-strong);
   }
   .front {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding-right: 0.75rem;
-    height: 2rem;
-    white-space: nowrap;
-    overflow: hidden;
+    flex-direction: column;
+    border-top: 3px solid var(--c);
+    min-width: 0;
   }
-  .front .name { overflow: hidden; text-overflow: ellipsis; }
-  .swatch {
-    flex: none;
-    width: 0.7rem;
-    height: 0.7rem;
-    background: var(--c);
-  }
+  .front .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .total { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .corner { border-top: 3px solid transparent; }
 
-  /* Month names run across the following days instead of widening their column. */
-  .month { position: relative; height: 1.4em; }
-  .month span {
-    position: absolute;
-    left: 0.15rem;
-    white-space: nowrap;
-    z-index: 1;
-    background: var(--bg);
-    padding-right: 0.5rem;
-  }
-
-  .daynum {
-    text-align: center;
-    font-size: 0.72rem;
+  .week {
+    grid-column: 1;
+    font-size: 0.8rem;
     color: var(--muted);
-    padding-bottom: 0.3rem;
+    padding: 0.6rem 0;
+    white-space: nowrap;
     border-bottom: 1px solid var(--border);
   }
-  .daynum.weekend { color: var(--fg); opacity: 0.5; }
-  .daynum.today { color: var(--fg); opacity: 1; text-decoration: underline; text-underline-offset: 0.2em; }
+  .week.current { color: var(--fg); }
 
   .cell {
-    height: 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    padding: 0.6rem 0;
+    min-width: 0;
     border-bottom: 1px solid var(--border);
   }
-  /* The now line: the right edge of today. */
-  .cell.today { box-shadow: inset -1px 0 0 var(--fg); }
-
-  .square {
-    display: inline-block;
-    width: 0.95rem;
-    height: 0.95rem;
+  .cell.empty { color: var(--muted); }
+  .summary {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    text-align: left;
   }
-  .square.done { background: var(--c); }
+  .summary:hover .campaign { color: var(--muted); }
 
-  .legend {
+  /* The week's time: a bar in the front's colour, then the number. */
+  .time {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    margin: 0.5rem 0 0;
+    gap: 0.4rem;
+    margin-bottom: 0.2rem;
   }
-  .key { --c: var(--muted); width: 0.7rem; height: 0.7rem; }
+  .bar {
+    height: 0.45rem;
+    min-width: 2px;
+    max-width: 70%;
+    background: var(--c);
+  }
+  .num { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .campaign { font-size: 0.85rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .finished { font-size: 0.75rem; color: var(--muted); }
+
+  /* A cell's full log, under it in the same column. */
+  .detail {
+    list-style: none;
+    margin: 0;
+    padding: 0.4rem 0 0.6rem 0.5rem;
+    border-left: 2px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .entry {
+    display: flex;
+    gap: 0.5rem;
+    text-align: left;
+    line-height: 1.3;
+  }
+  .day { color: var(--muted); width: 2rem; flex: none; }
+  .title { overflow-wrap: anywhere; }
+  .sub { color: var(--muted); overflow-wrap: anywhere; }
+  button.entry:hover .title { color: var(--muted); }
+  .faded { opacity: 0.55; }
+
+  .more { padding: 1.5rem 0; color: var(--muted); font-size: 0.85rem; }
 </style>
