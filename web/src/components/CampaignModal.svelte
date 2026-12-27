@@ -7,6 +7,7 @@
   import FrontChip from './FrontChip.svelte'
   import GroupPicker from './GroupPicker.svelte'
   import Select from './Select.svelte'
+  import FuzzyDateInput from './FuzzyDateInput.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice } from '../lib/choice.svelte'
   import { groupsState } from '../lib/groups.svelte'
@@ -38,6 +39,7 @@
   let groupId = $state<string | null>(start.group_id)
   let tags = $state<string[]>([...start.tag_front_ids])
   let dueOn = $state(start.due_on ?? '')
+  let scheduledOn = $state(start.scheduled_on ?? '')
   let description = $state(start.description ?? '')
 
   const statuses = $derived<CampaignStatus[]>(kind === 'ongoing' ? ['active', 'next', 'someday', 'dropped'] : ['active', 'next', 'someday', 'done', 'dropped'])
@@ -65,7 +67,7 @@
   }
 
   type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
-  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'description'>>
+  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'scheduled_on' | 'description'>>
 
   function current(): Fields {
     return {
@@ -77,6 +79,7 @@
       group_id: frontGroups.some((g) => g.id === groupId) ? groupId : null,
       tag_front_ids: tags.filter((t) => t !== frontId).sort(),
       due_on: dueOn || null,
+      scheduled_on: scheduledOn || null,
       description: description.trim() || null,
     }
   }
@@ -84,7 +87,7 @@
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
     name: start.name, kind: start.kind, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
-    tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, description: start.description,
+    tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, scheduled_on: start.scheduled_on, description: start.description,
   }
   // svelte-ignore state_referenced_locally
   let base = campaign
@@ -137,7 +140,7 @@
     modals.show(open, { kind: 'campaign', campaign: base })
   }
   watchChanges(
-    () => JSON.stringify([name, kind, status, priority, frontId, groupId, tags, dueOn, description]),
+    () => JSON.stringify([name, kind, scheduledOn, status, priority, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
   )
 </script>
@@ -206,11 +209,15 @@
     </div>
   </div>
 
-  <label class="row">
+  <div class="row">
+    <span class="label">scheduled</span>
+    <FuzzyDateInput value={scheduledOn || null} label="Scheduled" onChange={(v) => (scheduledOn = v ?? '')} />
+  </div>
+
+  <div class="row">
     <span class="label">due</span>
-    <input type="date" bind:value={dueOn} />
-    {#if dueOn}<button type="button" class="muted" onclick={() => (dueOn = '')}>clear</button>{/if}
-  </label>
+    <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
+  </div>
 
   <label class="stack">
     <span class="label">description</span>

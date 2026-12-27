@@ -10,6 +10,7 @@
   import { refreshAll } from '../lib/refresh'
   import { errorMessage } from '../lib/session.svelte'
   import { SheetSort, type SortKey } from '../lib/sheet.svelte'
+  import { sortKey } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
   import { undoState } from '../lib/undo.svelte'
   import DateCell from './DateCell.svelte'
@@ -38,7 +39,7 @@
     status: (c) => STATUSES.indexOf(c.status),
     priority: (c) => rankOf(c.priority),
     group: (c) => groupsState.name(c.group_id) || null,
-    due: (c) => c.due_on,
+    due: (c) => (c.due_on ? sortKey(c.due_on) : null),
     updated: (c) => c.updated_at,
   }
   const columns = Object.keys(campaignKeys)

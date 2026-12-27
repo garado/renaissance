@@ -1,3 +1,4 @@
+import { sortKey } from './fuzzy'
 import type { components } from './api-types'
 import type { SortOption } from './sort.svelte'
 
@@ -15,7 +16,7 @@ export function byDueThenPriority<T extends { due_on: string | null; priority: P
   if (a.due_on !== b.due_on) {
     if (a.due_on === null) return 1
     if (b.due_on === null) return -1
-    return a.due_on < b.due_on ? -1 : 1
+    return sortKey(a.due_on) < sortKey(b.due_on) ? -1 : 1
   }
   return priorityRank(a.priority) - priorityRank(b.priority)
 }

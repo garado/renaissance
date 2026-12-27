@@ -1,3 +1,5 @@
+import { fuzzyLabel, period } from './fuzzy'
+
 export function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -8,6 +10,7 @@ function daysBetween(a: string, b: string): number {
 }
 
 export function shortDate(date: string, now = today()): string {
+  if (period(date)?.precision !== 'day') return fuzzyLabel(date, now)
   const n = daysBetween(now, date)
   if (n === 0) return 'today'
   if (n === 1) return 'tomorrow'
@@ -20,9 +23,11 @@ export function shortDate(date: string, now = today()): string {
   }).toLowerCase()
 }
 
-export const isPast = (date: string, now = today()) => date < now
+export const isPast = (date: string, now = today()) => (period(date)?.end ?? date) < now
 
 export function dueText(date: string, now = today()): string {
+  const p = period(date)
+  if (p && p.precision !== 'day') return p.end < now ? `overdue (${fuzzyLabel(date, now)})` : `due ${fuzzyLabel(date, now)}`
   const n = daysBetween(now, date)
   if (n === 0) return 'due today'
   if (n === 1) return 'due tomorrow'

@@ -12,6 +12,7 @@
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
   import { byDueThenPriority, byPriority } from '../lib/priority'
+  import { sortKey } from '../lib/fuzzy'
 
   type BoardCampaign = Board['campaigns'][number]
 
@@ -24,7 +25,7 @@
     byRecent(lastActivity, 'last updated', 'updated'),
     byPriority((c) => c.priority),
     { id: 'front', label: 'front', compare: (a, b) => boardState.frontName(a.front_id).localeCompare(boardState.frontName(b.front_id)) },
-    { id: 'due', label: 'due', compare: (a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') },
+    { id: 'due', label: 'due', compare: (a, b) => (a.due_on ? sortKey(a.due_on) : '9999').localeCompare(b.due_on ? sortKey(b.due_on) : '9999') },
   ], 'updated')
 
   const view = new Choice('view.campaigns', [

@@ -351,6 +351,11 @@ export interface components {
         /** @enum {string} */
         CampaignStatus: "active" | "next" | "someday" | "done" | "dropped";
         /**
+         * @description A date at any precision: 2027, 2027-Q2, 2027-04, 2027-W04 (ISO week), 2027-04-15.
+         *     Due means by the end of it; scheduled means sometime in it.
+         */
+        FuzzyDate: string | null;
+        /**
          * @description project has an end; ongoing never does (it can't be done) and rests when it has no open tasks.
          * @enum {string}
          */
@@ -419,8 +424,8 @@ export interface components {
             /** @description Tasks still todo or started. */
             open_task_count: number;
             priority: components["schemas"]["Priority"];
-            /** Format: date */
-            due_on: string | null;
+            due_on: components["schemas"]["FuzzyDate"];
+            scheduled_on: components["schemas"]["FuzzyDate"];
             position: number;
             /** Format: date-time */
             started_at: string | null;
@@ -446,8 +451,8 @@ export interface components {
             status?: components["schemas"]["CampaignStatus"];
             kind?: components["schemas"]["CampaignKind"];
             priority?: components["schemas"]["Priority"];
-            /** Format: date */
-            due_on?: string | null;
+            due_on?: components["schemas"]["FuzzyDate"];
+            scheduled_on?: components["schemas"]["FuzzyDate"];
             position?: number;
         };
         CampaignPatch: {
@@ -466,8 +471,8 @@ export interface components {
             status?: components["schemas"]["CampaignStatus"];
             kind?: components["schemas"]["CampaignKind"];
             priority?: components["schemas"]["Priority"];
-            /** Format: date */
-            due_on?: string | null;
+            due_on?: components["schemas"]["FuzzyDate"];
+            scheduled_on?: components["schemas"]["FuzzyDate"];
             position?: number;
         };
         /** @description A named group of campaigns inside one front (e.g. "Light Phone"). */
@@ -507,10 +512,8 @@ export interface components {
             checklist: components["schemas"]["Checklist"];
             status: components["schemas"]["TaskStatus"];
             priority: components["schemas"]["Priority"];
-            /** Format: date */
-            scheduled_on: string | null;
-            /** Format: date */
-            due_on: string | null;
+            scheduled_on: components["schemas"]["FuzzyDate"];
+            due_on: components["schemas"]["FuzzyDate"];
             position: number;
             /** Format: date-time */
             started_at: string | null;
@@ -533,10 +536,8 @@ export interface components {
             checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
             priority?: components["schemas"]["Priority"];
-            /** Format: date */
-            scheduled_on?: string | null;
-            /** Format: date */
-            due_on?: string | null;
+            scheduled_on?: components["schemas"]["FuzzyDate"];
+            due_on?: components["schemas"]["FuzzyDate"];
             position?: number;
         };
         TaskPatch: {
@@ -552,10 +553,8 @@ export interface components {
             checklist?: components["schemas"]["Checklist"];
             status?: components["schemas"]["TaskStatus"];
             priority?: components["schemas"]["Priority"];
-            /** Format: date */
-            scheduled_on?: string | null;
-            /** Format: date */
-            due_on?: string | null;
+            scheduled_on?: components["schemas"]["FuzzyDate"];
+            due_on?: components["schemas"]["FuzzyDate"];
             position?: number;
         };
         /** @enum {string} */

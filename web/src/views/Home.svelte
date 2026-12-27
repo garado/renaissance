@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
   import { api, call, type Campaign, type Front, type Task } from '../lib/api'
-  import { addDays, dueText, formatDuration, shortDate, timeAgo } from '../lib/dates'
+  import { addDays, dueText, formatDuration, isPast, shortDate, timeAgo } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
   import { timerState } from '../lib/timer.svelte'
   import { boardState } from '../lib/board.svelte'
@@ -10,6 +10,8 @@
   import FrontModal from '../components/FrontModal.svelte'
   import TaskModal from '../components/TaskModal.svelte'
   import WorkLogModal from '../components/WorkLogModal.svelte'
+  import { compactDate, period, sortKey } from '../lib/fuzzy'
+  import { tip } from '../lib/tooltip.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -65,18 +67,23 @@
   const isOpen = (t: Task) => t.status === 'todo' || t.status === 'started'
   const isLive = (c: Campaign) => c.status !== 'done' && c.status !== 'dropped'
 
-  const overdue = $derived(tasks.filter((t) => isOpen(t) && t.due_on !== null && t.due_on < today))
+  const dueWithinWeek = (d: string) => {
+    const end = period(d)?.end ?? ''
+    return end >= today && end <= addDays(today, 7)
+  }
+
+  const overdue = $derived(tasks.filter((t) => isOpen(t) && t.due_on !== null && isPast(t.due_on, today)))
   const forToday = $derived(tasks.filter((t) =>
-    isOpen(t) && !overdue.includes(t) && ((t.scheduled_on !== null && t.scheduled_on <= today) || t.due_on === today)))
+    isOpen(t) && !overdue.includes(t) && ((t.scheduled_on !== null && (period(t.scheduled_on)?.start ?? '') <= today) || t.due_on === today)))
 
   const highPriority = $derived(campaigns.filter((c) => c.status === 'active' && c.priority === 'high'))
 
   const dueSoon = $derived([
-    ...campaigns.filter((c) => isLive(c) && c.due_on !== null && c.due_on >= today && c.due_on <= addDays(today, 7))
+    ...campaigns.filter((c) => isLive(c) && c.due_on !== null && dueWithinWeek(c.due_on))
       .map((c) => ({ key: c.id, name: c.name, due: c.due_on!, where: front(c.front_id)?.name ?? '', run: () => open(() => (openCampaign = c)) })),
-    ...tasks.filter((t) => isOpen(t) && t.due_on !== null && t.due_on > today && t.due_on <= addDays(today, 7))
+    ...tasks.filter((t) => isOpen(t) && t.due_on !== null && dueWithinWeek(t.due_on) && t.due_on !== today)
       .map((t) => ({ key: t.id, name: t.title, due: t.due_on!, where: campaign(t.campaign_id)?.name ?? 'inbox', run: () => open(() => (openTask = t)) })),
-  ].sort((a, b) => a.due.localeCompare(b.due)))
+  ].sort((a, b) => sortKey(a.due).localeCompare(sortKey(b.due))))
 
   const quiet = $derived(
     fronts
@@ -101,6 +108,58 @@
   const most = $derived(Math.max(1, ...balance.map((b) => b.now)))
 
   const recent = $derived(logs.slice(0, 8))
+
+  type Column = 'week' | 'month' | 'quarter' | 'year' | 'later'
+  const COLUMNS: { id: Column; label: string }[] = [
+    { id: 'week', label: 'next 7 days' },
+    { id: 'month', label: 'next 30 days' },
+    { id: 'quarter', label: 'next 3 months' },
+    { id: 'year', label: 'next 12 months' },
+    { id: 'later', label: 'next 5 years' },
+  ]
+  type Item = { key: string; campaignId: string | null; isCampaign: boolean; low: boolean; name: string; sub: string; color: string; when: string; due: boolean; late: boolean; run: () => void }
+
+  const lastDay = (y: number, month: number) => new Date(Date.UTC(y, month, 0)).toISOString().slice(0, 10)
+  const addMonths = (day: string, n: number) => {
+    const [y, m, d] = day.split('-').map(Number)
+    const last = Number(lastDay(y, m + n).slice(8))
+    return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10)
+  }
+  const ends = $derived.by(() => {
+    if (!today) return null
+    const y = Number(today.slice(0, 4))
+    const m = Number(today.slice(5, 7))
+    return { week: addDays(today, 7), month: addDays(today, 30), quarter: addMonths(today, 3), year: addMonths(today, 12), later: addMonths(today, 60) }
+  })
+
+  // scheduled wins over due; an item lands in the smallest column holding its whole period
+  const timeline = $derived.by(() => {
+    const cols = new Map<Column, Item[]>(COLUMNS.map((c) => [c.id, []]))
+    if (!ends) return cols
+    const place = (item: Item) => {
+      const end = period(item.when)?.end
+      if (!end) return
+      const col: Column = end <= ends.week ? 'week' : end <= ends.month ? 'month' : end <= ends.quarter ? 'quarter' : end <= ends.year ? 'year' : 'later'
+      if (col === 'later' && (item.low || end > ends.later)) return
+      cols.get(col)!.push(item)
+    }
+    for (const c of campaigns) {
+      const when = c.scheduled_on ?? c.due_on
+      if (!isLive(c) || !when) continue
+      const due = !c.scheduled_on
+      place({ key: c.id, campaignId: c.id, isCampaign: true, low: c.priority === 'low', name: c.name, sub: front(c.front_id)?.name ?? '', color: front(c.front_id)?.color ?? 'var(--border-strong)', when, due, late: due && isPast(when, today), run: () => open(() => (openCampaign = c)) })
+    }
+    for (const t of tasks) {
+      const when = t.scheduled_on ?? t.due_on
+      if (!isOpen(t) || !when) continue
+      const due = !t.scheduled_on
+      const c = campaign(t.campaign_id)
+      place({ key: t.id, campaignId: t.campaign_id, isCampaign: false, low: t.priority === 'low', name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)', when, due, late: due && isPast(when, today), run: () => open(() => (openTask = t)) })
+    }
+    for (const list of cols.values()) list.sort((a, b) => sortKey(a.when).localeCompare(sortKey(b.when)))
+    return cols
+  })
+
 </script>
 
 {#if error}
@@ -110,6 +169,28 @@
 {#if !loaded && !error}
   <p class="muted">loading…</p>
 {:else if loaded}
+  <h1 class="focus-title">Current focus</h1>
+  <div class="horizons">
+    {#each COLUMNS as col (col.id)}
+      <section class="horizon" aria-label={col.label}>
+        <h2 class="label" {@attach tip(col.id === 'later' ? 'excludes low priority items' : undefined)}>{col.label}</h2>
+        {#each timeline.get(col.id) ?? [] as item (item.key)}
+          <button
+            class="focus"
+            style:--c={item.color}
+            onclick={item.run}
+            {@attach tip(`${item.sub} · ${item.due ? dueText(item.when, today) : `scheduled ${shortDate(item.when, today)}`}`)}
+          >
+            <span class="name">{item.name}</span>
+            <span class={['when', { danger: item.late }]}>{compactDate(item.when, col.id === 'later')}</span>
+          </button>
+        {:else}
+          <p class="muted empty">—</p>
+        {/each}
+      </section>
+    {/each}
+  </div>
+
   <div class="grid">
     <section>
       <h2 class="label">today</h2>
@@ -204,6 +285,26 @@
 {/if}
 
 <style>
+  .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 1rem; }
+  .horizons {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  @media (max-width: 60rem) {
+    .horizons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .horizon { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; min-height: 4rem; }
+  .focus { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; text-align: left; padding-left: 0.5rem; border-left: 2px solid var(--c); }
+  .focus .name { overflow-wrap: anywhere; line-height: 1.3; }
+  .focus:hover .name { color: var(--muted); }
+  .focus .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .focus .when.danger { color: var(--danger); }
+  .empty { font-size: 0.85rem; }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));

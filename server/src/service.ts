@@ -3,6 +3,7 @@ import { type Db, transaction } from './db.ts';
 import { ApiError, badRequest, notFound } from './errors.ts';
 import { type Clock, addDays, iso, localDate, startOfLocalDay, systemClock } from './time.ts';
 import { ulid } from './ulid.ts';
+import { period } from './fuzzy.ts';
 
 type S = components['schemas'];
 export type Front = S['Front'];
@@ -33,7 +34,7 @@ type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position'] as const;
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
@@ -135,6 +136,7 @@ export class Service {
       if (input.id && this.row('campaigns', input.id)) {
         return { entity: this.getCampaign(input.id), created: false };
       }
+      assertDates(input);
       this.assertExists('fronts', input.front_id, 'front_id');
       if (input.group_id) this.assertGroup(input.group_id, input.front_id);
       const tags = this.normalizeTags(input.tag_front_ids ?? [], input.front_id);
@@ -144,10 +146,10 @@ export class Service {
       const kind = input.kind ?? 'project';
       assertKindStatus(kind, status);
       this.run(
-        `INSERT INTO campaigns (id, front_id, group_id, kind, name, description, status, priority, due_on, position,
+        `INSERT INTO campaigns (id, front_id, group_id, kind, name, description, status, priority, due_on, scheduled_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.front_id, input.group_id ?? null, kind, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, input.group_id ?? null, kind, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null, input.scheduled_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
@@ -166,6 +168,7 @@ export class Service {
       const current = this.row('campaigns', id);
       if (!current) throw notFound('Campaign', id);
       this.assertVersion(patch.version, current, () => this.getCampaign(id));
+      assertDates(patch);
       if (patch.front_id !== undefined) this.assertExists('fronts', patch.front_id, 'front_id');
 
       const changes = diff(current, patch, CAMPAIGN_FIELDS);
@@ -305,9 +308,7 @@ export class Service {
     let order = 'position, created_at';
     switch (q.view) {
       case 'today':
-        where.push(`status IN ${OPEN_TASK}`, 'scheduled_on <= ?');
-        args.push(this.today());
-        order = 'scheduled_on, position, created_at';
+        where.push(`status IN ${OPEN_TASK}`, 'scheduled_on IS NOT NULL');
         break;
       case 'started':
         where.push(`status = 'started'`);
@@ -320,10 +321,14 @@ export class Service {
     if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
     if (q.status) { where.push('status = ?'); args.push(q.status); }
     if (q.scheduled_on) { where.push('scheduled_on = ?'); args.push(q.scheduled_on); }
-    return this.all(
+    const tasks = this.all(
       `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${order}`,
       ...args,
     ).map(toTask);
+    if (q.view !== 'today') return tasks;
+    const today = this.today();
+    const startOf = (t: Task) => period(t.scheduled_on!)?.start ?? '';
+    return tasks.filter((t) => startOf(t) <= today).sort((a, b) => startOf(a).localeCompare(startOf(b)));
   }
 
   getTask(id: string): Task {
@@ -337,6 +342,7 @@ export class Service {
       if (input.id && this.row('tasks', input.id)) {
         return { entity: this.getTask(input.id), created: false };
       }
+      assertDates(input);
       const campaignId = input.campaign_id ?? null;
       if (campaignId) this.assertExists('campaigns', campaignId, 'campaign_id');
       const id = input.id ?? ulid();
@@ -367,6 +373,7 @@ export class Service {
       if (!raw) throw notFound('Task', id);
       const current: Row = toTask(raw);
       this.assertVersion(patch.version, current, () => this.getTask(id));
+      assertDates(patch);
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
 
       const changes = diff(current, patch, TASK_FIELDS);
@@ -617,15 +624,17 @@ export class Service {
     }
 
     const dayKey = (date: string) => iso(startOfLocalDay(date, this.timezone));
+    // fuzzy scheduled dates sit on their first day, fuzzy due dates on their last
     const scheduled = this.all(
       `SELECT t.*, c.front_id AS _front_id FROM tasks t LEFT JOIN campaigns c ON c.id = t.campaign_id
-       WHERE t.deleted_at IS NULL AND t.status IN ${OPEN_TASK} AND t.scheduled_on BETWEEN ? AND ?
+       WHERE t.deleted_at IS NULL AND t.status IN ${OPEN_TASK} AND t.scheduled_on IS NOT NULL
        ${q.front_id ? 'AND c.front_id = ?' : ''}
-       ORDER BY t.scheduled_on, t.position`,
-      from, to, ...frontArgs,
+       ORDER BY t.position`,
+      ...frontArgs,
     );
     for (const { _front_id, ...task } of scheduled) {
-      const on = task.scheduled_on as string;
+      const on = period(task.scheduled_on as string)?.start;
+      if (!on || on < from || on > to) continue;
       items.push({
         key: dayKey(on),
         item: { kind: 'scheduled_task', on, task: toTask(task), front_id: (_front_id as string) ?? null },
@@ -633,12 +642,14 @@ export class Service {
     }
 
     const due = this.hydrateCampaigns(this.all(
-      `SELECT * FROM campaigns WHERE deleted_at IS NULL AND status NOT IN ('done', 'dropped') AND due_on BETWEEN ? AND ?
-       ${front} ORDER BY due_on, position`,
-      from, to, ...frontArgs,
+      `SELECT * FROM campaigns WHERE deleted_at IS NULL AND status NOT IN ('done', 'dropped') AND due_on IS NOT NULL
+       ${front} ORDER BY position`,
+      ...frontArgs,
     ));
     for (const campaign of due) {
-      items.push({ key: dayKey(campaign.due_on!), item: { kind: 'campaign_due', on: campaign.due_on!, campaign } });
+      const on = period(campaign.due_on!)?.end;
+      if (!on || on < from || on > to) continue;
+      items.push({ key: dayKey(on), item: { kind: 'campaign_due', on, campaign } });
     }
 
     const logs = this.all(
@@ -923,4 +934,11 @@ function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
 
 function assertKindStatus(kind: Campaign['kind'], status: Campaign['status']): void {
   if (kind === 'ongoing' && status === 'done') throw badRequest('an ongoing campaign is never done');
+}
+
+function assertDates(input: { due_on?: string | null; scheduled_on?: string | null }): void {
+  for (const field of ['due_on', 'scheduled_on'] as const) {
+    const value = input[field];
+    if (value && !period(value)) throw badRequest(`${field}: ${value} is not a real date`);
+  }
 }

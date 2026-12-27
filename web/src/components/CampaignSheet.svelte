@@ -9,6 +9,7 @@
   import { timeAgo } from '../lib/dates'
   import { priorityRank, type Priority } from '../lib/priority'
   import { SheetSort, type SortKey } from '../lib/sheet.svelte'
+  import { sortKey } from '../lib/fuzzy'
   import DateCell from './DateCell.svelte'
   import GroupSelect from './GroupSelect.svelte'
   import { groupsState } from '../lib/groups.svelte'
@@ -39,7 +40,7 @@
     priority: (c) => rankOf(c.priority),
     front: (c) => boardState.frontName(c.front_id),
     group: (c) => groupsState.name(c.group_id) || null,
-    due: (c) => c.due_on,
+    due: (c) => (c.due_on ? sortKey(c.due_on) : null),
     tasks: openCount,
     updated: (c) => lastActivity(c),
   }
@@ -47,7 +48,7 @@
     name: (t) => t.title,
     status: (t) => TASK_STATUSES.indexOf(t.status),
     priority: (t) => rankOf(t.priority),
-    due: (t) => t.due_on,
+    due: (t) => (t.due_on ? sortKey(t.due_on) : null),
     tasks: (t) => (t.checklist.length ? t.checklist.filter((i) => !i.done).length : null),
     updated: (t) => t.updated_at,
   }

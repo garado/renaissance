@@ -875,3 +875,36 @@ describe('work log on a task', () => {
     assert.equal((await req('POST', '/work-logs', { campaign_id: other.id, task_id: t.id })).status, 400);
   });
 });
+
+describe('fuzzy dates', () => {
+  test('any precision is stored as given; impossible dates are rejected', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id, { due_on: '2027-Q2', scheduled_on: '2027-04' });
+    assert.equal(c.due_on, '2027-Q2');
+    assert.equal(c.scheduled_on, '2027-04');
+    for (const value of ['2027', '2027-W04', '2027-04-15']) {
+      assert.equal((await task({ due_on: value })).due_on, value);
+    }
+    assert.equal((await req('POST', '/tasks', { title: 'x', due_on: '2027-02-30' })).status, 400);
+    assert.equal((await req('POST', '/tasks', { title: 'x', due_on: '2027-W53' })).status, 400);
+    assert.equal((await req('POST', '/tasks', { title: 'x', due_on: 'april' })).status, 400);
+  });
+
+  test('slipstream puts fuzzy scheduled dates on their first day, fuzzy due on their last', async () => {
+    const { req, front, campaign, task } = await setup();
+    const f = await front();
+    await task({ title: 'December thing', scheduled_on: '2026-12' });
+    await campaign(f.id, { name: 'Year end', due_on: '2026-W52' });
+    const items = (await req('GET', '/slipstream?from=2026-11-25&to=2027-01-10')).body.items;
+    assert.equal(items.find((i: any) => i.kind === 'scheduled_task').on, '2026-12-01');
+    assert.equal(items.find((i: any) => i.kind === 'campaign_due').on, '2026-12-27');
+  });
+
+  test("today's view includes tasks whose fuzzy scheduled period has started", async () => {
+    const { req, task } = await setup();
+    await task({ title: 'this month', scheduled_on: '2026-12' });
+    await task({ title: 'next year', scheduled_on: '2027' });
+    const titles = (await req('GET', '/tasks?view=today')).body.map((t: any) => t.title);
+    assert.deepEqual(titles, ['this month']);
+  });
+});

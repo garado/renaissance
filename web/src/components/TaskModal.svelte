@@ -13,6 +13,7 @@
   import { timerState } from '../lib/timer.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
   import CampaignLogs from './CampaignLogs.svelte'
+  import FuzzyDateInput from './FuzzyDateInput.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice } from '../lib/choice.svelte'
 
@@ -197,16 +198,14 @@
     </label>
 
     <div class="dates">
-      <label class="row">
+      <div class="row">
         <span class="label">scheduled</span>
-        <input type="date" bind:value={scheduledOn} />
-        {#if scheduledOn}<button type="button" class="muted" onclick={() => (scheduledOn = '')}>clear</button>{/if}
-      </label>
-      <label class="row">
+        <FuzzyDateInput value={scheduledOn || null} label="Scheduled" onChange={(v) => (scheduledOn = v ?? '')} />
+      </div>
+      <div class="row">
         <span class="label">due</span>
-        <input type="date" bind:value={dueOn} />
-        {#if dueOn}<button type="button" class="muted" onclick={() => (dueOn = '')}>clear</button>{/if}
-      </label>
+        <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
+      </div>
     </div>
 
     <label class="stack">
