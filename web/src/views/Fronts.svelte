@@ -9,6 +9,7 @@
   import { frontSheetCollapsed } from '../lib/collapsed.svelte'
   import FrontModal from '../components/FrontModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
+  import ToggleControl from '../components/ToggleControl.svelte'
 
   const sort = new Sort<Front>('fronts', [
     byText((f) => f.name),
@@ -52,6 +53,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
+    <ToggleControl label="show" toggles={[frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showResting]} />
     {#if view.current === 'sheets'}
       <button onclick={() => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}

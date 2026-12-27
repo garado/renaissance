@@ -23,7 +23,10 @@
   const resting = (c: Campaign) => c.kind === 'ongoing' && c.open_task_count === 0
 
   const key = $derived(laneKey(front.id, status))
-  const campaigns = $derived(status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
+  const campaigns = $derived(
+    (status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
+      .filter((c) => frontsState.showResting.on || !resting(c)),
+  )
   const shown = $derived(status === 'done' && !expanded ? campaigns.slice(0, DONE_SHOWN) : campaigns)
   const isTarget = $derived(frontsState.dragging !== null && frontsState.dropLane === key)
   const others = $derived(shown.filter((c) => c.id !== frontsState.dragging?.id))

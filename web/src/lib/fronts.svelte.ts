@@ -2,6 +2,7 @@ import type { components } from './api-types'
 import { api, call, type Campaign, type Front } from './api'
 import { Live } from './live'
 import { groupsState } from './groups.svelte'
+import { Toggle } from './toggle.svelte'
 import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
 import { ulid } from './ulid'
@@ -17,6 +18,16 @@ export type Lane = (typeof LANES)[number]
 export const laneKey = (frontId: string, status: Lane) => `${frontId}:${status}`
 
 class FrontsState {
+  readonly showLane = {
+    next: new Toggle('show.fronts.next', 'next', { initial: true }),
+    someday: new Toggle('show.fronts.someday', 'someday', { initial: true }),
+    done: new Toggle('show.fronts.done', 'done', { initial: true }),
+  }
+  readonly showResting = new Toggle('show.fronts.resting', 'resting', { initial: true })
+
+  laneShown(status: Lane): boolean {
+    return status === 'active' || this.showLane[status].on
+  }
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
   loaded = $state(false)

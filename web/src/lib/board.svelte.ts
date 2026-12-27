@@ -15,7 +15,7 @@ class BoardState implements CampaignEditor {
   board = $state<Board | null>(null)
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
-  readonly showDone = new Toggle('filter.campaigns.done', 'done (hide)', { onLabel: 'done (show)', onChange: () => void this.load() })
+  readonly showDone = new Toggle('filter.campaigns.done', 'done', { onChange: () => void this.load() })
   get includeDone(): boolean {
     return this.showDone.on
   }

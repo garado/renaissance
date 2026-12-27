@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
   import { timeAgo } from '../lib/dates'
-  import { LANES } from '../lib/fronts.svelte'
+  import { frontsState, LANES } from '../lib/fronts.svelte'
   import CampaignLane from './CampaignLane.svelte'
 
   let {
@@ -21,7 +21,7 @@
   </header>
 
   <div class="lanes">
-    {#each LANES as status (status)}
+    {#each LANES.filter((s) => frontsState.laneShown(s)) as status (status)}
       <CampaignLane {front} {status} onOpen={onEditCampaign} />
     {/each}
   </div>

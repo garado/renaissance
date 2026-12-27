@@ -32,10 +32,13 @@
     { id: 'sheets', label: 'sheets' },
   ])
 
-  const empty = new Toggle('filter.campaigns.empty', 'empty (show)', { onLabel: 'empty (hide)' })
+  const showEmpty = new Toggle('show.campaigns.empty', 'empty', { initial: true })
+  const showResting = new Toggle('show.campaigns.resting', 'resting', { initial: true })
+  const resting = (c: { kind: string; tasks: { status: string }[] }) =>
+    c.kind === 'ongoing' && !c.tasks.some((t) => t.status === 'todo' || t.status === 'started')
 
   const filtered = $derived(
-    boardState.board ? boardState.board.campaigns.filter((c) => !empty.on || c.tasks.length > 0) : [],
+    boardState.board ? boardState.board.campaigns.filter((c) => (showEmpty.on || c.tasks.length > 0) && (showResting.on || !resting(c))) : [],
   )
   const campaigns = $derived(sort.apply(filtered))
 
@@ -56,7 +59,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ToggleControl label="filter" toggles={[empty, boardState.showDone]} />
+    <ToggleControl label="show" toggles={[showEmpty, boardState.showDone, showResting]} />
     {#if view.current === 'sheets'}
       <button onclick={() => sheetCollapsed.set(allCollapsed ? [] : groupKeys)}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}
@@ -64,7 +67,7 @@
   <div class="controls">
     <span class="muted count">
       {#if boardState.board}
-        {empty.on ? `${campaigns.length} of ` : ''}{boardState.board.campaigns.length} campaigns
+        {filtered.length < boardState.board.campaigns.length ? `${filtered.length} of ` : ''}{boardState.board.campaigns.length} campaigns
       {/if}
     </span>
   </div>
@@ -81,14 +84,14 @@
   <CampaignSheet
     campaigns={filtered}
     inbox={boardState.board.inbox}
-    showInbox={!empty.on || boardState.board.inbox.length > 0}
+    showInbox={showEmpty.on || boardState.board.inbox.length > 0}
     {lastActivity}
     onOpenTask={(t) => (editing = t)}
     onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
   />
 {:else if boardState.board}
   <div class="columns">
-    {#if !empty.on || boardState.board.inbox.length > 0}
+    {#if showEmpty.on || boardState.board.inbox.length > 0}
       <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
