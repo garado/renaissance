@@ -36,10 +36,7 @@
   let theme = $state(currentTheme())
   let loggingWork = $state(false)
 
-  // ---- search palette: Ctrl/⌘+K anywhere, or / when not typing
-
   let searching = $state(false)
-  /** An item opened from the palette, shown in its edit window over any page. */
   let opened = $state<Picked | null>(null)
 
   const commands = $derived<Command[]>([
@@ -50,7 +47,6 @@
   ])
 
   function openPicked(picked: Picked) {
-    // The edit windows read and save through these stores; load them if this page hasn't.
     void boardState.load()
     void frontsState.load()
     opened = picked
@@ -58,14 +54,14 @@
 
   function closePicked() {
     opened = null
-    refreshAll() // the page under it may show what changed
+    refreshAll()
   }
 
   $effect(() => {
     if (!hasToken) return
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault() // not the browser's own search bar
+        e.preventDefault()
         if (!document.querySelector('dialog[open]')) searching = true
         return
       }
@@ -80,7 +76,6 @@
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  /** A new work log shows on Slipstream and touches a front: refresh those pages if they're loaded. */
   function afterLog() {
     if (slipstreamState.loaded) void slipstreamState.reload()
     if (frontsState.loaded) void frontsState.load()
@@ -93,7 +88,6 @@
     return () => window.removeEventListener('hashchange', onHash)
   })
 
-  // The running timer shows in the header on every page.
   $effect(() => {
     if (!hasToken) return
     void timerState.load()
@@ -101,12 +95,10 @@
     return () => timerState.live.stop()
   })
 
-  /** After stopping a timer: its log is saved; refresh pages, then let the window add a note. */
   $effect(() => {
     if (timerState.justStopped) afterLog()
   })
 
-  // A 401 anywhere sends you back to the token screen.
   $effect(() => {
     if (session.unauthorized) hasToken = false
   })
@@ -209,7 +201,6 @@
   }
   .tools { margin-left: auto; }
 
-  /* Set well apart from the views: it's an action, not a place. */
   .log { margin-left: 3rem; }
 
   nav a {

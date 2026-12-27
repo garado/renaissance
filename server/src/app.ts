@@ -33,18 +33,18 @@ export interface AppOptions {
 export async function buildApp(opts: AppOptions) {
   const app = Fastify({
     logger: opts.logger ?? false,
-    // Reject unknown fields instead of silently dropping them.
+    // reject unknown fields
     ajv: { customOptions: { removeAdditional: false } },
   });
   const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock });
 
   app.decorateRequest('client', null);
 
-  /** The event source comes from the token, never from the request body. */
   const ctx = (req: Req): WriteCtx => {
     const header = req.headers['x-batch-id'];
     const batchId = typeof header === 'string' ? header : null;
     if (batchId !== null && !ULID_RE.test(batchId)) throw badRequest('X-Batch-Id must be a ULID');
+    // source comes from the token, not the body
     return { source: req.client!.name, batchId };
   };
   const created = <T>(reply: FastifyReply, r: Created<T>): T => {

@@ -18,13 +18,7 @@
   type BoardCampaign = Board['campaigns'][number]
   type CampaignChanges = Parameters<CampaignEditor['updateCampaign']>[1]
 
-  /**
-   * Campaigns as a spreadsheet: one row per campaign, its tasks indented under
-   * it, the inbox last. Status, priority, front and dates are edited in the
-   * cell and saved at once; the name opens the full edit window.
-   */
   let { campaigns, inbox, showInbox = true, lastActivity, onOpenTask, onOpenCampaign }: {
-    /** In their default order; the sheet sorts them by the clicked column header. */
     campaigns: BoardCampaign[]
     inbox: Task[]
     showInbox?: boolean
@@ -39,11 +33,6 @@
   const openCount = (c: BoardCampaign) => c.tasks.filter((t) => t.status !== 'done').length
   const rankOf = (p: Priority | null) => (p ? priorityRank(p) : null)
 
-  /**
-   * What each column sorts by. Ascending is the natural order: a-z, status in
-   * workflow order, high priority first, soonest due first, fewest tasks first,
-   * least recently updated first. Tasks sort inside their campaign by the same column.
-   */
   const campaignKeys: Record<string, (c: BoardCampaign) => SortKey> = {
     name: (c) => c.name,
     status: (c) => CAMPAIGN_STATUSES.indexOf(c.status),
@@ -76,7 +65,7 @@
     const text = (drafts[key] ?? '').trim()
     if (!text) return
     drafts[key] = ''
-    if (!(await boardState.createTask(column, text))) drafts[key] = text // keep what was typed
+    if (!(await boardState.createTask(column, text))) drafts[key] = text
   }
 
   const setCampaign = (c: BoardCampaign, changes: CampaignChanges) =>

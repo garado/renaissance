@@ -15,7 +15,6 @@
 
   type BoardCampaign = Board['campaigns'][number]
 
-  /** Latest change to the campaign or any of its tasks. */
   const lastActivity = (c: BoardCampaign) =>
     c.tasks.reduce((latest, t) => (t.updated_at > latest ? t.updated_at : latest), c.updated_at)
 
@@ -25,17 +24,14 @@
     byRecent(lastActivity, 'last updated', 'updated'),
     byPriority((c) => c.priority),
     { id: 'front', label: 'front', compare: (a, b) => boardState.frontName(a.front_id).localeCompare(boardState.frontName(b.front_id)) },
-    // Soonest due first; no due date last.
     { id: 'due', label: 'due', compare: (a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') },
   ], 'updated')
 
-  /** Board (kanban columns), or a spreadsheet of campaigns and their tasks. */
   const view = new Choice('view.campaigns', [
     { id: 'board', label: 'board' },
     { id: 'sheets', label: 'sheets' },
   ])
 
-  /** "filter empty": hides campaigns (and the inbox) with no tasks. */
   const empty = new Toggle('filter.campaigns.empty', 'empty (show)', { onLabel: 'empty (hide)' })
 
   const filtered = $derived(
@@ -43,7 +39,6 @@
   )
   const campaigns = $derived(sort.apply(filtered))
 
-  /** Sheet groups (campaign ids, plus the inbox) that are showing their tasks. */
   const groupKeys = $derived([...filtered.map((c) => c.id), 'inbox'])
   const allCollapsed = $derived(groupKeys.every((k) => sheetCollapsed.has(k)))
 
@@ -60,7 +55,6 @@
 <div class="bar">
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
-    <!-- The sheet sorts by its column headers instead. -->
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     <ToggleControl label="filter" toggles={[empty, boardState.showDone]} />
     {#if view.current === 'sheets'}
@@ -141,7 +135,6 @@
     gap: 0.75rem;
   }
 
-  /* Columns side by side; each is only as tall as its own content. */
   .columns {
     flex: 1;
     display: grid;

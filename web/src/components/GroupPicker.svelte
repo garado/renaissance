@@ -1,11 +1,6 @@
 <script lang="ts">
   import type { CampaignGroup } from '../lib/api'
 
-  /**
-   * Type-to-filter group picker: "none", the front's groups, and "+ new group"
-   * for a name that doesn't exist yet. ↑/↓ and Enter (or click) pick, Escape closes.
-   * `onCreate` makes the new group and returns its id (null if it failed).
-   */
   let { groups, value, onPick, onCreate }: {
     groups: CampaignGroup[]
     value: string | null
@@ -32,7 +27,6 @@
     return out
   })
 
-  // Show the chosen group's name while the list is closed.
   $effect(() => {
     if (!open) query = selected?.name ?? ''
   })
@@ -62,12 +56,12 @@
       highlighted = (highlighted + step + options.length) % Math.max(options.length, 1)
       list?.children[highlighted]?.scrollIntoView({ block: 'nearest' })
     } else if (e.key === 'Enter' && open) {
-      e.preventDefault() // don't submit the form
+      e.preventDefault()
       const o = options[highlighted]
       if (o) void pick(o)
     } else if (e.key === 'Escape' && open) {
       e.preventDefault()
-      e.stopPropagation() // close the list, not the window
+      e.stopPropagation()
       open = false
     }
   }
@@ -95,7 +89,6 @@
   {#if open}
     <ul id={listId} role="listbox" bind:this={list}>
       {#each options as o, i (o.kind === 'group' ? o.group.id : o.kind)}
-        <!-- mousedown, not click: it fires before the input's blur closes the list -->
         <li
           role="option"
           aria-selected={o.kind === 'group' ? o.group.id === value : o.kind === 'none' && value === null}
@@ -144,6 +137,5 @@
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
-  /* Highlighted option: inverted, Light Phone style. */
   li.highlighted { background: var(--fg); color: var(--bg); }
 </style>

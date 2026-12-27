@@ -1,11 +1,5 @@
 import type { Attachment } from 'svelte/attachments'
 
-/**
- * Custom tooltips, quicker than the browser's. Use `{@attach tip('text')}` on any
- * element instead of `title`. One <Tooltip /> (in App) draws whichever is open.
- */
-
-/** Hover this long before the tooltip shows (the browser's is about 1s). */
 const DELAY_MS = 150
 
 class TooltipState {
@@ -19,7 +13,6 @@ class TooltipState {
     this.anchor = owner.getBoundingClientRect()
   }
 
-  /** Closes the tooltip, but only if `owner` is the element it belongs to. */
   close(owner: HTMLElement): void {
     if (owner !== this.#owner) return
     this.#owner = null
@@ -29,7 +22,6 @@ class TooltipState {
 
 export const tooltip = new TooltipState()
 
-/** Re-created when `text` changes, so the text is always current. */
 export function tip(text: string | undefined): Attachment<HTMLElement> {
   return (node) => {
     let timer: ReturnType<typeof setTimeout> | undefined

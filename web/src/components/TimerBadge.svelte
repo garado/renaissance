@@ -2,7 +2,6 @@
   import { timerState } from '../lib/timer.svelte'
   import { tip } from '../lib/tooltip.svelte'
 
-  /** In the header: what's being timed, for how long, and a stop button. */
 </script>
 
 {#if timerState.running}

@@ -7,7 +7,6 @@
 
   let { front, status, onOpen }: { front: Front; status: Lane; onOpen: (c: Campaign) => void } = $props()
 
-  /** Done can grow long: show the latest few unless expanded. */
   const DONE_SHOWN = 5
 
   let list: HTMLElement
@@ -56,7 +55,7 @@
     const name = draft.trim()
     if (!name) return
     draft = ''
-    if (!(await frontsState.createCampaign(front.id, status, name))) draft = name // keep what was typed
+    if (!(await frontsState.createCampaign(front.id, status, name))) draft = name
   }
 </script>
 

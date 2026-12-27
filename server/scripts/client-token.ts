@@ -1,5 +1,3 @@
-// Usage: npm run client:token -- <name>
-// Prints a new bearer token for an existing client. Its old token stops working.
 import { rotateClientToken } from '../src/auth.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db.ts';

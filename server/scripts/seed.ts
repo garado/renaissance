@@ -1,6 +1,3 @@
-// Usage: npm run seed [-- path/to/fronts.json]   (default: seed/fronts.local.json)
-// Loads fronts and campaigns. Safe to re-run: existing fronts (by slug) and
-// campaigns (by name within a front) are skipped. Events get source "seed".
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from '../src/config.ts';

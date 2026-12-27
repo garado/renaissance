@@ -4,7 +4,6 @@
   let { front }: { front: Front } = $props()
 </script>
 
-<!-- Fill, border and text are all derived from the front's one stored colour. -->
 <span class="chip" style:--c={front.color}>{front.name}</span>
 
 <style>

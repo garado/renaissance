@@ -7,7 +7,6 @@ import { positionAt } from './positions'
 import { errorMessage, isConflict } from './session.svelte'
 import { ulid } from './ulid'
 
-/** A board column: a campaign id, or null for the inbox. */
 export type ColumnId = string | null
 
 type Changes = Omit<TaskPatch, 'version'>
@@ -16,14 +15,12 @@ class BoardState implements CampaignEditor {
   board = $state<Board | null>(null)
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
-  /** "done (show) / done (hide)": whether the board includes done tasks. Remembered in this browser. */
   readonly showDone = new Toggle('filter.campaigns.done', 'done (hide)', { onLabel: 'done (show)', onChange: () => void this.load() })
   get includeDone(): boolean {
     return this.showDone.on
   }
   error = $state<string | null>(null)
 
-  /** Drag-and-drop state, shared by all columns. */
   dragging = $state<Task | null>(null)
   dropColumn = $state<ColumnId | undefined>(undefined)
   dropIndex = $state(0)
@@ -46,7 +43,6 @@ class BoardState implements CampaignEditor {
     return this.board.campaigns.find((c) => c.id === column)?.tasks ?? []
   }
 
-  /** Loads the board. If a load is already running, one more runs after it, so new settings are never dropped. */
   async load(): Promise<void> {
     if (this.#loading) {
       this.#reloadQueued = true
@@ -75,7 +71,6 @@ class BoardState implements CampaignEditor {
     }
   }
 
-  /** Returns false if the task could not be created (the error is in `error`). */
   async createTask(column: ColumnId, title: string): Promise<boolean> {
     try {
       const task = await call(api.POST('/tasks', { body: { id: ulid(), title, campaign_id: column } }))
@@ -92,7 +87,6 @@ class BoardState implements CampaignEditor {
     return this.campaigns.find((c) => c.id === id)
   }
 
-  /** Saves campaign changes, then reloads: status, front or tags may change which columns show. */
   async updateCampaign(
     campaign: Campaign,
     changes: Parameters<CampaignEditor['updateCampaign']>[1],
@@ -117,7 +111,6 @@ class BoardState implements CampaignEditor {
     return [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)].flat().find((t) => t.id === id)
   }
 
-  /** Sends only the given changes, with the version we last saw. Returns undefined on failure. */
   async updateTask(task: Task, changes: Changes): Promise<Task | undefined> {
     try {
       const updated = await call(api.PATCH('/tasks/{id}', {
@@ -137,25 +130,21 @@ class BoardState implements CampaignEditor {
     }
   }
 
-  /** todo → started → done → todo. */
   async cycleStatus(task: Task): Promise<void> {
     const next = { todo: 'started', started: 'done', done: 'todo', dropped: 'todo' } as const
     await this.updateTask(task, { status: next[task.status] })
   }
 
-  /** Moves a task to `index` in `column` (index counts the column's other tasks). */
   async moveTask(task: Task, column: ColumnId, index: number): Promise<void> {
     const others = this.tasksOf(column).filter((t) => t.id !== task.id)
     const position = positionAt(others.map((t) => t.position), index)
     const changes: Changes = { position }
     if (task.campaign_id !== column) changes.campaign_id = column
     if (position === task.position && changes.campaign_id === undefined) return
-    // Show the move at once; the server's answer replaces it.
     this.#put({ ...task, ...changes } as Task)
     await this.updateTask(task, changes)
   }
 
-  /** Places a task in its column, in position order, or removes it if hidden. */
   #put(task: Task): void {
     if (!this.board) return
     for (const list of [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)]) {
@@ -167,7 +156,7 @@ class BoardState implements CampaignEditor {
     const list = task.campaign_id === null
       ? this.board.inbox
       : this.board.campaigns.find((c) => c.id === task.campaign_id)?.tasks
-    if (!list) return // its campaign isn't on the board
+    if (!list) return
     const at = list.findIndex((t) => t.position > task.position)
     list.splice(at === -1 ? list.length : at, 0, task)
   }

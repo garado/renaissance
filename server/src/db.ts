@@ -16,7 +16,6 @@ export function openDb(path: string): Db {
   return db;
 }
 
-/** Applies numbered .sql files in migrations/ that haven't run yet, each in a transaction. */
 export function migrate(db: Db): void {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     name TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT`);
@@ -36,7 +35,6 @@ export function migrate(db: Db): void {
 
 const depths = new WeakMap<Db, number>();
 
-/** Runs fn in a transaction. Nested calls use savepoints. */
 export function transaction<T>(db: Db, fn: () => T): T {
   const depth = depths.get(db) ?? 0;
   const sp = `sp${depth}`;
@@ -47,8 +45,8 @@ export function transaction<T>(db: Db, fn: () => T): T {
     db.exec(depth === 0 ? 'COMMIT' : `RELEASE ${sp}`);
     return result;
   } catch (err) {
-    // Also reached if COMMIT/RELEASE itself fails. Roll back only if still open.
     if (depth === 0) {
+      // also runs if COMMIT/RELEASE fails
       if (db.isTransaction) db.exec('ROLLBACK');
     } else {
       db.exec(`ROLLBACK TO ${sp}; RELEASE ${sp}`);

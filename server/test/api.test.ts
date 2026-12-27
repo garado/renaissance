@@ -280,7 +280,6 @@ describe('campaigns', () => {
     const b = await front('b');
     const c = await campaign(a.id, { tag_front_ids: [b.id, a.id] });
     assert.deepEqual(c.tag_front_ids, [b.id]);
-    // Moving the primary front onto a tag removes that tag.
     const moved = (await req('PATCH', `/campaigns/${c.id}`, { version: 1, front_id: b.id })).body;
     assert.equal(moved.front_id, b.id);
     assert.deepEqual(moved.tag_front_ids, []);
@@ -333,9 +332,9 @@ describe('views', () => {
   test('"today" uses the server timezone, not UTC', async () => {
     const { req, clock, task } = await setup();
     await task({ title: 'the 24th', scheduled_on: '2026-12-24' });
-    clock.set('2026-12-24T07:00:00.000Z'); // 23:00 on the 23rd in Pacific time
+    clock.set('2026-12-24T07:00:00.000Z');
     assert.deepEqual((await req('GET', '/tasks?view=today')).body, []);
-    clock.set('2026-12-24T08:00:00.000Z'); // midnight Pacific
+    clock.set('2026-12-24T08:00:00.000Z');
     assert.equal((await req('GET', '/tasks?view=today')).body.length, 1);
   });
 
@@ -412,7 +411,6 @@ describe('transactions', () => {
     const db = openDb(':memory:');
     db.exec('CREATE TABLE t (x INTEGER); CREATE TABLE p (id INTEGER PRIMARY KEY);');
     db.exec('CREATE TABLE c (p INTEGER REFERENCES p (id) DEFERRABLE INITIALLY DEFERRED)');
-    // A deferred foreign-key failure only shows up at COMMIT.
     assert.throws(() => transaction(db, () => db.exec('INSERT INTO c VALUES (42)')));
     assert.equal(db.isTransaction, false);
     transaction(db, () => transaction(db, () => db.exec('INSERT INTO t VALUES (1)')));
@@ -734,7 +732,6 @@ describe('deleting', () => {
     const a = await task({ campaign_id: c.id, title: 'a' });
     const b = await task({ campaign_id: c.id, title: 'b' });
     await req('POST', '/work-logs', { campaign_id: c.id, minutes: 30 });
-    // b was deleted on its own before: it must stay deleted after the campaign is restored.
     await req('PATCH', `/tasks/${b.id}`, { version: 1, deleted: true });
 
     const before = eventCount();
@@ -810,14 +807,12 @@ describe('campaign groups', () => {
     const g = (await req('POST', '/campaign-groups', { front_id: f.id, name: 'Light Phone' })).body;
     const a = await campaign(f.id, { name: 'A', group_id: g.id });
     const b = await campaign(f.id, { name: 'B', group_id: g.id });
-    // B leaves the group on its own first: the restore must not pull it back.
     await req('PATCH', `/campaigns/${b.id}`, { version: 1, group_id: null });
     const del = (await req('PATCH', `/campaign-groups/${g.id}`, { version: 1, deleted: true })).body;
     assert.ok(del.deleted_at);
     assert.deepEqual((await req('GET', '/campaign-groups')).body, []);
     assert.equal((await req('GET', `/campaigns/${a.id}`)).body.group_id, null);
     assert.equal((await req('POST', '/campaigns', { front_id: f.id, name: 'x', group_id: g.id })).status, 400);
-    // A new group may reuse the name while the old one is deleted; restoring then clashes.
     const again = (await req('POST', '/campaign-groups', { front_id: f.id, name: 'Light Phone' })).body;
     assert.equal((await req('PATCH', `/campaign-groups/${g.id}`, { version: del.version, deleted: false })).status, 409);
     await req('PATCH', `/campaign-groups/${again.id}`, { version: 1, deleted: true });

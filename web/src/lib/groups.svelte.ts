@@ -2,11 +2,6 @@ import { api, call, type CampaignGroup } from './api'
 import { isConflict } from './session.svelte'
 import { ulid } from './ulid'
 
-/**
- * Campaign groups (e.g. "Light Phone" inside Technical), shared by every page.
- * The board and fronts stores load them with their own data, so live updates
- * cover them too. Writes throw ApiFailure; callers show errorMessage().
- */
 class GroupsState {
   groups = $state<CampaignGroup[]>([])
 
@@ -14,7 +9,6 @@ class GroupsState {
     this.groups = await call(api.GET('/campaign-groups'))
   }
 
-  /** A front's groups, in their order. */
   inFront(frontId: string): CampaignGroup[] {
     return this.groups.filter((g) => g.front_id === frontId)
   }
@@ -27,7 +21,6 @@ class GroupsState {
     return this.find(id)?.name ?? ''
   }
 
-  /** Creates a group, or returns the front's existing one with that name (ignoring case). */
   async create(frontId: string, name: string): Promise<CampaignGroup> {
     const existing = this.inFront(frontId).find((g) => g.name.toLowerCase() === name.trim().toLowerCase())
     if (existing) return existing
@@ -43,7 +36,6 @@ class GroupsState {
     try {
       updated = await send(group.version)
     } catch (err) {
-      // Changed elsewhere meanwhile: retry on the newest version.
       const latest = (err as { body?: { error?: { details?: { current?: CampaignGroup } } } }).body?.error?.details?.current
       if (!isConflict(err) || !latest) throw err
       updated = await send(latest.version)
@@ -52,7 +44,6 @@ class GroupsState {
     return updated
   }
 
-  /** Deletes the group (its campaigns stay, ungrouped). Returns it, for undo. */
   async remove(group: CampaignGroup): Promise<CampaignGroup> {
     const gone = await call(api.PATCH('/campaign-groups/{id}', {
       params: { path: { id: group.id } }, body: { version: group.version, deleted: true },
@@ -61,7 +52,6 @@ class GroupsState {
     return gone
   }
 
-  /** Undoes remove(): the group comes back with the campaigns its delete ungrouped. */
   async restore(gone: CampaignGroup): Promise<void> {
     const back = await call(api.PATCH('/campaign-groups/{id}', {
       params: { path: { id: gone.id } }, body: { version: gone.version, deleted: false },

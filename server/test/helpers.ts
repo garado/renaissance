@@ -4,7 +4,6 @@ import { openDb } from '../src/db.ts';
 
 export const TZ = 'America/Los_Angeles';
 
-/** A clock the test can move. Starts at 2026-12-23 10:00 Pacific. */
 export function testClock(start = '2026-12-23T18:00:00.000Z') {
   let ms = Date.parse(start);
   return {

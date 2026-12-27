@@ -6,14 +6,12 @@ import { errorMessage } from './session.svelte'
 
 export type WorkLog = components['schemas']['WorkLog']
 
-/** Days loaded at first, and per "load older" step. */
 const CHUNK_DAYS = 30
 
 class WorkLogsState {
   logs = $state<WorkLog[]>([])
   fronts = $state<Front[]>([])
   campaigns = $state<Campaign[]>([])
-  /** Oldest day loaded. */
   from = $state('')
   today = $state('')
   loaded = $state(false)
@@ -43,12 +41,11 @@ class WorkLogsState {
     }
   }
 
-  /** Refetches everything loaded so far. */
   async reload(): Promise<void> {
     if (this.#loading || !this.from) return
     this.#loading = true
     try {
-      await this.live.sync() // before the data, so no change in between is missed
+      await this.live.sync()
       const [logs, fronts, campaigns] = await Promise.all([
         call(api.GET('/work-logs', { params: { query: { from: this.from } } })),
         call(api.GET('/fronts')),

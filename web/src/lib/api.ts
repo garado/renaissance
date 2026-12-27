@@ -12,7 +12,7 @@ export type TaskStatus = S['TaskStatus']
 export type Board = paths['/board']['get']['responses']['200']['content']['application/json']
 
 const TOKEN_KEY = 'renaissance.token'
-// Development only: VITE_DEV_TOKEN in web/.env.local (gitignored) skips the token screen.
+// dev only: token from VITE_DEV_TOKEN
 export const getToken = () =>
   load(TOKEN_KEY) ?? (import.meta.env.DEV ? import.meta.env.VITE_DEV_TOKEN ?? null : null)
 export const setToken = (token: string | null) => save(TOKEN_KEY, token)
@@ -38,7 +38,6 @@ export class ApiFailure extends Error {
   }
 }
 
-/** Unwraps an openapi-fetch result: returns the data or throws ApiFailure. */
 export async function call<R extends { data?: unknown; error?: unknown; response: Response }>(
   request: Promise<R>,
 ): Promise<NonNullable<R['data']>> {

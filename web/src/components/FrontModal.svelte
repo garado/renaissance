@@ -19,12 +19,11 @@
   type Fields = { name: string; color: string; description: string | null }
 
   const current = (): Fields => ({
-    name: name.trim() || saved.name, // an empty name isn't saved
+    name: name.trim() || saved.name,
     color: color.toLowerCase(),
     description: description.trim() || null,
   })
 
-  // What the form last saved, and the entity whose version we send.
   // svelte-ignore state_referenced_locally
   let saved: Fields = { name: start.name, color: start.color, description: start.description }
   // svelte-ignore state_referenced_locally
@@ -38,7 +37,6 @@
     if (Object.keys(changes).length === 0) return undefined
     let updated = await frontsState.updateFront(base, changes)
     if (!updated) {
-      // Changed elsewhere meanwhile: retry on the newest version with only our changes.
       const latest = frontsState.front(front.id)
       if (latest && latest.version !== base.version) {
         base = latest
@@ -55,10 +53,8 @@
   watchChanges(() => JSON.stringify([name, color, description]), () => autosave.schedule())
 </script>
 
-
 <Modal label="Edit front" {onClose} {autosave}>
   <input class="field title" bind:value={name} aria-label="Name" />
-
 
   <div class="row">
     <span class="label">colour</span>

@@ -2,24 +2,12 @@
   import type { Snippet } from 'svelte'
   import type { Autosave } from '../lib/autosave.svelte'
 
-  /**
-   * The edit-window shell: a bordered dialog with a form and an error line.
-   * Closes on Escape, backdrop click or the close/cancel button.
-   *
-   * With `autosave`, changes save on their own: the buttons are just
-   * "saving… / saved" and "close", Enter saves now, and closing (any way)
-   * saves whatever is pending first. Without it: cancel / save, as for new items.
-   *
-   * Shared form styles (.row, .label, .options, select, date inputs, textarea)
-   * apply to the children.
-   */
   let {
     label, onClose, onSubmit, onDelete, autosave, saving = false, error = null, children,
   }: {
     label: string
     onClose: () => void
     onSubmit?: () => void
-    /** Shows a delete button on the left when given. */
     onDelete?: () => void
     autosave?: Autosave
     saving?: boolean
@@ -39,7 +27,6 @@
   }
 
   function closed() {
-    // Nothing is lost on Escape: pending changes are saved as the window closes.
     if (autosave) void autosave.flush()
     onClose()
   }
@@ -47,15 +34,12 @@
   const shownError = $derived(autosave?.error ?? error)
 </script>
 
-
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
   onclose={closed}
   onclick={(e) => e.target === dialog && dialog.close()}
   onkeydown={(e) => {
-    // Close on the first Escape: the browser can swallow it when the window was opened
-    // from a key press (e.g. Enter in search). Open pickers stop Escape before it gets here.
     if (e.key === 'Escape') {
       e.preventDefault()
       dialog.close()
@@ -101,7 +85,6 @@
     gap: 1.1rem;
   }
 
-  /* Shared by every edit window. */
   form :global(.title) { font-size: 1.25rem; }
   form :global(.row) {
     display: flex;

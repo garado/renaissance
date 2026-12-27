@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Choice } from '../lib/choice.svelte'
 
-  /** "label  a / b / c", the active option underlined. */
   let { label, choice }: { label: string; choice: Choice<any> } = $props()
 </script>
 

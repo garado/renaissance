@@ -1,4 +1,3 @@
-/** "Deleted … · undo" for a few seconds after something is deleted. */
 
 const SHOW_MS = 10_000
 

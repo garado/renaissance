@@ -1,10 +1,5 @@
 import { load, save } from './storage'
 
-/**
- * An on/off setting (a filter, say), remembered in this browser under `key`.
- * `label` is the text when off; `onLabel` (default: same) the text when on.
- * `onChange` runs after each flip (e.g. to reload data the setting filters on the server).
- */
 export class Toggle {
   readonly label: string
   readonly onLabel: string
@@ -21,7 +16,6 @@ export class Toggle {
     this.on = saved === null ? (opts.initial ?? false) : saved === '1'
   }
 
-  /** The text to show now. */
   get text(): string {
     return this.on ? this.onLabel : this.label
   }

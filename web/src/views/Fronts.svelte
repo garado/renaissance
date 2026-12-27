@@ -16,7 +16,6 @@
     byOldest((f) => f.last_touched_at, 'stalest', 'stalest'),
   ], 'touched')
 
-  /** Board: one kanban column per front. Sheets: a spreadsheet of fronts and their campaigns. */
   const view = new Choice('view.fronts', [
     { id: 'board', label: 'board' },
     { id: 'sheets', label: 'sheets' },
@@ -40,7 +39,6 @@
 <div class="bar">
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
-    <!-- The sheet sorts by its column headers instead. -->
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     {#if view.current === 'sheets'}
       <button onclick={() => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
@@ -99,7 +97,6 @@
     gap: 0.75rem;
   }
 
-  /* Board view: fronts side by side, scrolling sideways, like the campaigns board. */
   .fronts {
     display: grid;
     grid-auto-flow: column;

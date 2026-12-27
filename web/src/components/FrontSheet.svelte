@@ -17,14 +17,7 @@
   import PrioritySelect from './PrioritySelect.svelte'
   import Sheet from './Sheet.svelte'
 
-  /**
-   * Fronts as a spreadsheet: one row per front, then its campaigns (active,
-   * next, someday, done): ungrouped ones first, then each group under its own
-   * sub-header. Cells save at once; names open the edit windows; a group's
-   * name renames it in place.
-   */
   let { fronts, onEditFront, onEditCampaign }: {
-    /** In their default order; the sheet sorts them by the clicked column header. */
     fronts: Front[]
     onEditFront: (front: Front) => void
     onEditCampaign: (campaign: Campaign) => void
@@ -33,10 +26,6 @@
   const STATUSES = ['active', 'next', 'someday', 'done', 'dropped'] as const
   const rankOf = (p: Priority | null) => (p ? priorityRank(p) : null)
 
-  /**
-   * What each column sorts by; ascending is the natural order (see CampaignSheet).
-   * Fronts sort by name and last touched, groups by name; campaigns by every column.
-   */
   const frontKeys: Record<string, (f: Front) => SortKey> = {
     name: (f) => f.name,
     updated: (f) => f.last_touched_at,
@@ -55,7 +44,6 @@
   const columns = Object.keys(campaignKeys)
   const sort = new SheetSort('sheet.fronts.sort', columns)
 
-  /** A front's campaigns in board lane order (active, next, someday, done), unless a column is sorted. */
   const campaignsOf = (front: Front) =>
     sort.sorted(LANES.flatMap((s) => frontsState.lane(front.id, s)), (col) => campaignKeys[col])
 
@@ -76,8 +64,6 @@
 
   const plural = (n: number) => `${n} ${n === 1 ? 'campaign' : 'campaigns'}`
 
-  // ---- adding a campaign
-
   const drafts = $state<Record<string, string>>({})
 
   async function add(e: SubmitEvent, front: Front) {
@@ -85,10 +71,8 @@
     const text = (drafts[front.id] ?? '').trim()
     if (!text) return
     drafts[front.id] = ''
-    if (!(await frontsState.createCampaign(front.id, 'active', text))) drafts[front.id] = text // keep what was typed
+    if (!(await frontsState.createCampaign(front.id, 'active', text))) drafts[front.id] = text
   }
-
-  // ---- renaming and deleting a group
 
   let renaming = $state<string | null>(null)
   let renameText = $state('')
@@ -98,7 +82,6 @@
     renameText = g.name
   }
 
-  /** Enter or leaving the field saves; Escape cancels. */
   async function finishRename(g: CampaignGroup) {
     if (renaming !== g.id) return
     renaming = null
@@ -114,7 +97,7 @@
   async function removeGroup(g: CampaignGroup) {
     try {
       const gone = await groupsState.remove(g)
-      refreshAll() // its campaigns are ungrouped now
+      refreshAll()
       undoState.offer(`Deleted group "${gone.name}"`, async () => {
         await groupsState.restore(gone)
         refreshAll()
@@ -218,7 +201,6 @@
 {/snippet}
 
 <style>
-  /* A group's header sits one step in, its campaigns two. */
   .sub td.name { padding-left: 1.1rem; padding-top: 0.5rem; }
   .sub td { padding-top: 0.5rem; }
   tr.child.nested td.name { padding-left: 2.2rem; }

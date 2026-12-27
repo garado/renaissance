@@ -1,14 +1,9 @@
 <script lang="ts">
   import { isPast, shortDate } from '../lib/dates'
 
-  /**
-   * A date in a sheet cell: shows "28 dec" (or —); click opens the browser's
-   * date picker, × clears it. onChange gets YYYY-MM-DD or null.
-   */
   let { value, label, warnPast = false, onChange }: {
     value: string | null
     label: string
-    /** Shows past dates in red (for due dates of unfinished things). */
     warnPast?: boolean
     onChange: (date: string | null) => void
   } = $props()
@@ -19,7 +14,7 @@
     try {
       input.showPicker()
     } catch {
-      input.focus() // older browsers: typing in the field still works
+      input.focus()
     }
   }
 </script>
@@ -53,7 +48,6 @@
   .past { color: var(--danger); }
   .clear { color: var(--muted); visibility: hidden; }
   .date:hover .clear, .clear:focus-visible { visibility: visible; }
-  /* Invisible; only there so the picker opens under the cell. */
   input {
     position: absolute;
     left: 0;

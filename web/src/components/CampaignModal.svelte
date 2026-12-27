@@ -14,7 +14,6 @@
   import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
 
-  /** `editor` is the page's data store: frontsState or boardState. */
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -52,11 +51,10 @@
 
   function current(): Fields {
     return {
-      name: name.trim() || saved.name, // an empty name isn't saved
+      name: name.trim() || saved.name,
       status,
       priority,
       front_id: frontId,
-      // A group belongs to one front; after a front change the old one no longer applies.
       group_id: frontGroups.some((g) => g.id === groupId) ? groupId : null,
       tag_front_ids: tags.filter((t) => t !== frontId).sort(),
       due_on: dueOn || null,
@@ -64,7 +62,6 @@
     }
   }
 
-  // What the form last saved, and the entity whose version we send.
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
     name: start.name, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
@@ -77,7 +74,7 @@
   let deleteError = $state<string | null>(null)
 
   async function persist(): Promise<string | null | undefined> {
-    if (deleted) return undefined // nothing left to save
+    if (deleted) return undefined
     const changes: Changes = {}
     for (const [k, v] of Object.entries(current()) as [keyof Fields, unknown][]) {
       if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
@@ -85,7 +82,6 @@
     if (Object.keys(changes).length === 0) return undefined
     let updated = await editor.updateCampaign(base, changes)
     if (!updated) {
-      // Changed elsewhere meanwhile: retry on the newest version with only our changes.
       const latest = editor.findCampaign(campaign.id)
       if (latest && latest.version !== base.version) {
         base = latest
@@ -98,7 +94,6 @@
     return null
   }
 
-  /** Deletes (hidden everywhere, kept), then offers undo for a few seconds. */
   async function remove() {
     deleted = true
     const gone = await editor.updateCampaign(base, { deleted: true })
@@ -122,7 +117,6 @@
   )
 </script>
 
-
 <Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError}>
   <input class="field title" bind:value={name} aria-label="Name" />
 
@@ -139,7 +133,6 @@
     <span class="label">priority</span>
     <div class="options">
       {#each PRIORITIES as p (p)}
-        <!-- clicking the chosen one clears it -->
         <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
       {/each}
     </div>
@@ -192,7 +185,6 @@
     flex-wrap: wrap;
     gap: 0.4rem 0.6rem;
   }
-  /* Unselected fronts are faded; selected ones show in full colour. */
   .tag { opacity: 0.35; }
   .tag.on { opacity: 1; }
   .tag:hover { opacity: 0.8; }

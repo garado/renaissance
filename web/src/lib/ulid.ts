@@ -1,6 +1,5 @@
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
-/** Client-made ids make creates safe to retry. */
 export function ulid(now: number = Date.now()): string {
   let out = ''
   let t = now

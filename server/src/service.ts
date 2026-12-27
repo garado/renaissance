@@ -1,8 +1,3 @@
-/**
- * All business logic. Every write goes through here and, in one transaction:
- * updates the row, appends exactly one event, and (if the change is progress)
- * updates the front's last_touched_at.
- */
 import type { components, operations } from './api-types.ts';
 import { type Db, transaction } from './db.ts';
 import { ApiError, badRequest, notFound } from './errors.ts';
@@ -23,7 +18,6 @@ type EventAction = S['EventAction'];
 
 type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters']['query']>;
 
-/** Who is writing, and which user action the write belongs to. */
 export interface WriteCtx {
   source: string;
   batchId?: string | null;
@@ -46,7 +40,6 @@ const GROUP_FIELDS = ['name', 'position'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
 
-/** Default front colours, in order. Same list as migration 002. */
 export const FRONT_PALETTE = [
   '#e06c75', '#e5a04b', '#d8c25a', '#7fb87f', '#5fb3b3', '#6f9fd8', '#a689d9', '#d97fb3',
 ] as const;
@@ -69,8 +62,6 @@ export class Service {
   today(): string {
     return localDate(this.clock.now(), this.timezone);
   }
-
-  // ---------------------------------------------------------------- fronts
 
   listFronts(q: Query<'listFronts'> = {}): Front[] {
     const rows = q.status
@@ -119,8 +110,6 @@ export class Service {
       return this.getFront(id);
     });
   }
-
-  // ------------------------------------------------------------- campaigns
 
   listCampaigns(q: Query<'listCampaigns'> = {}): Campaign[] {
     const where: string[] = ['c.deleted_at IS NULL'];
@@ -183,7 +172,7 @@ export class Service {
         changes.position = [current.position, this.nextPosition(
           'SELECT MAX(position) p FROM campaigns WHERE front_id = ?', frontId)];
       }
-      // A group belongs to one front: moving fronts leaves the group unless a new one is given.
+      // changing front clears the group unless one is given
       if ('front_id' in changes && patch.group_id === undefined && current.group_id !== null) {
         changes.group_id = [current.group_id, null];
       }
@@ -208,7 +197,6 @@ export class Service {
       this.writeChanges('campaigns', id, patch.version, columnChanges);
       if (tagsChanged) this.setTags(id, newTags);
       this.appendEvent(batch, 'campaign', id, del === 'delete' ? 'deleted' : actionFor(changes, 'front_id'), frontId, id, changes);
-      // Its tasks and work logs go (and come back) with it.
       if (del) {
         const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
         this.cascade('tasks', 'task', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
@@ -218,8 +206,6 @@ export class Service {
       return this.getCampaign(id);
     });
   }
-
-  // ------------------------------------------------------- campaign groups
 
   listCampaignGroups(q: Query<'listCampaignGroups'> = {}): CampaignGroup[] {
     return (q.front_id
@@ -258,10 +244,6 @@ export class Service {
     });
   }
 
-  /**
-   * Renames, reorders, deletes or restores a group. Deleting ungroups its
-   * campaigns (in the same batch); restoring regroups the ones that delete ungrouped.
-   */
   updateCampaignGroup(id: string, patch: S['CampaignGroupPatch'], ctx: WriteCtx): CampaignGroup {
     return transaction(this.db, () => {
       const current = this.row('campaign_groups', id);
@@ -301,22 +283,18 @@ export class Service {
     this.appendEvent(ctx, 'campaign', c.id as string, 'updated', frontId, c.id as string, change);
   }
 
-  /** A group the campaign can join: exists, not deleted, and in the campaign's front. */
   private assertGroup(groupId: string, frontId: string): void {
     const g = this.row('campaign_groups', groupId);
     if (!g || g.deleted_at !== null) throw badRequest(`group_id:  does not exist`);
     if (g.front_id !== frontId) throw badRequest(`group_id:  belongs to another front`);
   }
 
-  /** Group names are unique within a front (ignoring case), among groups not deleted. */
   private assertGroupNameFree(frontId: string, name: string, exceptId: string | null): void {
     if (this.get(
       'SELECT 1 FROM campaign_groups WHERE front_id = ? AND deleted_at IS NULL AND lower(name) = lower(?) AND id IS NOT ?',
       frontId, name, exceptId,
     )) throw new ApiError('conflict', `a group named "" already exists in this front`);
   }
-
-  // ----------------------------------------------------------------- tasks
 
   listTasks(q: Query<'listTasks'> = {}): Task[] {
     const where: string[] = ['deleted_at IS NULL'];
@@ -414,8 +392,6 @@ export class Service {
     });
   }
 
-  // ------------------------------------------------------------- work logs
-
   listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {
     const where = ['w.deleted_at IS NULL'];
     const args: unknown[] = [];
@@ -431,7 +407,6 @@ export class Service {
     return log;
   }
 
-  /** Work logs with their task's current title. */
   private queryWorkLogs(clause: string, ...args: unknown[]): WorkLog[] {
     return this.all(
       `SELECT w.*, t.title AS task_title FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id ${clause}`,
@@ -439,7 +414,6 @@ export class Service {
     ) as WorkLog[];
   }
 
-  /** Logging work is progress: it touches the campaign's front. */
   createWorkLog(input: S['WorkLogCreate'], ctx: WriteCtx): Created<WorkLog> {
     return transaction(this.db, () => {
       if (input.id && this.row('work_logs', input.id)) {
@@ -486,9 +460,6 @@ export class Service {
     });
   }
 
-  // ----------------------------------------------------------------- timer
-
-  /** The running timer: a work log with started_at set and no ended_at. */
   getTimer(): Timer | null {
     const row = this.get(
       `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
@@ -501,10 +472,6 @@ export class Service {
     return { log: log as WorkLog, campaign_name: _campaign_name as string, front_id: _front_id as string };
   }
 
-  /**
-   * Starts a timer on a task (logged against its campaign) or on a whole campaign.
-   * One runs at a time: a running one is stopped first.
-   */
   startTimer(input: { task_id?: string; campaign_id?: string }, ctx: WriteCtx): { running: Timer; stopped: WorkLog | null } {
     return transaction(this.db, () => {
       let campaignId = input.campaign_id;
@@ -536,7 +503,6 @@ export class Service {
     return transaction(this.db, () => ({ stopped: this.stopRunning(ctx) }));
   }
 
-  /** Ends the running timer's log: ended_at = now, minutes = time elapsed (1 min to 24 h). */
   private stopRunning(ctx: WriteCtx): WorkLog | null {
     const timer = this.getTimer();
     if (!timer) return null;
@@ -551,11 +517,6 @@ export class Service {
     return this.getWorkLog(log.id);
   }
 
-  /**
-   * Turns patch.deleted into a deleted_at change. Returns what happens:
-   * 'delete', 'restore', or null (no change).
-   */
-  /** The batch of an item's latest delete, to restore what went with it. */
   private deleteBatchOf(id: string): string | null {
     return (this.get(
       `SELECT batch_id FROM events WHERE entity_id = ? AND action = 'deleted' ORDER BY seq DESC LIMIT 1`, id,
@@ -574,15 +535,11 @@ export class Service {
     return null;
   }
 
-  /**
-   * Deletes or restores what belongs to an item, in the same batch as the item.
-   * On restore, only what was deleted in the item's own delete batch comes back,
-   * so things deleted on their own stay deleted.
-   */
   private cascade(
     table: 'tasks' | 'work_logs', type: 'task' | 'work_log', where: string, args: unknown[],
     stamp: [unknown, unknown], ctx: WriteCtx, restoreBatch?: string | null,
   ): void {
+    // restore only what was deleted in the same batch
     const [from, to] = stamp;
     const rows = from === null
       ? this.all(`SELECT id, version, campaign_id, deleted_at FROM ${table} WHERE ${where} AND deleted_at IS NULL`, ...args)
@@ -603,8 +560,6 @@ export class Service {
   private assertNotFuture(date: string): void {
     if (date > this.today()) throw badRequest(`worked_on: ${date} is in the future`);
   }
-
-  // ----------------------------------------------------------------- views
 
   board(q: Query<'getBoard'> = {}) {
     const statuses = q.include_done ? `('todo', 'started', 'done')` : OPEN_TASK;
@@ -646,7 +601,7 @@ export class Service {
     const names = this.entityNames(events);
     const deleted = this.deletedIds(events);
     for (const event of events) {
-      if (deleted.has(event.entity_id)) continue // deleted things vanish from the timeline
+      if (deleted.has(event.entity_id)) continue
       const entity_name = names.get(event.entity_id) ?? '';
       items.push({ key: event.at, item: { kind: 'event', at: event.at, event, entity_name } });
     }
@@ -695,7 +650,7 @@ export class Service {
       });
     }
 
-    // Stable sort keeps seq order among events with the same timestamp.
+    // stable sort keeps seq order for equal timestamps
     items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     return { last_seq: this.lastSeq(), now: this.now(), today, items: items.map((i) => i.item) };
   }
@@ -719,8 +674,6 @@ export class Service {
   lastSeq(): number {
     return (this.get('SELECT COALESCE(MAX(seq), 0) s FROM events')!.s as number);
   }
-
-  // --------------------------------------------------------------- helpers
 
   private all(sql: string, ...args: unknown[]): Row[] {
     return this.db.prepare(sql).all(...(args as never[])).map((r) => ({ ...r }));
@@ -775,12 +728,12 @@ export class Service {
 
   private writeChanges(table: Table, id: string, version: number, changes: Changes): void {
     const fields = Object.keys(changes);
-    // No column changes is valid (e.g. only campaign tags changed): still bump version and updated_at.
+    // tags-only changes still bump version and updated_at
     const sets = fields.map((f) => `${f} = ?, `).join('');
     const result = this.db.prepare(
       `UPDATE ${table} SET ${sets}version = version + 1, updated_at = ? WHERE id = ? AND version = ?`,
     ).run(...(fields.map((f) => toColumn(changes[f][1])) as never[]), this.now(), id, version);
-    // Can't happen inside an IMMEDIATE transaction, but never write silently on a race.
+    // should not happen inside IMMEDIATE, but never write silently
     if (result.changes !== 1) throw new ApiError('version_conflict', `${table} ${id} changed concurrently`);
   }
 
@@ -796,7 +749,6 @@ export class Service {
     );
   }
 
-  /** Records progress in a front. Not an edit of the front, so its version is unchanged. */
   private touchFront(frontId: string | null): void {
     if (frontId) this.run('UPDATE fronts SET last_touched_at = ? WHERE id = ?', this.now(), frontId);
   }
@@ -811,7 +763,6 @@ export class Service {
       .map((r) => r.front_id as string);
   }
 
-  /** Tags are secondary fronts: existing, unique, sorted, and never the primary front. */
   private normalizeTags(tags: string[], primary: string): string[] {
     const out = [...new Set(tags)].filter((t) => t !== primary).sort();
     for (const t of out) this.assertExists('fronts', t, 'tag_front_ids');
@@ -849,8 +800,6 @@ export class Service {
     }));
   }
 
-  /** Current names of the entities these events are about. */
-  /** Which of these events' entities are deleted. */
   private deletedIds(events: Event[]): Set<string> {
     const out = new Set<string>();
     const ids = [...new Set(events.map((e) => e.entity_id))];
@@ -891,14 +840,10 @@ export class Service {
   }
 }
 
-// ------------------------------------------------------------------ pure helpers
-
-/** Task rows store the checklist as JSON text. */
 function toTask(row: Row): Task {
   return { ...(row as Task), checklist: JSON.parse(row.checklist as string) };
 }
 
-/** Arrays and objects are stored as JSON text. */
 function toColumn(value: unknown): unknown {
   return value !== null && typeof value === 'object' ? JSON.stringify(value) : value;
 }

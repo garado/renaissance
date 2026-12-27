@@ -8,30 +8,18 @@ type S = components['schemas']
 export type SlipItem = S['SlipstreamItem']
 export type SlipEvent = S['SlipstreamEvent']
 
-/** Days loaded on open, on each side of today, and per scroll step. */
 const CHUNK_DAYS = 30
 
-/** One thing drawn on the timeline. */
 export interface Entry {
   key: string
   icon: 'work' | 'done' | 'campaign-done' | 'scheduled' | 'due'
   title: string
   sub: string
   frontId: string | null
-  /** Secondary: shown lighter than work logs. */
   faded: boolean
-  /** Logged minutes, for work logs (null = not given). */
   minutes?: number | null
 }
 
-/**
- * The past side: what you worked on, per local day.
- * - Work logs (added by hand) are the main entries.
- * - Tasks finished that day, faded, once per task per day. Only the day's last
- *   status change counts, so "done, then reopened" doesn't show.
- * - Campaigns completed that day, faded.
- * Planning (adding, starting, renaming, reordering) is left out.
- */
 export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => string): Map<string, Entry[]> {
   const out = new Map<string, Entry[]>()
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
@@ -44,7 +32,6 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
       const sub = running
         ? 'running'
         : [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
-      // Timed on a task: the task is the title and its campaign leads the line under it.
       const title = w.task_title ?? item.campaign_name
       const line = w.task_title ? [item.campaign_name, sub].join(' · ') : sub
       push(item.on, { key: `w:${w.id}`, icon: 'work', title, sub: line, frontId: item.front_id, faded: false, minutes: w.minutes })
@@ -53,7 +40,7 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
       if (e.entity_type !== 'task' && e.entity_type !== 'campaign') continue
       const status = (e.data as { status?: [string, string] }).status?.[1] ?? ''
       const day = dayOf(e.at)
-      lastStatus.set(`${day}:${e.entity_id}`, { day, item, status }) // items are in time order
+      lastStatus.set(`${day}:${e.entity_id}`, { day, item, status })
     }
   }
 
@@ -70,12 +57,10 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
       faded: true,
     })
   }
-  // Work logs first, then finished items in time order.
   for (const list of out.values()) list.sort((a, b) => Number(a.faded) - Number(b.faded))
   return out
 }
 
-/** The future side: scheduled tasks and campaign deadlines from `today` on. */
 export function futureEntries(items: SlipItem[], today: string): Map<string, Entry[]> {
   const out = new Map<string, Entry[]>()
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
@@ -108,7 +93,6 @@ class SlipstreamState {
     return this.fronts.find((f) => f.id === id)
   }
 
-  /** First load: 30 days either side of today. */
   async init(): Promise<void> {
     try {
       const [health, fronts] = await Promise.all([call(api.GET('/health')), call(api.GET('/fronts'))])
@@ -123,7 +107,6 @@ class SlipstreamState {
     }
   }
 
-  /** Refetches the whole loaded range (after a change elsewhere). */
   async reload(): Promise<void> {
     if (this.#reloading) return
     this.#reloading = true
@@ -142,7 +125,6 @@ class SlipstreamState {
     }
   }
 
-  /** Loads 30 more days before the current start. */
   async loadPast(): Promise<void> {
     if (this.loadingPast || !this.from) return
     this.loadingPast = true
@@ -158,7 +140,6 @@ class SlipstreamState {
     }
   }
 
-  /** Loads 30 more days after the current end. */
   async loadFuture(): Promise<void> {
     if (this.loadingFuture || !this.to) return
     this.loadingFuture = true

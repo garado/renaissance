@@ -2,10 +2,6 @@ import { api, call } from './api'
 
 const POLL_MS = 4000
 
-/**
- * Calls `onChange` when another client (the phone, another tab) has changed something.
- * Set `seq` from a snapshot's `last_seq`, or call `sync()` before loading data.
- */
 export class Live {
   seq = 0
   readonly #onChange: () => Promise<void>
@@ -38,7 +34,6 @@ export class Live {
       const events = await call(api.GET('/events', { params: { query: { after: this.seq, limit: 1 } } }))
       if (events.length > 0) await this.#onChange()
     } catch {
-      /* the next poll retries */
     } finally {
       this.#polling = false
     }

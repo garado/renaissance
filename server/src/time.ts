@@ -1,4 +1,3 @@
-/** Clock and timezone helpers. The server owns "now" and "today". */
 
 export interface Clock {
   now(): Date;
@@ -10,9 +9,8 @@ export function iso(d: Date): string {
   return d.toISOString();
 }
 
-/** Local calendar date (YYYY-MM-DD) of an instant in a timezone. */
 export function localDate(d: Date, tz: string): string {
-  // en-CA formats as YYYY-MM-DD.
+  // en-CA gives YYYY-MM-DD
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(d);
@@ -24,7 +22,6 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Offset of tz from UTC at instant `ms`, in ms. */
 function tzOffset(ms: number, tz: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, hourCycle: 'h23',
@@ -36,11 +33,11 @@ function tzOffset(ms: number, tz: string): number {
   return asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-/** UTC instant of local midnight at the start of `date` in tz. */
 export function startOfLocalDay(date: string, tz: string): Date {
   const guess = Date.parse(`${date}T00:00:00Z`);
   let ms = guess - tzOffset(guess, tz);
-  ms = guess - tzOffset(ms, tz); // correct across DST changes
+  // second pass handles DST
+  ms = guess - tzOffset(ms, tz);
   return new Date(ms);
 }
 

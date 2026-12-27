@@ -1,13 +1,11 @@
 <script lang="ts" module>
   import type { Campaign, Front, Task } from '../lib/api'
 
-  /** Something the palette can do besides opening an item: "go to fronts", "log work". */
   export interface Command {
     label: string
     run: () => void
   }
 
-  /** What was picked: an item to open in its edit window. */
   export type Picked =
     | { kind: 'campaign'; campaign: Campaign }
     | { kind: 'task'; task: Task }
@@ -18,11 +16,6 @@
   import { api, call } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
 
-  /**
-   * Search everything, Raycast-style: a box in the middle of the screen.
-   * Type to find campaigns, tasks, fronts and commands; ↑/↓ move, Enter opens,
-   * Escape closes. Loads fresh data each time it opens.
-   */
   let { commands, onPick, onClose }: {
     commands: Command[]
     onPick: (picked: Picked) => void
@@ -32,11 +25,8 @@
   type Result = {
     key: string
     title: string
-    /** Shown muted on the right: kind and where it lives. */
     hint: string
-    /** Finished or dropped: faded and ranked after open things. */
     closed: boolean
-    /** Lower comes first when the match is equally good. */
     rank: number
     run: () => void
   }
@@ -99,11 +89,6 @@
     })),
   ])
 
-  /**
-   * Every typed word must appear in the title or hint. Titles that start with
-   * the query come first, then other title matches, then hint-only matches;
-   * open things before finished ones. Nothing typed: the commands.
-   */
   const results = $derived.by(() => {
     const q = query.trim().toLowerCase()
     if (!q) return everything.filter((r) => r.rank === 0)
@@ -123,8 +108,6 @@
   })
 
   function onKeydown(e: KeyboardEvent) {
-    // Close on the first Escape. Left to the browser, the first press can be
-    // swallowed (a dialog opened from a key press gets no "close" on it).
     if (e.key === 'Escape') {
       e.preventDefault()
       dialog.close()
@@ -167,7 +150,6 @@
   {:else}
     <ul id="palette-results" role="listbox" bind:this={list}>
       {#each results as r, i (r.key)}
-        <!-- mousedown, not click, so the input keeps focus -->
         <li
           role="option"
           aria-selected={i === highlighted}
@@ -234,7 +216,6 @@
     max-width: 45%;
   }
   .closed .title { color: var(--muted); text-decoration: line-through; }
-  /* Highlighted row: inverted, Light Phone style. */
   li.highlighted { background: var(--fg); color: var(--bg); }
   li.highlighted .hint, li.highlighted.closed .title { color: var(--bg); opacity: 0.7; }
 

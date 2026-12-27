@@ -1,5 +1,3 @@
-// Usage: npm run client:add -- <name>
-// Creates a client and prints its bearer token once. The name becomes the event source.
 import { createClient } from '../src/auth.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db.ts';

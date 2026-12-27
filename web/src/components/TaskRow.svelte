@@ -95,7 +95,6 @@
   .done .title { color: var(--muted); text-decoration: line-through; }
   .body:hover .title { color: var(--muted); }
 
-  /* "3/5 | due in 3 days" */
   .meta {
     display: flex;
     flex-wrap: wrap;

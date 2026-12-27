@@ -5,20 +5,17 @@
   import { futureEntries, pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
   import SlipItem from './SlipItem.svelte'
 
-  /** Slipstream as a vertical timeline: one row per day, past on top, future below. */
-
   type Row =
     | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: string; month: string | null }
     | { type: 'now'; key: string }
 
   let scroller = $state<HTMLElement>()
 
-  /** Today is split by the now line: what happened before it, what's still scheduled after it. */
   const rows = $derived.by(() => {
     const { from, to, today, items } = slipstreamState
     if (!from || !to) return []
     const past = pastEntries(items, localDateOf)
-    const future = futureEntries(items, today) // overdue items aren't shown for now
+    const future = futureEntries(items, today)
     const out: Row[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {
       const base = { type: 'day' as const, date, label: dayLabel(date), month: monthLabel(date) }
@@ -45,7 +42,6 @@
     return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
 
-  // Open centred on now (once the days are there).
   let centred = false
   $effect(() => {
     if (!slipstreamState.loaded || centred) return
@@ -76,7 +72,7 @@
 
 <style>
   .timeline {
-    height: calc(100vh - 12rem); /* a fixed height, so it scrolls itself and can centre on now */
+    height: calc(100vh - 12rem);
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
@@ -91,7 +87,6 @@
     padding: 0.5rem 0;
     border-top: 1px solid var(--border);
   }
-  /* Days with nothing in them shrink to a thin line. */
   .day.empty { padding: 0.05rem 0; }
   .empty .date { color: var(--muted); font-size: 0.8rem; }
   .date.today { text-decoration: underline; text-underline-offset: 0.25em; }
@@ -103,7 +98,6 @@
     gap: 0.5rem 1.5rem;
   }
   .items > :global(*) { width: 15rem; }
-  /* Future items are what's planned, not what happened: lighter. */
   .future .items { opacity: 0.75; }
 
   .now {

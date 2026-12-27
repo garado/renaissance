@@ -5,7 +5,6 @@
   import { Choice } from '../lib/choice.svelte'
   import { slipstreamState } from '../lib/slipstream.svelte'
 
-  /** Timeline: one row per day. Front: one column per front, days down the page. */
   const view = new Choice('view.slipstream', [
     { id: 'timeline', label: 'timeline' },
     { id: 'front', label: 'front' },

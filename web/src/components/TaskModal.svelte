@@ -28,7 +28,6 @@
 
   const statuses: TaskStatus[] = ['todo', 'started', 'done', 'dropped']
 
-  /** Campaigns you can move to, grouped by front. Closed ones only if already chosen. */
   const groups = $derived(
     boardState.fronts
       .map((front) => ({
@@ -43,7 +42,7 @@
 
   function addItem(e: KeyboardEvent) {
     if (e.key !== 'Enter') return
-    e.preventDefault() // don't submit the form
+    e.preventDefault()
     const text = newItem.trim()
     if (text) checklist.push({ text, done: false })
     newItem = ''
@@ -51,10 +50,9 @@
 
   type Changes = Omit<TaskPatch, 'version' | 'deleted'>
 
-  /** The form as field values, in the API's shape. */
   function current(): Required<Changes> {
     return {
-      title: title.trim() || saved.title, // an empty title isn't saved
+      title: title.trim() || saved.title,
       notes: notes.trim() || null,
       checklist: checklist.map((i) => ({ text: i.text.trim(), done: i.done })).filter((i) => i.text),
       status,
@@ -66,8 +64,6 @@
     }
   }
 
-  // What the form last saved (changes are measured against this), and the
-  // entity whose version we send.
   // svelte-ignore state_referenced_locally
   let saved: Required<Changes> = { ...start, priority: start.priority ?? null }
   // svelte-ignore state_referenced_locally
@@ -77,7 +73,7 @@
   let deleteError = $state<string | null>(null)
 
   async function persist(): Promise<string | null | undefined> {
-    if (deleted) return undefined // nothing left to save
+    if (deleted) return undefined
     const now = current()
     const changes: Changes = {}
     for (const [k, v] of Object.entries(now) as [keyof Changes, unknown][]) {
@@ -86,8 +82,6 @@
     if (Object.keys(changes).length === 0) return undefined
     let updated = await boardState.updateTask(base, changes)
     if (!updated) {
-      // Changed elsewhere meanwhile: retry on the newest version. Only the fields
-      // changed here are sent, so changes made elsewhere to other fields stay.
       const latest = boardState.findTask(task.id)
       if (latest && latest.version !== base.version) {
         base = latest
@@ -100,7 +94,6 @@
     return null
   }
 
-  /** Deletes (hidden everywhere, kept), then offers undo for a few seconds. */
   async function remove() {
     deleted = true
     const gone = await boardState.updateTask(base, { deleted: true })
@@ -123,7 +116,6 @@
     () => autosave.schedule(),
   )
 </script>
-
 
 <Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError}>
     <input class="field title" bind:value={title} aria-label="Title" />
@@ -157,7 +149,6 @@
       <span class="label">priority</span>
       <div class="options">
         {#each PRIORITIES as p (p)}
-          <!-- clicking the chosen one clears it -->
           <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
         {/each}
       </div>

@@ -7,15 +7,9 @@ type S = components['schemas']
 export type Timer = NonNullable<S['Timer']>
 export type WorkLog = S['WorkLog']
 
-/**
- * The running timer, shared by the header and the campaign window. It lives on
- * the server, so it survives reloads and shows on every device.
- */
 class TimerState {
   running = $state<Timer | null>(null)
-  /** Ticks every second while a timer runs, for the elapsed time. */
   now = $state(Date.now())
-  /** Set right after stopping, so App can open the log for a note. */
   justStopped = $state<WorkLog | null>(null)
   busy = $state(false)
   error = $state<string | null>(null)
@@ -23,7 +17,6 @@ class TimerState {
   #tick: ReturnType<typeof setInterval> | undefined
   readonly live = new Live(() => this.load(), () => this.busy)
 
-  /** "0:42:13" since the timer started. */
   get elapsed(): string {
     if (!this.running?.log.started_at) return ''
     const s = Math.max(0, Math.floor((this.now - Date.parse(this.running.log.started_at)) / 1000))
@@ -35,7 +28,6 @@ class TimerState {
     return this.running?.log.task_id === taskId
   }
 
-  /** What's being timed: the task's title, or the campaign's name. */
   get label(): string {
     return this.running?.log.task_title ?? this.running?.campaign_name ?? ''
   }
@@ -49,7 +41,6 @@ class TimerState {
     }
   }
 
-  /** Starts timing a task (logged against its campaign). */
   async startTask(taskId: string): Promise<void> {
     this.busy = true
     try {
@@ -63,7 +54,6 @@ class TimerState {
     }
   }
 
-  /** Stops the timer and hands its log to App, which opens it for a note. */
   async stop(): Promise<void> {
     this.busy = true
     try {

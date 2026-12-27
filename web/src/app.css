@@ -1,5 +1,3 @@
-/* Black-and-white, after awesome-light.garado.dev and Light Phone apps.
-   Akkurat is used if it's installed locally; it isn't bundled (not FOSS). */
 
 :root,
 [data-theme='dark'] {
@@ -53,7 +51,7 @@ body {
 
 ::selection {
   background: #ebe2c5;
-  color: #1a1a1a; /* dark text stays readable on the light highlight, in both themes */
+  color: #1a1a1a;
 }
 
 a { color: inherit; }
@@ -79,14 +77,12 @@ input, textarea, select {
 }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 
-/* Underlined text field, like the site's search bar. */
 .field {
   border-bottom: 1px solid var(--fg);
   padding: 0.3rem 0.1rem;
   width: 100%;
 }
 
-/* Small uppercase section label. */
 .label {
   color: var(--muted);
   font-size: 0.85rem;

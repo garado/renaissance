@@ -15,14 +15,12 @@
     campaign?: Campaign | null
     tasks: Task[]
     onOpen: (task: Task) => void
-    /** Opens the campaign edit window (not given for the inbox). */
     onEditCampaign?: () => void
   } = $props()
 
   let list: HTMLElement
   let draft = $state('')
 
-  /** Primary front first, then the secondary fronts. */
   const fronts = $derived(
     campaign
       ? [campaign.front_id, ...campaign.tag_front_ids]
@@ -57,7 +55,7 @@
     const text = draft.trim()
     if (!text) return
     draft = ''
-    if (!(await boardState.createTask(column, text))) draft = text // keep what was typed
+    if (!(await boardState.createTask(column, text))) draft = text
   }
 </script>
 

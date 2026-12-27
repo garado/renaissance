@@ -2,15 +2,6 @@
   import type { Snippet } from 'svelte'
   import type { SheetSort } from '../lib/sheet.svelte'
 
-  /**
-   * A spreadsheet-style table: sortable column headers, then the rows the page
-   * gives as `children` (one <tbody> per group). Rows use these classes:
-   *   tr.head   a group's header row (a line under it), tr.child  a row inside it,
-   *   tr.child.done  a finished row (faded, struck through); don't put status names like
-   *   'active' on rows, as global styles use them,
-   *   tr.add    the "+ add" row, td.name  the column that grows and wraps.
-   * Cell bits shared by every sheet: .caret, .title, .swatch, .check, plain-text <select>s.
-   */
   let { columns, sort, minWidth = '48rem', children }: {
     columns: string[]
     sort: SheetSort
@@ -59,20 +50,16 @@
   }
   th button { color: var(--muted); }
   th button:hover, th button.active { color: var(--fg); }
-  /* inline-block stops the header's underline from running under the arrow. */
   .arrow { display: inline-block; margin-left: 0.2rem; font-weight: 700; text-decoration: none; }
 
-  /* Rows come from the page, so these reach into its markup. */
   .sheet :global(td) {
     padding: 0.2rem 0.75rem 0.2rem 0;
     vertical-align: baseline;
     white-space: nowrap;
     font-size: 0.9rem;
   }
-  /* Only the name column grows and wraps. */
   .sheet :global(td.name) { width: 100%; white-space: normal; font-size: 1rem; }
 
-  /* A gap above each group; the only row line is under the group's row. */
   .sheet :global(tbody + tbody tr.head td) { padding-top: 1rem; }
   .sheet :global(tr.head td) { border-bottom: 1px solid var(--border-strong); }
   .sheet :global(tr.head .title) { font-size: 1.05rem; }
@@ -86,11 +73,9 @@
   .sheet :global(.title) { text-align: left; overflow-wrap: anywhere; }
   .sheet :global(button.title:hover) { color: var(--muted); }
 
-  /* Rows inside a group sit under its name. */
   .sheet :global(tr.child td.name), .sheet :global(tr.add td) { padding-left: 1.1rem; }
   .sheet :global(tr.child.done .title) { color: var(--muted); text-decoration: line-through; }
 
-  /* Selects look like plain text until hovered. */
   .sheet :global(select) {
     appearance: none;
     padding: 0;

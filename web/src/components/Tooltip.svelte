@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tooltip } from '../lib/tooltip.svelte'
 
-  /** Draws the open tooltip above its element (below if there's no room), kept inside the window. */
   const GAP = 6
   const MARGIN = 8
 
@@ -35,7 +34,7 @@
     border: 1px solid var(--border-strong);
     font-size: 0.75rem;
     line-height: 1.4;
-    white-space: pre-line; /* tooltips can have several lines */
+    white-space: pre-line;
     pointer-events: none;
   }
 </style>

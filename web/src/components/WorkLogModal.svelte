@@ -12,10 +12,6 @@
 
   type WorkLog = components['schemas']['WorkLog']
 
-  /**
-   * Logs new work, or edits/deletes `log` when given.
-   * onSaved runs after a successful save or delete, so open pages can refresh.
-   */
   let { log = null, onClose, onSaved }: { log?: WorkLog | null; onClose: () => void; onSaved?: () => void } = $props()
 
   const now = today()
@@ -29,10 +25,8 @@
   let note = $state(start?.note ?? '')
   let saving = $state(false)
   let saveError = $state<string | null>(null)
-  // One id per new log, so pressing save twice can't log the work twice.
   const id = start?.id ?? ulid()
 
-  /** Open campaigns (plus the log's own, even if closed): active first, then by front. */
   const rank = { active: 0, next: 1, someday: 2, done: 3, dropped: 4 } as const
   const options = $derived(
     campaigns
@@ -56,8 +50,6 @@
 
   type Fields = { campaign_id: string; worked_on: string; minutes: number | null; note: string | null }
 
-  // What was last saved (null until a new log is first created), and the log
-  // whose version we send (null until then too).
   // svelte-ignore state_referenced_locally
   let saved: Fields | null = start
     ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note }
@@ -66,18 +58,13 @@
   let base = $state<WorkLog | null>(start)
   let deleted = false
 
-  /**
-   * Saves on its own (see autosave below). A new log is created as soon as it
-   * has a campaign; after that, only changed fields are sent.
-   */
   async function persist(): Promise<string | null | undefined> {
     if (deleted) return undefined
-    if (!campaignId) return base ? 'Pick a campaign.' : undefined // nothing to create yet
+    if (!campaignId) return base ? 'Pick a campaign.' : undefined
     if (minutes === undefined) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
     const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
     try {
       if (!base) {
-        // The client-made id makes a retried create harmless.
         base = await call(api.POST('/work-logs', { body: { id, ...now } }))
         saved = now
         onSaved?.()
@@ -92,7 +79,6 @@
       try {
         base = await send(base.version)
       } catch (err) {
-        // Changed elsewhere meanwhile: retry on the newest version with only our changes.
         const latest = (err as { body?: { error?: { details?: { current?: WorkLog } } } }).body?.error?.details?.current
         if (!isConflict(err) || !latest) throw err
         base = await send(latest.version)
@@ -116,7 +102,7 @@
         params: { path: { id: base.id } },
         body: { version: base.version, deleted: true },
       }))
-      deleted = true // nothing left to autosave
+      deleted = true
       onSaved?.()
       onClose()
       undoState.offer('Deleted the work log', async () => {
@@ -132,7 +118,6 @@
     }
   }
 </script>
-
 
 <Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
   <h2 class="title">{start ? 'edit work log' : 'log work'}</h2>

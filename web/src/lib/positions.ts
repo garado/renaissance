@@ -1,8 +1,3 @@
-/**
- * Position for an item dropped at `index` in a column, given the positions of the
- * other items in order. Only the moved item changes; it takes a value between
- * its new neighbours.
- */
 export function positionAt(others: number[], index: number): number {
   const before = others[index - 1]
   const after = others[index]

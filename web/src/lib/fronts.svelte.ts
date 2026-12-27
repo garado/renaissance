@@ -11,7 +11,6 @@ export type CampaignStatus = S['CampaignStatus']
 type CampaignChanges = Omit<S['CampaignPatch'], 'version'>
 type FrontChanges = Omit<S['FrontPatch'], 'version'>
 
-/** The lanes of a front's board, in order. Dropped campaigns aren't shown. */
 export const LANES = ['active', 'next', 'someday', 'done'] as const satisfies readonly CampaignStatus[]
 export type Lane = (typeof LANES)[number]
 
@@ -23,7 +22,6 @@ class FrontsState {
   loaded = $state(false)
   error = $state<string | null>(null)
 
-  /** Drag-and-drop state, shared by all lanes of all fronts. */
   dragging = $state<Campaign | null>(null)
   dropLane = $state<string | undefined>(undefined)
   dropIndex = $state(0)
@@ -40,7 +38,6 @@ class FrontsState {
     return this.campaigns.find((c) => c.id === id)
   }
 
-  /** A lane's campaigns: by position, except done, which shows the latest finished first. */
   lane(frontId: string, status: Lane): Campaign[] {
     const list = this.campaigns.filter((c) => c.front_id === frontId && c.status === status && c.deleted_at === null)
     return status === 'done'
@@ -55,7 +52,8 @@ class FrontsState {
     }
     this.#loading = true
     try {
-      await this.live.sync() // before the data, so no change in between is missed
+      // sync first so nothing in between is missed
+      await this.live.sync()
       const [fronts, campaigns] = await Promise.all([
         call(api.GET('/fronts')),
         call(api.GET('/campaigns')),
@@ -88,7 +86,6 @@ class FrontsState {
     }
   }
 
-  /** Sends only the given changes, with the version we last saw. Returns undefined on failure. */
   async updateCampaign(campaign: Campaign, changes: CampaignChanges): Promise<Campaign | undefined> {
     try {
       const updated = await call(api.PATCH('/campaigns/{id}', {
@@ -97,7 +94,7 @@ class FrontsState {
       }))
       this.#putCampaign(updated)
       this.error = null
-      void this.#refreshFronts() // counts and last-touched may have changed
+      void this.#refreshFronts()
       return updated
     } catch (err) {
       if (isConflict(err)) this.error = 'That campaign changed somewhere else. Showing the latest version.'
@@ -106,7 +103,6 @@ class FrontsState {
     }
   }
 
-  /** Moves a campaign to `index` in a lane, possibly of another front. */
   async moveCampaign(campaign: Campaign, frontId: string, status: Lane, index: number): Promise<void> {
     const others = this.lane(frontId, status).filter((c) => c.id !== campaign.id)
     const changes: CampaignChanges = {}
@@ -117,7 +113,6 @@ class FrontsState {
     if (status !== campaign.status) changes.status = status
     if (frontId !== campaign.front_id) changes.front_id = frontId
     if (Object.keys(changes).length === 0) return
-    // Show the move at once; the server's answer replaces it.
     this.#putCampaign({ ...campaign, ...changes } as Campaign)
     await this.updateCampaign(campaign, changes)
   }
@@ -149,7 +144,6 @@ class FrontsState {
     try {
       this.fronts = await call(api.GET('/fronts'))
     } catch {
-      /* the next poll catches up */
     }
   }
 

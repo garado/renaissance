@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Toggle } from '../lib/toggle.svelte'
 
-  /** "label  a / b": each toggle shows its current text, underlined while on. */
   let { label, toggles }: { label: string; toggles: Toggle[] } = $props()
 </script>
 

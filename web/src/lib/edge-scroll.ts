@@ -1,15 +1,10 @@
 import { tick } from 'svelte'
 import { slipstreamState } from './slipstream.svelte'
 
-/** Within this many pixels of an end, load more days. */
 const EDGE_PX = 600
 
 export type Axis = 'x' | 'y'
 
-/**
- * Loads more Slipstream days when `el` is scrolled near either end. Older days
- * are added before what's on screen, so the view is kept in place.
- */
 export async function loadAtEdges(el: HTMLElement, axis: Axis, opts: { future?: boolean } = {}): Promise<void> {
   if (!slipstreamState.loaded) return
   const pos = axis === 'y' ? el.scrollTop : el.scrollLeft
@@ -26,7 +21,6 @@ export async function loadAtEdges(el: HTMLElement, axis: Axis, opts: { future?: 
   }
 }
 
-/** Scrolls `el` so `target` sits in the middle. */
 export function centreOn(el: HTMLElement | undefined, target: HTMLElement | null | undefined, axis: Axis): void {
   if (!el || !target) return
   if (axis === 'y') el.scrollTop = target.offsetTop - el.clientHeight / 2

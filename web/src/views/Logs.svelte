@@ -9,7 +9,6 @@
 
   type Row = { log: WorkLog; campaign?: Campaign; front?: Front }
 
-  /** Logs grouped by day, newest day first (the server sends them in that order). */
   const days = $derived.by(() => {
     const out: { date: string; logs: Row[]; minutes: number }[] = []
     for (const log of workLogsState.logs) {
@@ -22,11 +21,10 @@
     return out
   })
 
-  /** Monday of the current week. */
   const weekStart = $derived.by(() => {
     const t = workLogsState.today
     if (!t) return ''
-    const weekday = (new Date(`${t}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday = 0
+    const weekday = (new Date(`${t}T00:00:00Z`).getUTCDay() + 6) % 7
     return addDays(t, -weekday)
   })
 
@@ -51,7 +49,6 @@
     return () => workLogsState.live.stop()
   })
 
-  // Load older logs when the bottom of the list comes into view.
   $effect(() => {
     if (!sentinel) return
     const observer = new IntersectionObserver((entries) => {
@@ -95,15 +92,12 @@
             <li>
               <button class="log" style:--c={front?.color ?? 'var(--border-strong)'} onclick={() => (editing = log)}>
                 <span class="main">
-                  <!-- Timed on a task: the task is the title, its campaign leads the line under it. -->
-                  <!-- "Be a good in-law (3h)": the duration rides on the title. -->
                   <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
                     <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
                   {:else if log.task_title}
                     <span class="sub">{campaign?.name ?? ''}</span>
                   {/if}
-                  <!-- The note is the log's own words: normal text, not a grey subtitle. -->
                   {#if log.note}<span class="note">{log.note}</span>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
@@ -167,7 +161,6 @@
     text-align: left;
     padding: 0.2rem 0;
   }
-  /* The title's left edge is the front's colour; the lines under it line up with the title text. */
   .main {
     --inset: calc(0.6rem + 2px);
     display: flex;
@@ -177,7 +170,6 @@
   .name { overflow-wrap: anywhere; padding-left: 0.6rem; border-left: 2px solid var(--c); }
   .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; padding-left: var(--inset); }
   .note { overflow-wrap: anywhere; white-space: pre-line; padding-left: var(--inset); }
-  /* A margin, not a space: Svelte trims leading whitespace inside the span. */
   .duration { color: var(--muted); margin-left: 0.3em; }
   .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }

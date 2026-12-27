@@ -1,4 +1,3 @@
-/** Today's local date as YYYY-MM-DD. */
 export function today(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -8,7 +7,6 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
 }
 
-/** "today", "tomorrow", "yesterday", "fri", "28 dec", "3 jan 2027". */
 export function shortDate(date: string, now = today()): string {
   const n = daysBetween(now, date)
   if (n === 0) return 'today'
@@ -24,7 +22,6 @@ export function shortDate(date: string, now = today()): string {
 
 export const isPast = (date: string, now = today()) => date < now
 
-/** "due today", "due tomorrow", "due in 3 days", "overdue 2 days". */
 export function dueText(date: string, now = today()): string {
   const n = daysBetween(now, date)
   if (n === 0) return 'due today'
@@ -33,7 +30,6 @@ export function dueText(date: string, now = today()): string {
   return `overdue ${-n} ${n === -1 ? 'day' : 'days'}`
 }
 
-/** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", "2 weeks ago", "3 months ago". */
 export function timeAgo(timestamp: string, now: number = Date.now()): string {
   const minutes = Math.floor((now - Date.parse(timestamp)) / 60_000)
   if (minutes < 1) return 'just now'
@@ -54,21 +50,15 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-/** Local calendar date (YYYY-MM-DD) of a timestamp. */
 export function localDateOf(timestamp: string): string {
   const d = new Date(timestamp)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** "3:42 pm" */
 export function clockTime(timestamp: string): string {
   return new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
 }
 
-/**
- * Minutes from what someone types: "90", "45m", "1h", "1h 30m", "1h30", "1.5h".
- * Empty → null. Anything else → undefined (invalid).
- */
 export function parseDuration(text: string): number | null | undefined {
   const s = text.trim().toLowerCase().replace(/\s+/g, '')
   if (!s) return null
@@ -83,7 +73,6 @@ function positive(n: number): number | undefined {
   return n > 0 && n <= 1440 ? n : undefined
 }
 
-/** 90 → "1h 30m", 45 → "45m", 120 → "2h". */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60

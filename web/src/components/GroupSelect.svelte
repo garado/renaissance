@@ -1,7 +1,6 @@
 <script lang="ts">
   import { groupsState } from '../lib/groups.svelte'
 
-  /** A sheet cell's group: — or one of the campaign's front's groups. New groups are made in the edit window. */
   let { frontId, value, label, onChange }: {
     frontId: string
     value: string | null

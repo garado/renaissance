@@ -1,7 +1,6 @@
 <script lang="ts">
   import { PRIORITIES, type Priority } from '../lib/priority'
 
-  /** A sheet cell's priority: — / high / med / low. */
   let { value, label, onChange }: {
     value: Priority | null
     label: string

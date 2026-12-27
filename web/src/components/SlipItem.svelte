@@ -26,7 +26,6 @@
 </div>
 
 <style>
-  /* The left edge is the front's colour. */
   .item {
     display: flex;
     gap: 0.45rem;

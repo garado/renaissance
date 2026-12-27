@@ -11,7 +11,6 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** Creates a client and returns its token. Only the hash is stored. */
 export function createClient(db: Db, name: string): { client: Client; token: string } {
   if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(name)) {
     throw new Error('Client name must be 1-32 chars of a-z, 0-9, _ or - (it becomes the event source)');
@@ -32,7 +31,6 @@ export function clientForToken(db: Db, token: string): Client | null {
   return row ? { id: row.id as string, name: row.name as string } : null;
 }
 
-/** Issues a new token for an existing client. The old token stops working at once. */
 export function rotateClientToken(db: Db, name: string): string {
   const token = randomBytes(32).toString('base64url');
   const result = db.prepare('UPDATE clients SET token_hash = ?, revoked_at = NULL WHERE name = ?')

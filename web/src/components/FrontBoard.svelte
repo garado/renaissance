@@ -28,7 +28,6 @@
 </section>
 
 <style>
-  /* One kanban column per front; its lanes stack inside it. */
   header {
     display: flex;
     flex-direction: column;

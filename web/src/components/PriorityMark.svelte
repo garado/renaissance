@@ -2,7 +2,6 @@
   import type { Priority } from '../lib/priority'
   import { tip } from '../lib/tooltip.svelte'
 
-  /** ↑ for high, ↓ for low; nothing for med or not set, to keep things quiet. */
   let { priority }: { priority: Priority | null | undefined } = $props()
 </script>
 

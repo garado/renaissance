@@ -1,10 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
 
-  /**
-   * Type-to-filter campaign picker. Matches campaign or front names; ↑/↓ and
-   * Enter (or click) pick, Escape closes. `value` is the chosen campaign id.
-   */
   let {
     campaigns, fronts, value = $bindable(''), placeholder = 'type to search campaigns',
   }: { campaigns: Campaign[]; fronts: Front[]; value?: string; placeholder?: string } = $props()
@@ -27,7 +23,6 @@
     })
   })
 
-  // Show the chosen campaign's name while the list is closed.
   $effect(() => {
     if (!open) query = selected?.name ?? ''
   })
@@ -52,12 +47,12 @@
       highlighted = (highlighted + step + matches.length) % Math.max(matches.length, 1)
       list?.children[highlighted]?.scrollIntoView({ block: 'nearest' })
     } else if (e.key === 'Enter' && open) {
-      e.preventDefault() // don't submit the form
+      e.preventDefault()
       const c = matches[highlighted]
       if (c) pick(c)
     } else if (e.key === 'Escape' && open) {
       e.preventDefault()
-      e.stopPropagation() // close the list, not the window
+      e.stopPropagation()
       open = false
     }
   }
@@ -85,7 +80,6 @@
   {#if open}
     <ul id={listId} role="listbox" bind:this={list}>
       {#each matches as c, i (c.id)}
-        <!-- mousedown, not click: it fires before the input's blur closes the list -->
         <li
           role="option"
           aria-selected={c.id === value}
@@ -143,7 +137,6 @@
   .name { overflow-wrap: anywhere; }
   .front { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
   .chosen .name { text-decoration: underline; text-underline-offset: 0.2em; }
-  /* Highlighted option: inverted, Light Phone style. */
   li.highlighted { background: var(--fg); color: var(--bg); }
   li.highlighted .front { color: var(--bg); opacity: 0.7; }
   .empty { color: var(--muted); cursor: default; }

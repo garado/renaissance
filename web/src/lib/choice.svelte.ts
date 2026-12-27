@@ -5,10 +5,6 @@ export interface ChoiceOption {
   label: string
 }
 
-/**
- * One pick from a few options (sort order, board/list view, ...), remembered in
- * this browser under `key`. Show it with <ChoiceControl label="view" choice={...} />.
- */
 export class Choice<O extends ChoiceOption = ChoiceOption> {
   readonly options: O[]
   readonly #key: string
