@@ -1244,12 +1244,19 @@ export class Service {
         : []),
       (c) => c.campaign_id,
     );
+    const activeHabits = groupBy(
+      this.hydrateHabits(rows.length
+        ? this.all(`SELECT * FROM habits WHERE deleted_at IS NULL AND status = 'active' AND campaign_id IN (${rows.map(() => '?').join(', ')}) ORDER BY position, created_at`, ...rows.map((r) => r.id))
+        : []),
+      (h) => h.campaign_id,
+    );
     return rows.map((r) => ({
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count' | 'counters'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count' | 'counters' | 'habits'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
       open_task_count: open.get(r.id as string) ?? 0,
       active_habit_count: habits.get(r.id as string) ?? 0,
       counters: counters.get(r.id as string) ?? [],
+      habits: activeHabits.get(r.id as string) ?? [],
     }));
   }
 

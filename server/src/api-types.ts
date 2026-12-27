@@ -752,6 +752,8 @@ export interface components {
             active_habit_count: number;
             /** @description The campaign's counters, by position. */
             counters: components["schemas"]["Counter"][];
+            /** @description The campaign's active habits, by position. */
+            habits: components["schemas"]["Habit"][];
             priority: components["schemas"]["Priority"];
             due_on: components["schemas"]["FuzzyDate"];
             scheduled_on: components["schemas"]["FuzzyDate"];
