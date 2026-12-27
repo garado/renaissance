@@ -4,6 +4,8 @@
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import FrontChip from './FrontChip.svelte'
+  import BellSimpleZIcon from 'phosphor-svelte/lib/BellSimpleZIcon'
+  import { tip } from '../lib/tooltip.svelte'
   import TaskRow from './TaskRow.svelte'
 
   let {
@@ -61,9 +63,9 @@
 <section class={['column', { target: isTarget }]}>
   <header>
     {#if onEditCampaign}
-      <button class="title-button" onclick={onEditCampaign}><h2>{title}</h2></button>
+      <button class="title-button" onclick={onEditCampaign}><h2>{title}{@render zz()}</h2></button>
     {:else}
-      <h2>{title}</h2>
+      <h2>{title}{@render zz()}</h2>
     {/if}
     {#if fronts.length > 0}
       <div class="chips">
@@ -102,6 +104,12 @@
   </ul>
 </section>
 
+{#snippet zz()}
+  {#if campaign?.kind === 'ongoing' && !tasks.some((t) => t.status === 'todo' || t.status === 'started')}
+    <span class="zz" aria-label="resting" {@attach tip('resting')}><BellSimpleZIcon size="0.8em" /></span>
+  {/if}
+{/snippet}
+
 <style>
   .column {
     display: flex;
@@ -130,6 +138,7 @@
   }
   .due { font-size: 0.75rem; color: var(--muted); }
   .overdue { color: var(--danger); }
+  .zz { display: inline-flex; vertical-align: -0.15em; margin-left: 0.4rem; color: var(--muted); }
 
   ul {
     list-style: none;

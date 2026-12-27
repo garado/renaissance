@@ -29,3 +29,6 @@ export class Collapsed {
 export const sheetCollapsed = new Collapsed('sheet.collapsed')
 
 export const frontSheetCollapsed = new Collapsed('sheet.fronts.collapsed')
+
+// fronts board: group ids that are expanded (collapsed by default)
+export const boardGroupsOpen = new Collapsed('board.fronts.groups.open')

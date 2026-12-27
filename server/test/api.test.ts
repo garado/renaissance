@@ -840,3 +840,24 @@ describe('work logs by task', () => {
     assert.equal((await req('GET', `/work-logs?campaign_id=${c.id}`)).body.length, 2);
   });
 });
+
+describe('campaign kind', () => {
+  test('project by default; ongoing is never done; open_task_count counts open tasks', async () => {
+    const { req, front, campaign, task } = await setup();
+    const f = await front();
+    const p = await campaign(f.id);
+    assert.equal(p.kind, 'project');
+    assert.equal(p.open_task_count, 0);
+    const o = await campaign(f.id, { name: 'Maintain site', kind: 'ongoing' });
+    assert.equal(o.kind, 'ongoing');
+    assert.equal((await req('POST', '/campaigns', { front_id: f.id, name: 'x', kind: 'ongoing', status: 'done' })).status, 400);
+    assert.equal((await req('PATCH', `/campaigns/${o.id}`, { version: 1, status: 'done' })).status, 400);
+    const t = await task({ campaign_id: o.id });
+    await task({ campaign_id: o.id, status: 'done' });
+    assert.equal((await req('GET', `/campaigns/${o.id}`)).body.open_task_count, 1);
+    await req('PATCH', `/tasks/${t.id}`, { version: 1, status: 'done' });
+    assert.equal((await req('GET', `/campaigns/${o.id}`)).body.open_task_count, 0);
+    const switched = (await req('PATCH', `/campaigns/${p.id}`, { version: 1, kind: 'ongoing' })).body;
+    assert.equal(switched.kind, 'ongoing');
+  });
+});

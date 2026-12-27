@@ -32,6 +32,7 @@
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
   let name = $state(start.name)
   let status = $state<CampaignStatus>(start.status)
+  let kind = $state<Campaign['kind']>(start.kind)
   let priority = $state<Priority | null>(start.priority ?? null)
   let frontId = $state(start.front_id)
   let groupId = $state<string | null>(start.group_id)
@@ -39,7 +40,12 @@
   let dueOn = $state(start.due_on ?? '')
   let description = $state(start.description ?? '')
 
-  const statuses: CampaignStatus[] = ['active', 'next', 'someday', 'done', 'dropped']
+  const statuses = $derived<CampaignStatus[]>(kind === 'ongoing' ? ['active', 'next', 'someday', 'dropped'] : ['active', 'next', 'someday', 'done', 'dropped'])
+
+  function setKind(k: Campaign['kind']) {
+    kind = k
+    if (k === 'ongoing' && status === 'done') status = 'active'
+  }
   const others = $derived(editor.fronts.filter((f) => f.id !== frontId))
   const frontGroups = $derived(groupsState.inFront(frontId))
   let groupError = $state<string | null>(null)
@@ -59,11 +65,12 @@
   }
 
   type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
-  type Fields = Required<Pick<Changes, 'name' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'description'>>
+  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'description'>>
 
   function current(): Fields {
     return {
       name: name.trim() || saved.name,
+      kind,
       status,
       priority,
       front_id: frontId,
@@ -76,7 +83,7 @@
 
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
-    name: start.name, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
+    name: start.name, kind: start.kind, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
     tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, description: start.description,
   }
   // svelte-ignore state_referenced_locally
@@ -130,7 +137,7 @@
     modals.show(open, { kind: 'campaign', campaign: base })
   }
   watchChanges(
-    () => JSON.stringify([name, status, priority, frontId, groupId, tags, dueOn, description]),
+    () => JSON.stringify([name, kind, status, priority, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
   )
 </script>
@@ -141,6 +148,14 @@
   <div class="heading">
     <span class="label">campaign</span>
     <input class="field title" bind:value={name} aria-label="Name" />
+  </div>
+
+  <div class="row">
+    <span class="label">type</span>
+    <div class="options">
+      <button type="button" class={{ active: kind === 'project' }} onclick={() => setKind('project')}>project</button>
+      <button type="button" class={{ active: kind === 'ongoing' }} onclick={() => setKind('ongoing')}>ongoing</button>
+    </div>
   </div>
 
   <div class="row">

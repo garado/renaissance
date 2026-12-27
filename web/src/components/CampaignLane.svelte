@@ -4,6 +4,12 @@
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
   import { byDueThenPriority } from '../lib/priority'
+  import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
+  import { groupsState } from '../lib/groups.svelte'
+  import BellSimpleZIcon from 'phosphor-svelte/lib/BellSimpleZIcon'
+  import { tip } from '../lib/tooltip.svelte'
+  import { boardGroupsOpen as groupsOpen } from '../lib/collapsed.svelte'
 
   let { front, status, onOpen }: { front: Front; status: Lane; onOpen: (c: Campaign) => void } = $props()
 
@@ -14,11 +20,21 @@
   let expanded = $state(false)
   let adding = $state(false)
 
+  const resting = (c: Campaign) => c.kind === 'ongoing' && c.open_task_count === 0
+
   const key = $derived(laneKey(front.id, status))
   const campaigns = $derived(status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
   const shown = $derived(status === 'done' && !expanded ? campaigns.slice(0, DONE_SHOWN) : campaigns)
   const isTarget = $derived(frontsState.dragging !== null && frontsState.dropLane === key)
   const others = $derived(shown.filter((c) => c.id !== frontsState.dragging?.id))
+
+  const inFront = $derived(groupsState.inFront(front.id))
+  const ungrouped = $derived(shown.filter((c) => !c.group_id || !inFront.some((g) => g.id === c.group_id)))
+  const grouped = $derived(
+    inFront
+      .map((group) => ({ group, list: shown.filter((c) => c.group_id === group.id) }))
+      .filter((g) => g.list.length > 0),
+  )
 
   function onDragOver(e: DragEvent) {
     if (!frontsState.dragging) return
@@ -75,22 +91,22 @@
       if (!list.contains(e.relatedTarget as Node)) frontsState.dropLane = undefined
     }}
   >
-    {#each shown as c (c.id)}
-      <li class={{ line: isTarget && others.indexOf(c) === frontsState.dropIndex }}>
-        <button
-          class={['item', { dragging: frontsState.dragging?.id === c.id }]}
-          data-campaign={c.id}
-          draggable="true"
-          ondragstart={(e) => onDragStart(e, c)}
-          ondragend={onDragEnd}
-          onclick={() => onOpen(c)}
-        >
-          <span class="name">{c.name}</span>
-          {#if c.due_on && status !== 'done'}
-            <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
-          {/if}
+    {#each ungrouped as c (c.id)}
+      {@render item(c, false)}
+    {/each}
+    {#each grouped as { group, list: members } (group.id)}
+      <li>
+        <button class="group" onclick={() => groupsOpen.toggle(group.id)} aria-expanded={groupsOpen.has(group.id)}>
+          {#if groupsOpen.has(group.id)}<CaretDownIcon size="0.75rem" />{:else}<CaretRightIcon size="0.75rem" />{/if}
+          <span class="group-name">{group.name}</span>
+          <span class="muted count">{members.length}</span>
         </button>
       </li>
+      {#if groupsOpen.has(group.id)}
+        {#each members as c (c.id)}
+          {@render item(c, true)}
+        {/each}
+      {/if}
     {/each}
     {#if status === 'done' && campaigns.length > DONE_SHOWN}
       <li>
@@ -117,6 +133,24 @@
     </li>
   </ul>
 </div>
+
+{#snippet item(c: Campaign, nested: boolean)}
+  <li class={{ line: isTarget && others.indexOf(c) === frontsState.dropIndex }}>
+    <button
+      class={['item', { dragging: frontsState.dragging?.id === c.id, nested }]}
+      data-campaign={c.id}
+      draggable="true"
+      ondragstart={(e) => onDragStart(e, c)}
+      ondragend={onDragEnd}
+      onclick={() => onOpen(c)}
+    >
+      <span class={['name', { resting: resting(c) }]}>{c.name}{#if resting(c)}<span class="zz" aria-label="resting" {@attach tip('resting')}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
+      {#if !resting(c) && c.due_on && status !== 'done'}
+        <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
+      {/if}
+    </button>
+  </li>
+{/snippet}
 
 <style>
   .lane { min-width: 0; }
@@ -153,6 +187,19 @@
   }
   .item.dragging { opacity: 0.35; }
   .name { overflow-wrap: anywhere; }
+  .name.resting { color: var(--muted); }
+  .zz { display: inline-flex; vertical-align: -0.2em; margin-left: 0.35rem; }
+  .item.nested { padding-left: 1.1rem; }
+  .group {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.1rem;
+    text-align: left;
+  }
+  .group-name { overflow-wrap: anywhere; }
+  .group .count { margin-left: auto; font-size: 0.8rem; }
   .item:hover .name { color: var(--muted); }
 
   .meta {

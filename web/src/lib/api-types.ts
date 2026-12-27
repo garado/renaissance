@@ -350,6 +350,11 @@ export interface components {
         FrontStatus: "active" | "paused";
         /** @enum {string} */
         CampaignStatus: "active" | "next" | "someday" | "done" | "dropped";
+        /**
+         * @description project has an end; ongoing never does (it can't be done) and rests when it has no open tasks.
+         * @enum {string}
+         */
+        CampaignKind: "project" | "ongoing";
         /** @enum {string} */
         TaskStatus: "todo" | "started" | "done" | "dropped";
         /**
@@ -410,6 +415,9 @@ export interface components {
             name: string;
             description: string | null;
             status: components["schemas"]["CampaignStatus"];
+            kind: components["schemas"]["CampaignKind"];
+            /** @description Tasks still todo or started. */
+            open_task_count: number;
             priority: components["schemas"]["Priority"];
             /** Format: date */
             due_on: string | null;
@@ -436,6 +444,7 @@ export interface components {
             name: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
+            kind?: components["schemas"]["CampaignKind"];
             priority?: components["schemas"]["Priority"];
             /** Format: date */
             due_on?: string | null;
@@ -455,6 +464,7 @@ export interface components {
             name?: string;
             description?: string | null;
             status?: components["schemas"]["CampaignStatus"];
+            kind?: components["schemas"]["CampaignKind"];
             priority?: components["schemas"]["Priority"];
             /** Format: date */
             due_on?: string | null;

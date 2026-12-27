@@ -33,7 +33,7 @@ type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'position'] as const;
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
@@ -141,11 +141,13 @@ export class Service {
       const id = input.id ?? ulid();
       const now = this.now();
       const status = input.status ?? 'next';
+      const kind = input.kind ?? 'project';
+      assertKindStatus(kind, status);
       this.run(
-        `INSERT INTO campaigns (id, front_id, group_id, name, description, status, priority, due_on, position,
+        `INSERT INTO campaigns (id, front_id, group_id, kind, name, description, status, priority, due_on, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.front_id, input.group_id ?? null, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.front_id, input.group_id ?? null, kind, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
@@ -167,6 +169,7 @@ export class Service {
       if (patch.front_id !== undefined) this.assertExists('fronts', patch.front_id, 'front_id');
 
       const changes = diff(current, patch, CAMPAIGN_FIELDS);
+      assertKindStatus((patch.kind ?? current.kind) as Campaign['kind'], (patch.status ?? current.status) as Campaign['status']);
       const frontId = (patch.front_id ?? current.front_id) as string;
       if ('front_id' in changes && patch.position === undefined) {
         changes.position = [current.position, this.nextPosition(
@@ -795,9 +798,14 @@ export class Service {
       this.all('SELECT campaign_id, front_id FROM campaign_fronts ORDER BY front_id'),
       (r) => r.campaign_id as string,
     );
+    const open = new Map(
+      this.all(`SELECT campaign_id, COUNT(*) n FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} GROUP BY campaign_id`)
+        .map((r) => [r.campaign_id as string, r.n as number]),
+    );
     return rows.map((r) => ({
-      ...(r as Omit<Campaign, 'tag_front_ids'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
+      open_task_count: open.get(r.id as string) ?? 0,
     }));
   }
 
@@ -905,4 +913,8 @@ function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
     m.get(k)!.push(it);
   }
   return m;
+}
+
+function assertKindStatus(kind: Campaign['kind'], status: Campaign['status']): void {
+  if (kind === 'ongoing' && status === 'done') throw badRequest('an ongoing campaign is never done');
 }

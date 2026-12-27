@@ -9,7 +9,7 @@
     <span class="dot" aria-hidden="true"></span>
     <span class="name" {@attach tip(timerState.running.log.task_title ? timerState.running.campaign_name : undefined)}>{timerState.label}</span>
     <span class="elapsed">{timerState.elapsed}</span>
-    <button class="stop" onclick={() => timerState.stop()} disabled={timerState.busy} aria-label="Stop the timer" {@attach tip('stop and add a note')}>■</button>
+    <button class="stop" onclick={() => timerState.stop()} disabled={timerState.busy} aria-label="Stop the timer" {@attach tip('stop and add a note')}><span class="square"></span></button>
   </div>
 {:else if timerState.error}
   <span class="error" {@attach tip(timerState.error)}>timer error</span>
@@ -38,6 +38,7 @@
     white-space: nowrap;
   }
   .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .stop { font-size: 0.8rem; }
+  .stop { line-height: 1; }
+  .square { display: inline-block; width: 0.6rem; height: 0.6rem; background: currentColor; vertical-align: middle; position: relative; top: -0.15em; }
   .error { color: var(--danger); font-size: 0.85rem; }
 </style>
