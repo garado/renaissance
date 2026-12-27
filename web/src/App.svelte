@@ -220,7 +220,7 @@
   .tools button, .tools a { color: var(--muted); text-decoration: none; }
   .tools button:hover, .tools a:hover, .tools a.active { color: var(--fg); }
   .tools .search, .tools .icon { display: inline-flex; align-self: center; }
-  .tools .icon { position: relative; }
+  .tools .search, .tools .icon { position: relative; top: -2px; }
 
   main {
     flex: 1;
