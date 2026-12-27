@@ -4,6 +4,7 @@
   import { fraction, progressText, type Counter } from '../lib/counters'
   import { ulid } from '../lib/ulid'
   import { tip } from '../lib/tooltip.svelte'
+  import { timerState } from '../lib/timer.svelte'
 
   let { campaignId, onOpen, onLog, adding = $bindable(false), count = $bindable() }: {
     count?: number
@@ -82,8 +83,12 @@
           <div class="top">
             <button type="button" class="name" onclick={() => onOpen(c)}>{progressText(c)}</button>
             <span class="actions">
-              <button type="button" class="muted" onclick={() => plusOne(c)} disabled={busy} {@attach tip(`count one ${c.name}`)}>+1</button>
-              <button type="button" class="muted" onclick={() => onLog(c)} {@attach tip('count with a note')}>+ note</button>
+              {#if c.measure === 'time'}
+                <button type="button" class="muted" onclick={() => timerState.startCampaign(campaignId)} disabled={timerState.busy} {@attach tip('start the timer on this campaign')}>▶ start</button>
+              {:else}
+                <button type="button" class="muted" onclick={() => plusOne(c)} disabled={busy} {@attach tip(`count one ${c.name}`)}>+1</button>
+                <button type="button" class="muted" onclick={() => onLog(c)} {@attach tip('count with a note')}>+ note</button>
+              {/if}
             </span>
           </div>
           {#if fraction(c) !== null}

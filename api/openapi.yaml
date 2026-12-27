@@ -921,18 +921,26 @@ components:
 
   schemas:
     CounterPeriod:
-      description: total never resets; year and month count only logs in the current one.
+      description: |
+        total never resets; week (monday-sunday), month and year count only the current one;
+        rolling counts the last `window_days` days, today included.
       type: string
-      enum: [total, year, month]
+      enum: [total, week, month, year, rolling]
+    CounterMeasure:
+      description: count adds the amounts of logs that name this counter; time adds the minutes of all the campaign's logs.
+      type: string
+      enum: [count, time]
     Counter:
       description: Something a campaign counts, like books. Work logs with this counter_id add their amount.
       type: object
-      required: [id, campaign_id, name, target, period, position, progress, history, version, created_at, updated_at, deleted_at]
+      required: [id, campaign_id, name, measure, target, period, window_days, position, progress, history, version, created_at, updated_at, deleted_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id: { $ref: '#/components/schemas/Ulid' }
         name: { type: string, description: 'What is counted, plural: books, km.' }
-        target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        target: { type: [number, 'null'], exclusiveMinimum: 0, description: In minutes for time counters. }
+        measure: { $ref: '#/components/schemas/CounterMeasure' }
+        window_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: Days counted when period is rolling; null otherwise. }
         period: { $ref: '#/components/schemas/CounterPeriod' }
         position: { type: number }
         progress: { type: number, description: Sum of amounts in the current period. }
@@ -960,6 +968,8 @@ components:
         campaign_id: { $ref: '#/components/schemas/Ulid' }
         name: { type: string, minLength: 1, maxLength: 50 }
         target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        measure: { $ref: '#/components/schemas/CounterMeasure' }
+        window_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: Days counted when period is rolling; null otherwise. }
         period: { $ref: '#/components/schemas/CounterPeriod' }
         position: { type: number }
     CounterPatch:
@@ -971,6 +981,8 @@ components:
         deleted: { type: boolean, description: true deletes the counter; its logs stay but no longer count. false restores. }
         name: { type: string, minLength: 1, maxLength: 50 }
         target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        measure: { $ref: '#/components/schemas/CounterMeasure' }
+        window_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: Days counted when period is rolling; null otherwise. }
         period: { $ref: '#/components/schemas/CounterPeriod' }
         position: { type: number }
     HabitStatus:

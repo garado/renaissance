@@ -44,10 +44,18 @@ class TimerState {
     }
   }
 
-  async startTask(taskId: string): Promise<void> {
+  startTask(taskId: string): Promise<void> {
+    return this.#start({ task_id: taskId })
+  }
+
+  startCampaign(campaignId: string): Promise<void> {
+    return this.#start({ campaign_id: campaignId })
+  }
+
+  async #start(body: { task_id?: string; campaign_id?: string }): Promise<void> {
     this.busy = true
     try {
-      const res = await call(api.POST('/timer/start', { body: { task_id: taskId } }))
+      const res = await call(api.POST('/timer/start', { body }))
       this.#set(res.running)
       this.error = null
     } catch (err) {

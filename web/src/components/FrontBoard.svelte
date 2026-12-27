@@ -1,12 +1,24 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
   import { timeAgo } from '../lib/dates'
+  import { tip } from '../lib/tooltip.svelte'
   import { frontsState, LANES } from '../lib/fronts.svelte'
   import CampaignLane from './CampaignLane.svelte'
 
   let {
     front, onEditFront, onEditCampaign,
   }: { front: Front; onEditFront: () => void; onEditCampaign: (c: Campaign) => void } = $props()
+
+  const QUIET_DAYS = 14
+  // only worth showing once a front has gone quiet
+  const quiet = $derived.by(() => {
+    if (!front.last_touched_at) return 'no progress yet'
+    const days = Math.floor((Date.now() - Date.parse(front.last_touched_at)) / 86_400_000)
+    if (days < QUIET_DAYS) return null
+    if (days < 60) return `quiet ${Math.floor(days / 7)} weeks`
+    if (days < 730) return `quiet ${Math.floor(days / 30)} months`
+    return `quiet ${Math.floor(days / 365)} years`
+  })
 </script>
 
 <section class="front">
@@ -15,9 +27,9 @@
       <span class="swatch" style:--c={front.color} aria-hidden="true"></span>
       <h2>{front.name}</h2>
     </button>
-    <span class="meta">
-      {front.last_touched_at ? `updated ${timeAgo(front.last_touched_at)}` : 'never updated'}
-    </span>
+    {#if quiet}
+      <span class="meta" {@attach tip(front.last_touched_at ? `last progress ${timeAgo(front.last_touched_at)}` : undefined)}>{quiet}</span>
+    {/if}
   </header>
 
   <div class="lanes">

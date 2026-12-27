@@ -68,7 +68,7 @@
   let counterId = $state<string | null>(start?.counter_id ?? counter)
   // svelte-ignore state_referenced_locally
   let amountText = $state(start?.amount != null ? String(start.amount) : counter ? '1' : '')
-  const counters = $derived(campaigns.find((c) => c.id === campaignId)?.counters ?? [])
+  const counters = $derived((campaigns.find((c) => c.id === campaignId)?.counters ?? []).filter((c) => c.measure === 'count'))
   // until campaigns load, keep what we were given
   const counting = $derived(campaigns.length === 0 || counters.some((c) => c.id === counterId) ? counterId : null)
   const amount = $derived.by(() => {

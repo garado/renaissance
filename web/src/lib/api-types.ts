@@ -526,17 +526,27 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * @description total never resets; year and month count only logs in the current one.
+         * @description total never resets; week (monday-sunday), month and year count only the current one;
+         *     rolling counts the last `window_days` days, today included.
          * @enum {string}
          */
-        CounterPeriod: "total" | "year" | "month";
+        CounterPeriod: "total" | "week" | "month" | "year" | "rolling";
+        /**
+         * @description count adds the amounts of logs that name this counter; time adds the minutes of all the campaign's logs.
+         * @enum {string}
+         */
+        CounterMeasure: "count" | "time";
         /** @description Something a campaign counts, like books. Work logs with this counter_id add their amount. */
         Counter: {
             id: components["schemas"]["Ulid"];
             campaign_id: components["schemas"]["Ulid"];
             /** @description What is counted, plural: books, km. */
             name: string;
+            /** @description In minutes for time counters. */
             target: number | null;
+            measure: components["schemas"]["CounterMeasure"];
+            /** @description Days counted when period is rolling; null otherwise. */
+            window_days: number | null;
             period: components["schemas"]["CounterPeriod"];
             position: number;
             /** @description Sum of amounts in the current period. */
@@ -557,6 +567,9 @@ export interface components {
             campaign_id: components["schemas"]["Ulid"];
             name: string;
             target?: number | null;
+            measure?: components["schemas"]["CounterMeasure"];
+            /** @description Days counted when period is rolling; null otherwise. */
+            window_days?: number | null;
             period?: components["schemas"]["CounterPeriod"];
             position?: number;
         };
@@ -566,6 +579,9 @@ export interface components {
             deleted?: boolean;
             name?: string;
             target?: number | null;
+            measure?: components["schemas"]["CounterMeasure"];
+            /** @description Days counted when period is rolling; null otherwise. */
+            window_days?: number | null;
             period?: components["schemas"]["CounterPeriod"];
             position?: number;
         };

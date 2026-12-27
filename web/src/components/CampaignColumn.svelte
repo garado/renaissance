@@ -14,6 +14,8 @@
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import PlusCircleIcon from 'phosphor-svelte/lib/PlusCircleIcon'
+  import PlayCircleIcon from 'phosphor-svelte/lib/PlayCircleIcon'
+  import { timerState } from '../lib/timer.svelte'
   import { toggleDay, weekCount, type Habit } from '../lib/habits'
   import { errorMessage } from '../lib/session.svelte'
 
@@ -135,12 +137,18 @@
     <ul class="extras">
       {#each counters as c (c.id)}
         <li class="row">
-          <button class="mark" onclick={() => countOne(c)} aria-label="Count one {c.name}" {@attach tip(`+1 `)}>
-            <PlusCircleIcon size="1.05rem" weight="bold" />
-          </button>
+          {#if c.measure === 'time'}
+            <button class="mark" onclick={() => timerState.startCampaign(c.campaign_id)} disabled={timerState.busy} aria-label="Start the timer on {title}" {@attach tip('start the timer')}>
+              <PlayCircleIcon size="1.05rem" weight="bold" />
+            </button>
+          {:else}
+            <button class="mark" onclick={() => countOne(c)} aria-label="Count one {c.name}" {@attach tip(`+1 ${c.name}`)}>
+              <PlusCircleIcon size="1.05rem" weight="bold" />
+            </button>
+          {/if}
           <button class="body" onclick={() => modals.show({ kind: 'counter', counter: c })}>
             <span class="title">{c.name}</span>
-            <span class="meta">{progressText(c).replace(` `, '')}</span>
+            <span class="meta">{progressText(c).replace(` ${c.name}`, '')}</span>
             {#if fraction(c) !== null}
               <span class="bar"><span class="fill" style:width="{fraction(c)! * 100}%"></span></span>
             {/if}

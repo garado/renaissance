@@ -1141,3 +1141,32 @@ describe('counters', () => {
     assert.equal((await req('GET', `/work-logs?campaign_id=${c.id}`)).body[0].counter_name, null);
   });
 });
+
+describe('time counters', () => {
+  test('add up the minutes of every log of the campaign, per week or over the last N days', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id, { kind: 'ongoing' });
+    const weekly = (await req('POST', '/counters', { campaign_id: c.id, name: 'guitar', measure: 'time', target: 120, period: 'week' })).body;
+    const rolling = (await req('POST', '/counters', { campaign_id: c.id, name: 'guitar', measure: 'time', target: 120, period: 'rolling', window_days: 14 })).body;
+    assert.equal(rolling.window_days, 14);
+    // today is wed 2026-12-23
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 30 });
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 20, worked_on: '2026-12-21' });
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 40, worked_on: '2026-12-15' });
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 60, worked_on: '2026-12-01' });
+    const byId = Object.fromEntries((await req('GET', `/counters?campaign_id=${c.id}`)).body.map((x: any) => [x.id, x]));
+    assert.equal(byId[weekly.id].progress, 50);
+    assert.deepEqual(byId[weekly.id].history.map((h: any) => h.period), ['2026-W51', '2026-W49']);
+    assert.equal(byId[rolling.id].progress, 90);
+  });
+
+  test('rolling needs days; logs cannot name a time counter; window clears when leaving rolling', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    assert.equal((await req('POST', '/counters', { campaign_id: c.id, name: 'x', period: 'rolling' })).status, 400);
+    const t = (await req('POST', '/counters', { campaign_id: c.id, name: 'x', measure: 'time', period: 'rolling', window_days: 7 })).body;
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, counter_id: t.id, amount: 1 })).status, 400);
+    const weekly = (await req('PATCH', `/counters/${t.id}`, { version: t.version, period: 'week' })).body;
+    assert.equal(weekly.window_days, null);
+  });
+});
