@@ -13,8 +13,13 @@
   import { refreshAll } from '../lib/refresh'
   import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
+  import CampaignLogs from './CampaignLogs.svelte'
+  import WorkLogModal from './WorkLogModal.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
+
+  let openLog = $state<components['schemas']['WorkLog'] | null>(null)
+  let logsVersion = $state(0)
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
@@ -117,7 +122,9 @@
   )
 </script>
 
-<Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError}>
+<Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError} wide>
+  <div class="cols">
+  <div class="fields">
   <input class="field title" bind:value={name} aria-label="Name" />
 
   <div class="row">
@@ -177,7 +184,14 @@
     <span class="label">description</span>
     <textarea bind:value={description} rows="4"></textarea>
   </label>
+  </div>
+  <CampaignLogs campaignId={campaign.id} onOpen={(log) => (openLog = log)} version={logsVersion} />
+  </div>
 </Modal>
+
+{#if openLog}
+  <WorkLogModal log={openLog} onClose={() => (openLog = null)} onSaved={() => (logsVersion += 1)} />
+{/if}
 
 <style>
   .tags {
@@ -190,4 +204,13 @@
   .tag:hover { opacity: 0.8; }
   .tag :global(.chip) { min-width: 6rem; }
   .group-error { color: var(--danger); margin: 0; font-size: 0.85rem; }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+  @media (max-width: 48rem) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
