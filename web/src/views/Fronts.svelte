@@ -28,6 +28,19 @@
   let editingFront = $state<Front | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
 
+  let adding = $state(false)
+  let draft = $state('')
+
+  async function addFront(e: SubmitEvent) {
+    e.preventDefault()
+    const name = draft.trim()
+    if (!name) return
+    if (await frontsState.createFront(name)) {
+      draft = ''
+      adding = false
+    }
+  }
+
   $effect(() => {
     void frontsState.load()
     frontsState.live.start()
@@ -45,6 +58,23 @@
   </div>
   <div class="controls">
     <span class="muted count">{#if frontsState.loaded}{frontsState.fronts.length} fronts{/if}</span>
+    {#if adding}
+      <form onsubmit={addFront}>
+        <input
+          class="new-front"
+          bind:value={draft}
+          placeholder="front name"
+          aria-label="New front name"
+          {@attach (el) => el.focus()}
+          onkeydown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
+          onblur={() => {
+            if (!draft.trim()) adding = false
+          }}
+        />
+      </form>
+    {:else}
+      <button onclick={() => (adding = true)}>+ front</button>
+    {/if}
   </div>
 </div>
 
@@ -88,6 +118,7 @@
     flex-wrap: wrap;
   }
   .count { font-variant-numeric: tabular-nums; }
+  .new-front { border-bottom: 1px solid var(--fg); padding: 0; width: 10rem; }
 
   .error {
     color: var(--danger);

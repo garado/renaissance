@@ -117,6 +117,19 @@ class FrontsState {
     await this.updateCampaign(campaign, changes)
   }
 
+  async createFront(name: string): Promise<boolean> {
+    const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'front'
+    try {
+      const front = await call(api.POST('/fronts', { body: { id: ulid(), slug, name } }))
+      this.fronts = [...this.fronts, front]
+      this.error = null
+      return true
+    } catch (err) {
+      this.#fail(err)
+      return false
+    }
+  }
+
   async updateFront(front: Front, changes: FrontChanges): Promise<Front | undefined> {
     try {
       const updated = await call(api.PATCH('/fronts/{id}', {
