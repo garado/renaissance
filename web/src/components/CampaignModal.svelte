@@ -15,11 +15,16 @@
   import { PRIORITIES, type Priority } from '../lib/priority'
   import CampaignLogs from './CampaignLogs.svelte'
   import WorkLogModal from './WorkLogModal.svelte'
+  import CampaignTasks from './CampaignTasks.svelte'
+  import TaskModal from './TaskModal.svelte'
+  import type { Task } from '../lib/api'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
   let openLog = $state<components['schemas']['WorkLog'] | null>(null)
   let logsVersion = $state(0)
+  let openTask = $state<Task | null>(null)
+  let tasksVersion = $state(0)
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
@@ -185,10 +190,20 @@
     <textarea bind:value={description} rows="4"></textarea>
   </label>
   </div>
-  <CampaignLogs campaignId={campaign.id} onOpen={(log) => (openLog = log)} version={logsVersion} />
+  <div class="side">
+    <CampaignTasks campaignId={campaign.id} onOpen={(t) => (openTask = t)} version={tasksVersion} />
+    <CampaignLogs campaignId={campaign.id} onOpen={(log) => (openLog = log)} version={logsVersion} />
+  </div>
   </div>
 </Modal>
 
+{#if openTask}
+  <TaskModal task={openTask} onClose={() => {
+    openTask = null
+    tasksVersion += 1
+    logsVersion += 1
+  }} />
+{/if}
 {#if openLog}
   <WorkLogModal log={openLog} onClose={() => (openLog = null)} onSaved={() => (logsVersion += 1)} />
 {/if}
@@ -210,6 +225,7 @@
     gap: 2.5rem;
   }
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
   }
