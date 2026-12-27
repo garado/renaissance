@@ -161,10 +161,10 @@
       {#each quiet as f (f.id)}
         <button class="item" onclick={() => open(() => (openFront = f))}>
           <span><span class="swatch" style:--c={f.color}></span>{f.name}</span>
-          <span class="muted">{f.last_touched_at ? `touched ${timeAgo(f.last_touched_at)}` : 'never touched'}</span>
+          <span class="muted">{f.last_touched_at ? `updated ${timeAgo(f.last_touched_at)}` : 'never updated'}</span>
         </button>
       {:else}
-        <p class="muted">every front touched this week</p>
+        <p class="muted">every front updated this week</p>
       {/each}
     </section>
 

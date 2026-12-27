@@ -12,7 +12,7 @@
 
   const sort = new Sort<Front>('fronts', [
     byText((f) => f.name),
-    byOldest((f) => f.last_touched_at, 'last edited', 'touched'),
+    byOldest((f) => f.last_touched_at, 'last updated', 'touched'),
   ], 'touched', { directional: true })
 
   const view = new Choice('view.fronts', [

@@ -16,7 +16,7 @@
       <h2>{front.name}</h2>
     </button>
     <span class="meta">
-      {front.last_touched_at ? `touched ${timeAgo(front.last_touched_at)}` : 'never touched'}
+      {front.last_touched_at ? `updated ${timeAgo(front.last_touched_at)}` : 'never updated'}
     </span>
   </header>
 

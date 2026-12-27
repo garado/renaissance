@@ -12,6 +12,7 @@
   let list: HTMLElement
   let draft = $state('')
   let expanded = $state(false)
+  let adding = $state(false)
 
   const key = $derived(laneKey(front.id, status))
   const campaigns = $derived(frontsState.lane(front.id, status))
@@ -60,11 +61,17 @@
 </script>
 
 <div class={['lane', { target: isTarget }]}>
-  <div class="label head">{status} <span class="count">{campaigns.length}</span></div>
+  <div class="head">
+    <span class="label">{status} <span class="count">({campaigns.length})</span></span>
+    {#if status !== 'done'}
+      <button class="plus" onclick={() => (adding = true)} aria-label="Add a campaign to {front.name}, {status}">+</button>
+    {/if}
+  </div>
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <ul
     bind:this={list}
+    class={{ droppable: frontsState.dragging !== null }}
     ondragover={onDragOver}
     ondrop={onDrop}
     ondragleave={(e) => {
@@ -101,13 +108,17 @@
       </li>
     {/if}
     <li class={['end', { line: isTarget && frontsState.dropIndex >= others.length }]}>
-      {#if status !== 'done'}
+      {#if adding}
         <form onsubmit={add}>
           <input
             bind:value={draft}
-            placeholder="+ add"
-            aria-label="Add a campaign to {front.name}, {status}"
+            placeholder="campaign name"
+            aria-label="New campaign name"
+            {@attach (el) => el.focus()}
             onkeydown={(e) => e.key === 'Escape' && (e.currentTarget as HTMLInputElement).blur()}
+            onblur={() => {
+              if (!draft.trim()) adding = false
+            }}
           />
         </form>
       {/if}
@@ -117,8 +128,15 @@
 
 <style>
   .lane { min-width: 0; }
-  .head { margin-bottom: 0.35rem; }
-  .count { margin-left: 0.35rem; font-variant-numeric: tabular-nums; }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.35rem;
+  }
+  .count { margin-left: 0.2rem; font-variant-numeric: tabular-nums; }
+  .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; padding: 0 0.1rem; }
+  .plus:hover { color: var(--fg); }
 
   ul {
     list-style: none;
@@ -126,8 +144,8 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    min-height: 2.5rem;
   }
+  ul.droppable { min-height: 2.5rem; }
   li { border-top: 1px solid transparent; }
   li.line { border-top-color: var(--fg); }
 
