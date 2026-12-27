@@ -43,16 +43,14 @@
       {#each logs as log (log.id)}
         <li>
           <div
-            class="row"
+            class="entry"
             role="button"
             tabindex="0"
             onclick={(e) => !(e.target as HTMLElement).closest('a') && onOpen(log)}
             onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), onOpen(log))}
           >
-            <span class="head">
-              <span class="day muted">{shortDate(log.worked_on)}</span>
-              <span class="name">{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
-            </span>
+            <span class="day muted">{shortDate(log.worked_on)}</span>
+            <span class={['name', { bare: taskId }]}>{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
             {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
           </div>
         </li>
@@ -75,13 +73,13 @@
     overflow-y: auto;
     max-height: 70vh;
   }
-  .row { display: flex; flex-direction: column; cursor: pointer; }
-  .head { display: flex; gap: 0.6rem; align-items: baseline; }
-  .day { font-size: 0.75rem; flex: 0 0 4rem; }
+  .entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); column-gap: 0.6rem; align-items: baseline; cursor: pointer; }
+  .day { font-size: 0.75rem; white-space: nowrap; }
   .name { overflow-wrap: anywhere; font-weight: 700; }
+  .name.bare .dur, .name.bare .running { margin-left: 0; }
   .name .dur, .name .running { font-weight: 400; }
   .dur, .running { margin-left: 0.3em; }
   .running { color: var(--danger); }
-  .note { padding-left: 4.6rem; }
-  .row:hover .name { color: var(--muted); }
+  .note { grid-column: 2; font-size: 0.9rem; }
+  .entry:hover .name { color: var(--muted); }
 </style>

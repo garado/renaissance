@@ -1,6 +1,6 @@
 <script lang="ts">
-  import CheckSquareIcon from 'phosphor-svelte/lib/CheckSquareIcon'
-  import SquareIcon from 'phosphor-svelte/lib/SquareIcon'
+  import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
@@ -20,7 +20,7 @@
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
   const sideView = new Choice('view.task-window', [
-    { id: 'checklist', label: 'checklist' },
+    { id: 'checklist', label: 'subtasks' },
     { id: 'logs', label: 'logs' },
   ])
 
@@ -30,6 +30,7 @@
   let notes = $state(start.notes ?? '')
   let checklist = $state(start.checklist.map((i) => ({ ...i })))
   let newItem = $state('')
+  let addingItem = $state(false)
   let editingItem = $state<number | null>(null)
 
   const fit = (el: HTMLTextAreaElement) => {
@@ -61,6 +62,12 @@
   )
 
   function addItem(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      ;(e.currentTarget as HTMLInputElement).blur()
+      return
+    }
     if (e.key !== 'Enter') return
     e.preventDefault()
     const text = newItem.trim()
@@ -217,7 +224,9 @@
   <div class="side">
     <div class="side-head">
       <ChoiceControl label="view" choice={sideView} />
-      {#if sideView.current === 'logs' && campaignId}
+      {#if sideView.current === 'checklist'}
+        <button type="button" class="plus" onclick={() => (addingItem = true)} aria-label="Add a subtask">+</button>
+      {:else if campaignId}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId, taskId: task.id, taskTitle: title })} aria-label="Add a log">+</button>
       {/if}
     </div>
@@ -227,14 +236,14 @@
         {#each checklist as item, i (i)}
           <li>
             <button type="button" class="tick" onclick={() => (item.done = !item.done)} aria-label={item.done ? 'Untick' : 'Tick'}>
-              {#if item.done}<CheckSquareIcon size="1rem" weight="fill" />{:else}<SquareIcon size="1rem" />{/if}
+              {#if item.done}<CheckCircleIcon size="1rem" weight="fill" />{:else}<CircleIcon size="1rem" weight="bold" />{/if}
             </button>
             {#if editingItem === i}
               <textarea
                 class="item-edit"
                 rows="1"
                 bind:value={item.text}
-                aria-label="Checklist item"
+                aria-label="Subtask"
                 {@attach grow}
                 oninput={(e) => fit(e.currentTarget)}
                 onkeydown={(e) => {
@@ -249,11 +258,23 @@
             {:else}
               <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}>{item.text}</button>
             {/if}
-            <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove item"><XIcon size="0.8rem" /></button>
+            <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
       </ul>
-      <input class="add" bind:value={newItem} onkeydown={addItem} placeholder="+ add item" aria-label="Add checklist item" />
+      {#if addingItem}
+        <input
+          class="add"
+          bind:value={newItem}
+          onkeydown={addItem}
+          onblur={() => {
+            if (!newItem.trim()) addingItem = false
+          }}
+          placeholder="subtask"
+          aria-label="Add subtask"
+          {@attach (el) => el.focus()}
+        />
+      {/if}
     </div>
     {:else}
     <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
@@ -280,15 +301,15 @@
   .small { font-size: 0.8rem; }
   .dates { display: flex; flex-direction: column; gap: 0.6rem; }
 
-  .checklist { display: flex; flex-direction: column; gap: 0.3rem; }
-  .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+  .checklist { display: flex; flex-direction: column; gap: 0.5rem; }
+  .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
   .checklist li { display: flex; align-items: flex-start; gap: 0.5rem; }
-  .tick, .remove { margin-top: 0.3rem; }
+  .tick, .remove { margin-top: 0.22rem; flex: none; }
   .item-text {
     flex: 1;
     min-width: 0;
     text-align: left;
-    padding: 0.15rem 0;
+    padding: 0;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -296,12 +317,12 @@
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  .item-text:hover { color: var(--fg); }
+  .item-text:hover { color: var(--muted); }
   .item-text.done { color: var(--muted); text-decoration: line-through; }
   .item-edit {
     flex: 1;
     min-width: 0;
-    padding: 0.15rem 0;
+    padding: 0;
     border-bottom: 1px solid var(--fg);
     overflow: hidden;
   }
@@ -309,5 +330,5 @@
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
-  .add { padding: 0.15rem 0; border-bottom: 1px solid transparent; margin-left: 1.5rem; }
+  .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
 </style>

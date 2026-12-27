@@ -10,8 +10,8 @@
 
 <style>
   .md { overflow-wrap: anywhere; }
-  .md :global(> :first-child) { margin-top: 0; }
-  .md :global(> :last-child) { margin-bottom: 0; }
+  .md > :global(:first-child) { margin-top: 0; }
+  .md > :global(:last-child) { margin-bottom: 0; }
   .md :global(p), .md :global(ul), .md :global(ol), .md :global(pre), .md :global(blockquote) { margin: 0.35rem 0; }
   .md :global(ul), .md :global(ol) { padding-left: 1.3rem; }
   .md :global(h1), .md :global(h2), .md :global(h3), .md :global(h4) { font-size: 1rem; font-weight: 700; margin: 0.5rem 0 0.2rem; }
