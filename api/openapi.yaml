@@ -296,9 +296,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [running]
+                required: [running, resumable]
                 properties:
                   running: { $ref: '#/components/schemas/Timer' }
+                  resumable:
+                    description: The last timed log, which /timer/resume can restart. null while a timer runs.
+                    oneOf:
+                      - $ref: '#/components/schemas/WorkLog'
+                      - type: 'null'
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /timer/start:
@@ -354,6 +359,26 @@ paths:
                     oneOf:
                       - $ref: '#/components/schemas/WorkLog'
                       - type: 'null'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /timer/resume:
+    post:
+      operationId: resumeTimer
+      tags: [work-logs]
+      description: |
+        Restarts the last timed log as if it was never stopped: clears `ended_at` and `minutes`,
+        so the time since its start counts. Only when no timer is running.
+      responses:
+        '200':
+          description: Resumed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [running]
+                properties:
+                  running: { $ref: '#/components/schemas/Timer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /work-logs:

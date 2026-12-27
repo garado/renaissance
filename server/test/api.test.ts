@@ -618,7 +618,7 @@ describe('timer', () => {
     const { req, clock, front, campaign } = await setup();
     const f = await front();
     const c = await campaign(f.id);
-    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.equal((await req('GET', '/timer')).body.running, null);
 
     const started = (await req('POST', '/timer/start', { campaign_id: c.id })).body;
     assert.equal(started.stopped, null);
@@ -629,7 +629,7 @@ describe('timer', () => {
     clock.advance(42);
     const { stopped } = (await req('POST', '/timer/stop')).body;
     assert.deepEqual([stopped.ended_at, stopped.minutes], ['2026-12-23T18:42:00.000Z', 42]);
-    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.equal((await req('GET', '/timer')).body.running, null);
     assert.equal((await req('GET', '/work-logs')).body[0].minutes, 42);
   });
 
@@ -661,7 +661,7 @@ describe('timer', () => {
     const c = await campaign((await front()).id);
     const { running } = (await req('POST', '/timer/start', { campaign_id: c.id })).body;
     await req('PATCH', `/work-logs/${running.log.id}`, { version: running.log.version, deleted: true });
-    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.equal((await req('GET', '/timer')).body.running, null);
   });
 });
 
@@ -758,7 +758,7 @@ describe('deleting', () => {
     const t = await task({ campaign_id: c.id });
     await req('POST', '/timer/start', { task_id: t.id });
     await req('PATCH', `/tasks/${t.id}`, { version: 1, deleted: true });
-    assert.deepEqual((await req('GET', '/timer')).body, { running: null });
+    assert.equal((await req('GET', '/timer')).body.running, null);
     assert.deepEqual((await req('GET', '/work-logs')).body, []);
     assert.equal((await req('POST', '/timer/start', { task_id: t.id })).status, 400);
   });
@@ -971,5 +971,31 @@ describe('repeating tasks', () => {
     for (const repeat of ['0d', '2x', '100d', 'weekly']) {
       assert.equal((await req('POST', '/tasks', { title: 'x', repeat })).status, 400);
     }
+  });
+});
+
+describe('resume timer', () => {
+  test('restarts the last timed log as if never stopped', async () => {
+    const { req, clock, front, campaign } = await setup();
+    const c = await campaign((await front()).id);
+    await req('POST', '/timer/start', { campaign_id: c.id });
+    clock.advance(30);
+    const { stopped } = (await req('POST', '/timer/stop')).body;
+    assert.equal((await req('GET', '/timer')).body.resumable.id, stopped.id);
+    clock.advance(5);
+    const res = await req('POST', '/timer/resume');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.running.log.id, stopped.id);
+    assert.equal(res.body.running.log.ended_at, null);
+    assert.equal((await req('GET', '/timer')).body.resumable, null);
+    assert.equal((await req('POST', '/timer/resume')).status, 400);
+    clock.advance(10);
+    assert.equal((await req('POST', '/timer/stop')).body.stopped.minutes, 45);
+  });
+
+  test('nothing to resume is a 400', async () => {
+    const { req } = await setup();
+    assert.equal((await req('GET', '/timer')).body.resumable, null);
+    assert.equal((await req('POST', '/timer/resume')).status, 400);
   });
 });

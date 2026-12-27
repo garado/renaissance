@@ -590,6 +590,25 @@ export class Service {
     });
   }
 
+  resumable(): WorkLog | null {
+    if (this.getTimer()) return null;
+    return this.queryWorkLogs(
+      'WHERE w.started_at IS NOT NULL AND w.ended_at IS NOT NULL AND w.deleted_at IS NULL ORDER BY w.ended_at DESC LIMIT 1',
+    )[0] ?? null;
+  }
+
+  resumeTimer(ctx: WriteCtx): { running: Timer } {
+    return transaction(this.db, () => {
+      if (this.getTimer()) throw badRequest('A timer is already running');
+      const log = this.resumable();
+      if (!log) throw badRequest('There is no timed log to resume');
+      const changes: Changes = { ended_at: [log.ended_at, null], minutes: [log.minutes, null] };
+      this.writeChanges('work_logs', log.id, log.version, changes);
+      this.appendEvent(ctx, 'work_log', log.id, 'updated', this.frontOfCampaign(log.campaign_id), log.campaign_id, changes);
+      return { running: this.getTimer()! };
+    });
+  }
+
   stopTimer(ctx: WriteCtx): { stopped: WorkLog | null } {
     return transaction(this.db, () => ({ stopped: this.stopRunning(ctx) }));
   }

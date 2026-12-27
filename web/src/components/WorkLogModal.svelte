@@ -9,6 +9,8 @@
   import { undoState } from '../lib/undo.svelte'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import CampaignPicker from './CampaignPicker.svelte'
+  import { timerState } from '../lib/timer.svelte'
+  import { tip } from '../lib/tooltip.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -107,6 +109,13 @@
   const autosave = new Autosave(persist)
   watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note]), () => autosave.schedule())
 
+  async function resume() {
+    await autosave.flush()
+    onClose()
+    await timerState.resume()
+    refreshAll()
+  }
+
   async function remove() {
     if (!base) return
     saving = true
@@ -134,6 +143,13 @@
 
 <Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
   <h2 class="title">{start ? 'edit work log' : 'log work'}</h2>
+
+  {#if base && !timerState.running && timerState.resumable?.id === base.id}
+    <div class="row">
+      <span class="label">timer</span>
+      <button type="button" onclick={resume} disabled={timerState.busy} {@attach tip('keep timing it, as if it never stopped')}>▶ resume</button>
+    </div>
+  {/if}
 
   <div class="row">
     <span class="label">campaign</span>

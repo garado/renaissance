@@ -11,6 +11,7 @@ class TimerState {
   running = $state<Timer | null>(null)
   now = $state(Date.now())
   justStopped = $state<WorkLog | null>(null)
+  resumable = $state<WorkLog | null>(null)
   busy = $state(false)
   error = $state<string | null>(null)
 
@@ -35,7 +36,9 @@ class TimerState {
   async load(): Promise<void> {
     try {
       await this.live.sync()
-      this.#set((await call(api.GET('/timer'))).running)
+      const res = await call(api.GET('/timer'))
+      this.#set(res.running)
+      this.resumable = res.resumable
     } catch (err) {
       this.#fail(err)
     }
@@ -60,6 +63,19 @@ class TimerState {
       const { stopped } = await call(api.POST('/timer/stop'))
       this.#set(null)
       this.justStopped = stopped
+      this.resumable = stopped
+      this.error = null
+    } catch (err) {
+      this.#fail(err)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  async resume(): Promise<void> {
+    this.busy = true
+    try {
+      this.#set((await call(api.POST('/timer/resume'))).running)
       this.error = null
     } catch (err) {
       this.#fail(err)
@@ -70,6 +86,7 @@ class TimerState {
 
   #set(timer: Timer | null): void {
     this.running = timer
+    if (timer) this.resumable = null
     clearInterval(this.#tick)
     if (timer) {
       this.now = Date.now()

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { timerState } from '../lib/timer.svelte'
   import { tip } from '../lib/tooltip.svelte'
+  import { refreshAll } from '../lib/refresh'
+  import PlayIcon from 'phosphor-svelte/lib/PlayIcon'
 
 </script>
 
@@ -11,6 +13,14 @@
     <span class="elapsed">{timerState.elapsed}</span>
     <button class="stop" onclick={() => timerState.stop()} disabled={timerState.busy} aria-label="Stop the timer" {@attach tip('stop and add a note')}><span class="square"></span></button>
   </div>
+{:else if timerState.resumable}
+  <button
+    class="resume"
+    onclick={async () => { await timerState.resume(); refreshAll() }}
+    disabled={timerState.busy}
+    aria-label="Resume the last timer"
+    {@attach tip(`resume ${timerState.resumable.task_title ?? 'last timer'}`)}
+  ><PlayIcon size="1rem" /></button>
 {:else if timerState.error}
   <span class="error" {@attach tip(timerState.error)}>timer error</span>
 {/if}
@@ -41,4 +51,6 @@
   .stop { line-height: 1; }
   .square { display: inline-block; width: 0.6rem; height: 0.6rem; background: currentColor; vertical-align: middle; position: relative; top: -0.15em; }
   .error { color: var(--danger); font-size: 0.85rem; }
+  .resume { display: inline-flex; align-self: center; color: var(--muted); position: relative; top: 2px; }
+  .resume:hover { color: var(--fg); }
 </style>
