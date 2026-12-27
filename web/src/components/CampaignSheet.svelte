@@ -96,14 +96,14 @@
   <tbody>
     <tr class="head">
       <td class="name">
-        <button class="caret" onclick={() => collapsed.toggle(column ?? 'inbox')} aria-label={collapsed.has(column ?? 'inbox') ? 'show tasks' : 'hide tasks'}>
-          {#if collapsed.has(column ?? 'inbox')}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
-        </button>
         {#if c}
           <button class="title" onclick={() => onOpenCampaign(c)}>{c.name}</button>
         {:else}
           <span class="title muted">inbox</span>
         {/if}
+        <button class="caret" onclick={() => collapsed.toggle(column ?? 'inbox')} aria-label={collapsed.has(column ?? 'inbox') ? 'show tasks' : 'hide tasks'}>
+          {#if collapsed.has(column ?? 'inbox')}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
+        </button>
       </td>
       {#if c}
         <td class="status">
@@ -177,3 +177,7 @@
     {/if}
   </tbody>
 {/snippet}
+
+<style>
+  .rep { display: inline-flex; margin-left: 0.4rem; vertical-align: -0.1em; }
+</style>

@@ -61,12 +61,11 @@
   .sheet :global(td.name) { width: 100%; white-space: normal; font-size: 1rem; }
 
   .sheet :global(tbody + tbody tr.head td) { padding-top: 1rem; }
-  .sheet :global(tr.head td) { border-bottom: 1px solid var(--border-strong); }
   .sheet :global(tr.head .title) { font-size: 1.05rem; }
 
   .sheet :global(.caret) {
     display: inline-flex;
-    width: 1.1rem;
+    margin-left: 0.4rem;
     color: var(--muted);
     vertical-align: baseline;
   }
@@ -74,6 +73,24 @@
   .sheet :global(button.title:hover) { color: var(--muted); }
 
   .sheet :global(tr.child td.name), .sheet :global(tr.add td) { padding-left: 1.1rem; }
+  /* tree guides: a vertical line down each level of children, inset at the first and last child */
+  .sheet :global(tr.child td.name), .sheet :global(tr.sub td.name) {
+    --guide: linear-gradient(var(--border-strong), var(--border-strong));
+    --t: 0rem;
+    --b: 0rem;
+    background: var(--guide) no-repeat 0.35rem var(--t) / 1px calc(100% - var(--t) - var(--b));
+  }
+  .sheet :global(tr.head + tr.child td.name), .sheet :global(tr.head + tr.sub td.name) { --t: 0.35rem; }
+  .sheet :global(tr.child:not(.nested):not(:has(~ tr.child:not(.nested), ~ tr.sub)) td.name),
+  .sheet :global(tr.sub:not(:has(~ tr.sub, ~ tr.child:not(.nested))) td.name) { --b: 0.35rem; }
+  /* campaigns in a group get a second line; the first only carries on if another group follows */
+  .sheet :global(tr.child.nested td.name) { background: var(--guide) no-repeat 1.45rem var(--t) / 1px calc(100% - var(--t) - var(--b)); }
+  .sheet :global(tr.sub + tr.child.nested td.name) { --t: 0.35rem; }
+  .sheet :global(tr.child.nested:not(:has(+ tr.child.nested)) td.name) { --b: 0.35rem; }
+  .sheet :global(tr.child.nested:has(~ tr.sub) td.name) {
+    background: var(--guide) no-repeat 0.35rem 0 / 1px 100%, var(--guide) no-repeat 1.45rem var(--t) / 1px calc(100% - var(--t) - var(--b));
+  }
+
   .sheet :global(tr.child.done .title) { color: var(--muted); text-decoration: line-through; }
 
   .sheet :global(select) {

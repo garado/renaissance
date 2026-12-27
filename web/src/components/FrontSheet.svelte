@@ -114,10 +114,10 @@
     <tbody>
       <tr class="head">
         <td class="name">
+          <button class="title" onclick={() => onEditFront(f)}><span class="swatch" style:--c={f.color}></span>{f.name}</button>
           <button class="caret" onclick={() => collapsed.toggle(f.id)} aria-label={collapsed.has(f.id) ? 'show campaigns' : 'hide campaigns'}>
             {#if collapsed.has(f.id)}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
           </button>
-          <button class="title" onclick={() => onEditFront(f)}><span class="swatch" style:--c={f.color}></span>{f.name}</button>
         </td>
         <td class="muted" colspan="4">{plural(count)}</td>
         <td class="updated muted">{f.last_touched_at ? timeAgo(f.last_touched_at) : 'never'}</td>
@@ -131,9 +131,6 @@
         {#each groups as { group: g, list } (g.id)}
           <tr class="sub">
             <td class="name">
-              <button class="caret" onclick={() => collapsed.toggle(`group:${g.id}`)} aria-label={collapsed.has(`group:${g.id}`) ? 'show campaigns' : 'hide campaigns'}>
-                {#if collapsed.has(`group:${g.id}`)}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
-              </button>
               {#if renaming === g.id}
                 <input
                   class="rename"
@@ -148,6 +145,9 @@
                 />
               {:else}
                 <button class="title" onclick={() => startRename(g)} {@attach tip('rename')}>{g.name}</button>
+                <button class="caret" onclick={() => collapsed.toggle(`group:${g.id}`)} aria-label={collapsed.has(`group:${g.id}`) ? 'show campaigns' : 'hide campaigns'}>
+                  {#if collapsed.has(`group:${g.id}`)}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
+                </button>
                 <button class="remove" onclick={() => removeGroup(g)} aria-label="delete group {g.name}" {@attach tip('delete group (does not delete campaigns)')}>×</button>
               {/if}
             </td>

@@ -100,9 +100,8 @@
     {#each grouped as { group, list: members } (group.id)}
       <li>
         <button class="group" onclick={() => groupsOpen.toggle(group.id)} aria-expanded={groupsOpen.has(group.id)}>
-          {#if groupsOpen.has(group.id)}<CaretDownIcon size="0.75rem" />{:else}<CaretRightIcon size="0.75rem" />{/if}
-          <span class="group-name">{group.name}</span>
-          <span class="muted count">{members.length}</span>
+          <span class="group-name">{group.name}<span class="muted count">({members.length})</span></span>
+          <span class="chevron">{#if groupsOpen.has(group.id)}<CaretDownIcon size="0.75rem" />{:else}<CaretRightIcon size="0.75rem" />{/if}</span>
         </button>
       </li>
       {#if groupsOpen.has(group.id)}
@@ -193,6 +192,14 @@
   .name.resting { color: var(--muted); }
   .zz { display: inline-flex; vertical-align: -0.2em; margin-left: 0.35rem; }
   .item.nested { padding-left: 1.1rem; }
+  /* on the li so the line runs through the drop-line border too */
+  li:has(> .item.nested) {
+    --t: 0rem;
+    --b: 0rem;
+    background: linear-gradient(var(--border-strong), var(--border-strong)) no-repeat 0.4rem var(--t) / 1px calc(100% - var(--t) - var(--b));
+  }
+  li:has(> .group) + li:has(> .item.nested) { --t: 0.4rem; }
+  li:has(> .item.nested):not(:has(+ li > .item.nested)) { --b: 0.4rem; }
   .group {
     width: 100%;
     display: flex;
@@ -202,7 +209,8 @@
     text-align: left;
   }
   .group-name { overflow-wrap: anywhere; }
-  .group .count { margin-left: auto; font-size: 0.8rem; }
+  .group .count { margin-left: 0.3rem; font-size: 0.8rem; }
+  .chevron { margin-left: auto; display: inline-flex; color: var(--muted); }
   .item:hover .name { color: var(--muted); }
 
   .meta {
