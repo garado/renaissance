@@ -19,6 +19,7 @@
   let dialog: HTMLDialogElement
   $effect(() => {
     dialog.showModal()
+    dialog.focus()
   })
 
   function submit(e: SubmitEvent) {
@@ -38,6 +39,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
+  tabindex="-1"
   class={{ wide }}
   onclose={closed}
   onclick={(e) => e.target === dialog && dialog.close()}
@@ -81,6 +83,7 @@
   }
   dialog.wide { width: min(64rem, calc(100vw - 2rem)); }
   dialog::backdrop { background: var(--scrim); }
+  dialog:focus { outline: none; }
 
   form {
     display: flex;
