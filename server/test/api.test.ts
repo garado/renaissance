@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { setup } from './helpers.ts';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Service } from '../src/service.ts';
+import { setup, TZ } from './helpers.ts';
 
 describe('auth', () => {
   test('health needs no token and reports the server timezone and today', async () => {
@@ -997,5 +1001,65 @@ describe('resume timer', () => {
     const { req } = await setup();
     assert.equal((await req('GET', '/timer')).body.resumable, null);
     assert.equal((await req('POST', '/timer/resume')).status, 400);
+  });
+});
+
+describe('settings', () => {
+  test('defaults, then patch; bad zones and folders are refused', async () => {
+    const { req } = await setup();
+    const s = (await req('GET', '/settings')).body;
+    assert.equal(s.timezone, TZ);
+    assert.equal(s.backup_dir, null);
+    assert.equal(s.backup_keep, 14);
+    assert.equal(s.backup_time, '03:00');
+    const patched = (await req('PATCH', '/settings', { timezone: 'Europe/Paris', backup_keep: 3, backup_time: '04:30' })).body;
+    assert.equal(patched.timezone, 'Europe/Paris');
+    assert.equal((await req('GET', '/health')).body.timezone, 'Europe/Paris');
+    assert.equal((await req('PATCH', '/settings', { timezone: 'Mars/Olympus' })).status, 400);
+    assert.equal((await req('PATCH', '/settings', { backup_dir: 'relative/path' })).status, 400);
+    assert.equal((await req('PATCH', '/settings', { backup_dir: '/no/such/folder/here' })).status, 400);
+    assert.equal((await req('PATCH', '/settings', { backup_time: '25:00' })).status, 400);
+  });
+
+  test('backups land in the folder, old ones are pruned, and the nightly check runs once a day', async () => {
+    const { req, clock, db } = await setup();
+    const dir = mkdtempSync(join(tmpdir(), 'renaissance-test-'));
+    try {
+      assert.equal((await req('POST', '/backups')).status, 400);
+      await req('PATCH', '/settings', { backup_dir: dir, backup_keep: 2 });
+      for (let i = 0; i < 3; i++) {
+        const s = (await req('POST', '/backups')).body;
+        assert.equal(s.backup_last_error, null);
+        assert.ok(existsSync(s.backup_last_file));
+        clock.advance(1);
+      }
+      assert.equal(readdirSync(dir).length, 2);
+      const service = new Service(db, { timezone: TZ, clock });
+      assert.equal(service.backupDue(), false);
+      clock.advance(24 * 60);
+      assert.equal(service.backupDue(), true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('clients', () => {
+  test('list, create, rotate, revoke; never revoke yourself', async () => {
+    const { req, app } = await setup();
+    const list = (await req('GET', '/clients')).body;
+    assert.deepEqual(list.map((c: any) => [c.name, c.current]), [['test', true], ['phone', false]]);
+    const made = await req('POST', '/clients', { name: 'light-phone' });
+    assert.equal(made.status, 201);
+    const use = (token: string) => app.inject({ method: 'GET', url: '/fronts', headers: { authorization: `Bearer ${token}` } });
+    assert.equal((await use(made.body.token)).statusCode, 200);
+    assert.equal((await req('POST', '/clients', { name: 'light-phone' })).status, 400);
+    const rotated = (await req('POST', `/clients/${made.body.client.id}/token`)).body;
+    assert.equal((await use(made.body.token)).statusCode, 401);
+    assert.equal((await use(rotated.token)).statusCode, 200);
+    const revoked = (await req('PATCH', `/clients/${made.body.client.id}`, { revoked: true })).body;
+    assert.ok(revoked.revoked_at);
+    assert.equal((await use(rotated.token)).statusCode, 401);
+    assert.equal((await req('PATCH', `/clients/${list[0].id}`, { revoked: true })).status, 400);
   });
 });

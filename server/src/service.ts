@@ -1,7 +1,9 @@
 import type { components, operations } from './api-types.ts';
 import { type Db, transaction } from './db.ts';
 import { ApiError, badRequest, notFound } from './errors.ts';
-import { type Clock, addDays, iso, localDate, startOfLocalDay, systemClock } from './time.ts';
+import { type Clock, addDays, iso, isValidTimeZone, localDate, localTime, startOfLocalDay, systemClock } from './time.ts';
+import { backupDirProblem, backupTo } from './backup.ts';
+import { createClient, rotateClientToken } from './auth.ts';
 import { ulid } from './ulid.ts';
 import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy } from './fuzzy.ts';
 
@@ -14,6 +16,8 @@ export type WorkLog = S['WorkLog'];
 export type CampaignGroup = S['CampaignGroup'];
 export type Timer = NonNullable<S['Timer']>;
 export type SlipstreamItem = S['SlipstreamItem'];
+export type Settings = S['Settings'];
+export type Client = S['Client'];
 type EntityType = S['EntityType'];
 type EventAction = S['EventAction'];
 
@@ -47,13 +51,14 @@ export const FRONT_PALETTE = [
 
 export class Service {
   readonly db: Db;
-  readonly timezone: string;
+  timezone: string;
   readonly clock: Clock;
 
   constructor(db: Db, opts: { timezone: string; clock?: Clock }) {
     this.db = db;
-    this.timezone = opts.timezone;
     this.clock = opts.clock ?? systemClock;
+    this.timezone = opts.timezone;
+    this.timezone = this.setting('timezone', opts.timezone);
   }
 
   now(): string {
@@ -62,6 +67,103 @@ export class Service {
 
   today(): string {
     return localDate(this.clock.now(), this.timezone);
+  }
+
+  getSettings(): Settings {
+    return {
+      timezone: this.timezone,
+      backup_dir: this.setting<string | null>('backup_dir', null),
+      backup_keep: this.setting('backup_keep', 14),
+      backup_time: this.setting('backup_time', '03:00'),
+      backup_last_at: this.setting<string | null>('backup_last_at', null),
+      backup_last_file: this.setting<string | null>('backup_last_file', null),
+      backup_last_error: this.setting<string | null>('backup_last_error', null),
+    };
+  }
+
+  updateSettings(patch: S['SettingsPatch']): Settings {
+    if (patch.timezone !== undefined && !isValidTimeZone(patch.timezone)) throw badRequest(`timezone: ${patch.timezone} is not a time zone`);
+    if (patch.backup_dir) {
+      const problem = backupDirProblem(patch.backup_dir);
+      if (problem) throw badRequest(`backup_dir: ${patch.backup_dir} ${problem}`);
+    }
+    transaction(this.db, () => {
+      for (const key of ['timezone', 'backup_dir', 'backup_keep', 'backup_time'] as const) {
+        if (patch[key] !== undefined) this.putSetting(key, patch[key]);
+      }
+    });
+    if (patch.timezone !== undefined) this.timezone = patch.timezone;
+    return this.getSettings();
+  }
+
+  runBackup(): Settings {
+    const { backup_dir: dir, backup_keep: keep } = this.getSettings();
+    if (!dir) throw badRequest('Set a backup folder first');
+    const now = this.clock.now();
+    const stamp = `${localDate(now, this.timezone)}-${localTime(now, this.timezone).replaceAll(':', '')}`;
+    let file: string | null = null;
+    let error: string | null = null;
+    try {
+      file = backupTo(this.db, dir, keep, stamp);
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+    transaction(this.db, () => {
+      this.putSetting('backup_last_at', iso(now));
+      this.putSetting('backup_last_error', error);
+      if (file) this.putSetting('backup_last_file', file);
+    });
+    return this.getSettings();
+  }
+
+  /** a backup folder is set, it's past backup_time, and nothing ran yet today */
+  backupDue(): boolean {
+    const s = this.getSettings();
+    if (!s.backup_dir) return false;
+    const now = this.clock.now();
+    if (localTime(now, this.timezone).slice(0, 5) < s.backup_time) return false;
+    return !s.backup_last_at || localDate(new Date(s.backup_last_at), this.timezone) < localDate(now, this.timezone);
+  }
+
+  listClients(currentId: string): Client[] {
+    return this.all('SELECT id, name, created_at, revoked_at FROM clients ORDER BY created_at')
+      .map((r) => ({ ...(r as Omit<Client, 'current'>), current: r.id === currentId }));
+  }
+
+  createClient(name: string, currentId: string): { client: Client; token: string } {
+    if (this.get('SELECT 1 FROM clients WHERE name = ?', name)) throw badRequest(`name: a client named ${name} already exists`);
+    const { client, token } = createClient(this.db, name);
+    return { client: this.clientById(client.id, currentId), token };
+  }
+
+  updateClient(id: string, revoked: boolean, currentId: string): Client {
+    this.clientById(id, currentId);
+    if (revoked && id === currentId) throw badRequest("You can't revoke the client you're using. Sign out instead.");
+    this.run(`UPDATE clients SET revoked_at = ${revoked ? 'COALESCE(revoked_at, ?)' : 'NULL'} WHERE id = ?`, ...(revoked ? [this.now(), id] : [id]));
+    return this.clientById(id, currentId);
+  }
+
+  rotateClientToken(id: string, currentId: string): { client: Client; token: string } {
+    const token = rotateClientToken(this.db, this.clientById(id, currentId).name);
+    return { client: this.clientById(id, currentId), token };
+  }
+
+  private clientById(id: string, currentId: string): Client {
+    const client = this.listClients(currentId).find((c) => c.id === id);
+    if (!client) throw notFound('Client', id);
+    return client;
+  }
+
+  private setting<T>(key: string, fallback: T): T {
+    const row = this.get('SELECT value FROM settings WHERE key = ?', key);
+    return row ? (JSON.parse(row.value as string) as T) : fallback;
+  }
+
+  private putSetting(key: string, value: unknown): void {
+    this.run(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      key, JSON.stringify(value),
+    );
   }
 
   listFronts(q: Query<'listFronts'> = {}): Front[] {

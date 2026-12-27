@@ -25,16 +25,15 @@
   import { modals } from './lib/modals.svelte'
   import { tip } from './lib/tooltip.svelte'
   import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon'
-  import SunIcon from 'phosphor-svelte/lib/SunIcon'
-  import MoonIcon from 'phosphor-svelte/lib/MoonIcon'
-  import SignOutIcon from 'phosphor-svelte/lib/SignOutIcon'
+  import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon'
+  import Settings from './views/Settings.svelte'
 
   const routes = ['fronts', 'campaigns', 'slipstream', 'logs'] as const
-  type Route = (typeof routes)[number] | 'home'
+  type Route = (typeof routes)[number] | 'home' | 'settings'
 
   const parse = (): Route => {
     const r = location.hash.replace(/^#\/?/, '')
-    return (routes as readonly string[]).includes(r) ? (r as Route) : 'home'
+    return [...routes, 'settings'].includes(r) ? (r as Route) : 'home'
   }
 
   let route = $state<Route>(parse())
@@ -47,6 +46,7 @@
   const commands = $derived<Command[]>([
     { label: 'go to home', run: () => (location.hash = '#/home') },
     ...routes.map((r) => ({ label: `go to ${r}`, run: () => (location.hash = `#/${r}`) })),
+    { label: 'go to settings', run: () => (location.hash = '#/settings') },
     { label: 'log work', run: () => (loggingWork = true) },
     ...(timerState.running ? [{ label: `stop timer (${timerState.label})`, run: () => void timerState.stop() }] : []),
     { label: `switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, run: toggleTheme },
@@ -132,8 +132,7 @@
       <div class="tools">
         <TimerBadge />
         <button onclick={() => (searching = true)} {@attach tip('search (ctrl+K or /)')} aria-label="Search" class="search"><MagnifyingGlassIcon size="1rem" /></button>
-        <button onclick={toggleTheme} class="icon" aria-label="Switch theme" {@attach tip(theme === 'dark' ? 'light mode' : 'dark mode')}>{#if theme === 'dark'}<SunIcon size="1rem" />{:else}<MoonIcon size="1rem" />{/if}</button>
-        <button onclick={signOut} class="icon" aria-label="Sign out" {@attach tip('sign out')}><SignOutIcon size="1rem" /></button>
+        <a href="#/settings" class={['icon', { active: route === 'settings' }]} aria-label="Settings" {@attach tip('settings')}><GearSixIcon size="1rem" /></a>
       </div>
     </header>
 
@@ -146,8 +145,10 @@
         <Fronts />
       {:else if route === 'slipstream'}
         <Slipstream />
-      {:else}
+      {:else if route === 'logs'}
         <Logs />
+      {:else}
+        <Settings {theme} onTheme={(t) => { theme = t; setTheme(t) }} onSignOut={signOut} />
       {/if}
     </main>
   </div>
@@ -216,8 +217,8 @@
   nav a:hover { color: var(--muted); }
   nav a.active { text-decoration: underline; }
 
-  .tools button { color: var(--muted); }
-  .tools button:hover { color: var(--fg); }
+  .tools button, .tools a { color: var(--muted); text-decoration: none; }
+  .tools button:hover, .tools a:hover, .tools a.active { color: var(--fg); }
   .tools .search, .tools .icon { display: inline-flex; align-self: center; }
   .tools .icon { position: relative; }
 

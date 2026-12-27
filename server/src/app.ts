@@ -28,6 +28,8 @@ export interface AppOptions {
   timezone: string;
   clock?: Clock;
   logger?: boolean | object;
+  /** run the nightly backup check every minute */
+  backups?: boolean;
 }
 
 export async function buildApp(opts: AppOptions) {
@@ -89,6 +91,18 @@ export async function buildApp(opts: AppOptions) {
     listEvents: async (req: Req) => service.listEvents(req.query as Query<'listEvents'>),
     getTimer: async () => ({ running: service.getTimer(), resumable: service.resumable() }),
     resumeTimer: async (req: Req) => service.resumeTimer(ctx(req)),
+
+    getSettings: async () => service.getSettings(),
+    updateSettings: async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>),
+    runBackup: async () => service.runBackup(),
+    listClients: async (req: Req) => service.listClients(req.client!.id),
+    createClient: async (req: Req, reply: FastifyReply) => {
+      reply.code(201);
+      return service.createClient((req.body as Body<'createClient'>).name, req.client!.id);
+    },
+    updateClient: async (req: Req) =>
+      service.updateClient((req.params as Id).id, (req.body as Body<'updateClient'>).revoked, req.client!.id),
+    rotateClientToken: async (req: Req) => service.rotateClientToken((req.params as Id).id, req.client!.id),
     startTimer: async (req: Req) =>
       service.startTimer(req.body as Body<'startTimer'>, ctx(req)),
     stopTimer: async (req: Req) => service.stopTimer(ctx(req)),
@@ -130,5 +144,15 @@ export async function buildApp(opts: AppOptions) {
     reply.code(404).send({ error: { code: 'not_found', message: `No route ${req.method} ${req.url}` } }));
 
   await app.register(openapiGlue, { specification: SPEC_PATH, serviceHandlers: handlers, securityHandlers });
+
+  if (opts.backups) {
+    const tick = setInterval(() => {
+      if (!service.backupDue()) return;
+      const s = service.runBackup();
+      if (s.backup_last_error) app.log.error(`backup failed: ${s.backup_last_error}`);
+      else app.log.info(`backed up to ${s.backup_last_file}`);
+    }, 60_000);
+    app.addHook('onClose', async () => clearInterval(tick));
+  }
   return app;
 }

@@ -16,6 +16,13 @@ export function localDate(d: Date, tz: string): string {
   }).format(d);
 }
 
+/** HH:MM:SS in the zone */
+export function localTime(d: Date, tz: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).format(d);
+}
+
 export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
