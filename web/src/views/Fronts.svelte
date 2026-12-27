@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
   import { frontsState } from '../lib/fronts.svelte'
-  import { byOldest, byRecent, byText, Sort } from '../lib/sort.svelte'
+  import { byOldest, byText, Sort } from '../lib/sort.svelte'
   import { Choice } from '../lib/choice.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import FrontBoard from '../components/FrontBoard.svelte'
@@ -12,9 +12,8 @@
 
   const sort = new Sort<Front>('fronts', [
     byText((f) => f.name),
-    byRecent((f) => f.last_touched_at, 'last touched', 'touched'),
-    byOldest((f) => f.last_touched_at, 'stalest', 'stalest'),
-  ], 'touched')
+    byOldest((f) => f.last_touched_at, 'last edited', 'touched'),
+  ], 'touched', { directional: true })
 
   const view = new Choice('view.fronts', [
     { id: 'board', label: 'board' },

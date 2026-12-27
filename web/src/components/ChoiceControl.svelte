@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Choice } from '../lib/choice.svelte'
+  import { Sort } from '../lib/sort.svelte'
 
   let { label, choice }: { label: string; choice: Choice<any> } = $props()
 </script>
@@ -12,7 +13,7 @@
       class={{ active: choice.current === option.id }}
       aria-pressed={choice.current === option.id}
       onclick={() => choice.set(option.id)}
-    >{option.label}</button>
+    >{option.label}{#if choice.current === option.id && choice instanceof Sort && choice.directional}<span class="dir">({choice.dir})</span>{/if}</button>
   {/each}
 </div>
 
@@ -24,4 +25,5 @@
     white-space: nowrap;
   }
   .muted { margin-right: 0.2rem; }
+  .dir { display: inline-block; margin-left: 0.3em; text-decoration: none; }
 </style>

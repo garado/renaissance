@@ -1,16 +1,46 @@
 import { Choice, type ChoiceOption } from './choice.svelte'
+import { load, save } from './storage'
+
+export type SortDir = 'asc' | 'desc'
 
 export interface SortOption<T> extends ChoiceOption {
   compare: (a: T, b: T) => number
 }
 
 export class Sort<T> extends Choice<SortOption<T>> {
-  constructor(page: string, options: SortOption<T>[], defaultId?: string) {
+  readonly directional: boolean
+  readonly #dirKey: string
+  dir = $state<SortDir>('asc')
+
+  constructor(page: string, options: SortOption<T>[], defaultId?: string, opts: { directional?: boolean } = {}) {
     super(`sort.${page}`, options, defaultId)
+    this.directional = opts.directional ?? false
+    this.#dirKey = `renaissance.sort.${page}.dir`
+    if (this.directional) {
+      if (load(`renaissance.sort.${page}`) === '') this.current = '' // no sort
+      this.dir = load(this.#dirKey) === 'desc' ? 'desc' : 'asc'
+    }
+  }
+
+  // directional: off -> asc -> desc -> off
+  override set(id: string): void {
+    if (!this.directional) return super.set(id)
+    if (id !== this.current) {
+      super.set(id)
+      this.dir = 'asc'
+    } else if (this.dir === 'asc') {
+      this.dir = 'desc'
+    } else {
+      super.set('')
+      this.dir = 'asc'
+    }
+    save(this.#dirKey, this.dir)
   }
 
   apply(items: readonly T[]): T[] {
-    return [...items].sort(this.option.compare)
+    if (this.directional && this.current === '') return [...items]
+    const sorted = [...items].sort(this.option.compare)
+    return this.directional && this.dir === 'desc' ? sorted.reverse() : sorted
   }
 }
 
