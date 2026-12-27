@@ -3,6 +3,7 @@
   import { session } from './lib/session.svelte'
   import { currentTheme, setTheme } from './lib/theme'
   import Campaigns from './views/Campaigns.svelte'
+  import Home from './views/Home.svelte'
   import Fronts from './views/Fronts.svelte'
   import Logs from './views/Logs.svelte'
   import Slipstream from './views/Slipstream.svelte'
@@ -24,11 +25,11 @@
   import { tip } from './lib/tooltip.svelte'
 
   const routes = ['campaigns', 'fronts', 'slipstream', 'logs'] as const
-  type Route = (typeof routes)[number]
+  type Route = (typeof routes)[number] | 'home'
 
   const parse = (): Route => {
     const r = location.hash.replace(/^#\/?/, '')
-    return (routes as readonly string[]).includes(r) ? (r as Route) : 'campaigns'
+    return (routes as readonly string[]).includes(r) ? (r as Route) : 'home'
   }
 
   let route = $state<Route>(parse())
@@ -40,6 +41,7 @@
   let opened = $state<Picked | null>(null)
 
   const commands = $derived<Command[]>([
+    { label: 'go to home', run: () => (location.hash = '#/home') },
     ...routes.map((r) => ({ label: `go to ${r}`, run: () => (location.hash = `#/${r}`) })),
     { label: 'log work', run: () => (loggingWork = true) },
     ...(timerState.running ? [{ label: `stop timer (${timerState.label})`, run: () => void timerState.stop() }] : []),
@@ -125,7 +127,7 @@
 {:else}
   <div class="page">
     <header>
-      <a class="title" href="#/campaigns">Renaissance</a>
+      <a class="title" href="#/home">Renaissance</a>
       <nav>
         {#each routes as r (r)}
           <a href="#/{r}" class={{ active: route === r }}>{r}</a>
@@ -141,7 +143,9 @@
     </header>
 
     <main>
-      {#if route === 'campaigns'}
+      {#if route === 'home'}
+        <Home />
+      {:else if route === 'campaigns'}
         <Campaigns />
       {:else if route === 'fronts'}
         <Fronts />
