@@ -96,12 +96,15 @@
               <button class="log" style:--c={front?.color ?? 'var(--border-strong)'} onclick={() => (editing = log)}>
                 <span class="main">
                   <!-- Timed on a task: the task is the title, its campaign leads the line under it. -->
-                  <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}</span>
+                  <!-- "Be a good in-law (3h)": the duration rides on the title. -->
+                  <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
                     <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
-                  {:else if log.task_title || log.minutes || log.note}
-                    <span class="sub">{[log.task_title ? campaign?.name : '', log.minutes ? formatDuration(log.minutes) : '', log.note ?? ''].filter(Boolean).join(' · ')}</span>
+                  {:else if log.task_title}
+                    <span class="sub">{campaign?.name ?? ''}</span>
                   {/if}
+                  <!-- The note is the log's own words: normal text, not a grey subtitle. -->
+                  {#if log.note}<span class="note">{log.note}</span>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
               </button>
@@ -141,7 +144,6 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    max-width: 44rem;
   }
   header {
     display: flex;
@@ -156,7 +158,6 @@
 
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 
-  /* The left edge is the front's colour. */
   .log {
     width: 100%;
     display: flex;
@@ -164,12 +165,20 @@
     align-items: baseline;
     gap: 1rem;
     text-align: left;
-    padding: 0.2rem 0 0.2rem 0.6rem;
-    border-left: 2px solid var(--c);
+    padding: 0.2rem 0;
   }
-  .main { display: flex; flex-direction: column; min-width: 0; }
-  .name { overflow-wrap: anywhere; }
-  .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+  /* The title's left edge is the front's colour; the lines under it line up with the title text. */
+  .main {
+    --inset: calc(0.6rem + 2px);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .name { overflow-wrap: anywhere; padding-left: 0.6rem; border-left: 2px solid var(--c); }
+  .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; padding-left: var(--inset); }
+  .note { overflow-wrap: anywhere; white-space: pre-line; padding-left: var(--inset); }
+  /* A margin, not a space: Svelte trims leading whitespace inside the span. */
+  .duration { color: var(--muted); margin-left: 0.3em; }
   .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
   .log:hover .name { color: var(--muted); }
