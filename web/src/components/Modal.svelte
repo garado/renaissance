@@ -88,7 +88,9 @@
     gap: 1.1rem;
   }
 
-  form :global(.title) { font-size: 1.25rem; }
+  form :global(.title) { font-size: 1.5rem; }
+  form :global(.field.title) { border-bottom-color: transparent; }
+  form :global(.field.title:focus) { border-bottom-color: var(--fg); }
   form :global(.row) {
     display: flex;
     align-items: baseline;
