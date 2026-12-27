@@ -1103,3 +1103,41 @@ describe('habits', () => {
     assert.equal(back[0].status, paused.status);
   });
 });
+
+describe('counters', () => {
+  test('logs with an amount count toward a counter; yearly counters keep earlier years as history', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id, { kind: 'ongoing' });
+    const made = await req('POST', '/counters', { campaign_id: c.id, name: 'books', target: 12, period: 'year' });
+    assert.equal(made.status, 201);
+    const n = made.body;
+    assert.equal(n.progress, 0);
+    await req('POST', '/work-logs', { campaign_id: c.id, counter_id: n.id, amount: 1, note: 'Dune' });
+    await req('POST', '/work-logs', { campaign_id: c.id, counter_id: n.id, amount: 2, worked_on: '2026-03-01' });
+    await req('POST', '/work-logs', { campaign_id: c.id, counter_id: n.id, amount: 1, worked_on: '2025-06-01' });
+    const counter = (await req('GET', `/counters?campaign_id=${c.id}`)).body[0];
+    assert.equal(counter.progress, 3);
+    assert.deepEqual(counter.history, [{ period: '2025', total: 1 }]);
+    const campaignCounters = (await req('GET', `/campaigns/${c.id}`)).body.counters;
+    assert.equal(campaignCounters[0].progress, 3);
+    const logs = (await req('GET', `/work-logs?campaign_id=${c.id}`)).body;
+    assert.equal(logs.find((l: any) => l.note === 'Dune').counter_name, 'books');
+  });
+
+  test('amount needs a counter of the same campaign; deleting the counter stops counting', async () => {
+    const { req, front, campaign } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const other = await campaign(f.id, { name: 'Other' });
+    const n = (await req('POST', '/counters', { campaign_id: c.id, name: 'km' })).body;
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, amount: 3 })).status, 400);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: c.id, counter_id: n.id })).status, 400);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: other.id, counter_id: n.id, amount: 3 })).status, 400);
+    const log = (await req('POST', '/work-logs', { campaign_id: c.id, counter_id: n.id, amount: 5 })).body;
+    assert.equal((await req('PATCH', `/work-logs/${log.id}`, { version: log.version, campaign_id: other.id })).status, 400);
+    const gone = (await req('PATCH', `/counters/${n.id}`, { version: n.version, deleted: true })).body;
+    assert.ok(gone.deleted_at);
+    assert.equal((await req('GET', `/counters?campaign_id=${c.id}`)).body.length, 0);
+    assert.equal((await req('GET', `/work-logs?campaign_id=${c.id}`)).body[0].counter_name, null);
+  });
+});

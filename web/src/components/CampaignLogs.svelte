@@ -4,6 +4,7 @@
   import { formatDuration, shortDate } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
   import Markdown from './Markdown.svelte'
+  import { amountText } from '../lib/counters'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -50,7 +51,7 @@
             onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), onOpen(log))}
           >
             <span class="day muted">{shortDate(log.worked_on)}</span>
-            <span class={['name', { bare: taskId }]}>{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
+            <span class={['name', { bare: taskId }]}>{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="muted dur">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
             {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
           </div>
         </li>

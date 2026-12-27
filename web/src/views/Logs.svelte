@@ -3,6 +3,7 @@
   import Markdown from '../components/Markdown.svelte'
   import type { Campaign, Front } from '../lib/api'
   import { addDays, formatDuration } from '../lib/dates'
+  import { amountText } from '../lib/counters'
   import { workLogsState, type WorkLog } from '../lib/worklogs.svelte'
 
   let editing = $state<WorkLog | null>(null)
@@ -100,7 +101,7 @@
                 onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), (editing = log))}
               >
                 <span class="main">
-                  <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}</span>
+                  <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="duration">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
                     <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
                   {:else if log.task_title}

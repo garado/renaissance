@@ -30,6 +30,7 @@ tags:
   - name: work-logs
   - name: events
   - name: habits
+  - name: counters
   - name: settings
 
 paths:
@@ -361,6 +362,55 @@ paths:
         '200': { $ref: '#/components/responses/HabitOk' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /counters:
+    get:
+      operationId: listCounters
+      tags: [counters]
+      parameters:
+        - name: campaign_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+      responses:
+        '200':
+          description: Counters ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Counter' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createCounter
+      tags: [counters]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CounterCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/CounterOk' }
+        '201': { $ref: '#/components/responses/CounterOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /counters/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateCounter
+      tags: [counters]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CounterPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/CounterOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /timer:
     get:
@@ -771,6 +821,11 @@ components:
       schema: { $ref: '#/components/schemas/Ulid' }
 
   responses:
+    CounterOk:
+      description: Counter
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Counter' }
     HabitOk:
       description: Habit
       content:
@@ -865,6 +920,59 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    CounterPeriod:
+      description: total never resets; year and month count only logs in the current one.
+      type: string
+      enum: [total, year, month]
+    Counter:
+      description: Something a campaign counts, like books. Work logs with this counter_id add their amount.
+      type: object
+      required: [id, campaign_id, name, target, period, position, progress, history, version, created_at, updated_at, deleted_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, description: 'What is counted, plural: books, km.' }
+        target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        period: { $ref: '#/components/schemas/CounterPeriod' }
+        position: { type: number }
+        progress: { type: number, description: Sum of amounts in the current period. }
+        history:
+          description: Totals of earlier periods (2026, 2026-11), newest first, up to 12. Empty for total.
+          type: array
+          items:
+            type: object
+            required: [period, total]
+            properties:
+              period: { type: string }
+              total: { type: number }
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+    CounterCreate:
+      type: object
+      additionalProperties: false
+      required: [campaign_id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 50 }
+        target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        period: { $ref: '#/components/schemas/CounterPeriod' }
+        position: { type: number }
+    CounterPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        deleted: { type: boolean, description: true deletes the counter; its logs stay but no longer count. false restores. }
+        name: { type: string, minLength: 1, maxLength: 50 }
+        target: { type: [number, 'null'], exclusiveMinimum: 0 }
+        period: { $ref: '#/components/schemas/CounterPeriod' }
+        position: { type: number }
     HabitStatus:
       description: paused and archived habits keep their history but aren't asked for.
       type: string
@@ -1082,7 +1190,7 @@ components:
 
     Campaign:
       type: object
-      required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_habit_count, name, description, status, priority, due_on, scheduled_on, position,
+      required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_habit_count, counters, name, description, status, priority, due_on, scheduled_on, position,
                  started_at, completed_at, deleted_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -1105,6 +1213,10 @@ components:
         active_habit_count:
           description: Habits with status active. An ongoing campaign with any isn't resting.
           type: integer
+        counters:
+          description: The campaign's counters, by position.
+          type: array
+          items: { $ref: '#/components/schemas/Counter' }
         priority: { $ref: '#/components/schemas/Priority' }
         due_on: { $ref: '#/components/schemas/FuzzyDate' }
         scheduled_on: { $ref: '#/components/schemas/FuzzyDate' }
@@ -1291,7 +1403,7 @@ components:
 
     EntityType:
       type: string
-      enum: [front, campaign, campaign_group, task, work_log, habit]
+      enum: [front, campaign, campaign_group, task, work_log, habit, counter]
     EventAction:
       type: string
       description: |
@@ -1386,7 +1498,7 @@ components:
     WorkLog:
       description: Time spent on a campaign on a given day, added by hand (also after the fact).
       type: object
-      required: [id, campaign_id, worked_on, minutes, note, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
+      required: [id, campaign_id, worked_on, minutes, note, counter_id, counter_name, amount, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id: { $ref: '#/components/schemas/Ulid' }
@@ -1400,6 +1512,14 @@ components:
           description: Current title of that task (read-only).
           type: [string, 'null']
         note: { type: [string, 'null'] }
+        counter_id:
+          description: The counter of the same campaign this log counts toward; needs an amount.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        amount: { type: [number, 'null'], description: How much it adds to the counter (negative to correct). Not 0. }
+        counter_name:
+          description: Name of that counter (read-only), null if none or deleted.
+          type: [string, 'null']
         deleted_at:
           type: [string, 'null']
           format: date-time
@@ -1430,6 +1550,11 @@ components:
           $ref: '#/components/schemas/Date'
         minutes: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
         note: { type: [string, 'null'], maxLength: 10000 }
+        counter_id:
+          description: The counter of the same campaign this log counts toward; needs an amount.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        amount: { type: [number, 'null'], description: How much it adds to the counter (negative to correct). Not 0. }
     WorkLogPatch:
       type: object
       additionalProperties: false
@@ -1440,6 +1565,11 @@ components:
         worked_on: { $ref: '#/components/schemas/Date' }
         minutes: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
         note: { type: [string, 'null'], maxLength: 10000 }
+        counter_id:
+          description: The counter of the same campaign this log counts toward; needs an amount.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+        amount: { type: [number, 'null'], description: How much it adds to the counter (negative to correct). Not 0. }
         deleted:
           description: true removes the log (it's kept with `deleted_at` set).
           type: boolean

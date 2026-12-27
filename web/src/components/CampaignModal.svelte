@@ -20,15 +20,18 @@
   import CampaignLogs from './CampaignLogs.svelte'
   import CampaignTasks from './CampaignTasks.svelte'
   import CampaignHabits from './CampaignHabits.svelte'
+  import CampaignCounters from './CampaignCounters.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
   let addingTask = $state(false)
   let addingHabit = $state(false)
+  let addingCounter = $state(false)
   const sideView = new Choice('view.campaign-window', [
     { id: 'tasks', label: 'tasks' },
     { id: 'habits', label: 'habits' },
+    { id: 'counters', label: 'counters' },
     { id: 'logs', label: 'logs' },
   ])
 
@@ -234,6 +237,8 @@
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
       {:else if sideView.current === 'habits'}
         <button type="button" class="plus" onclick={() => (addingHabit = true)} aria-label="Add a habit">+</button>
+      {:else if sideView.current === 'counters'}
+        <button type="button" class="plus" onclick={() => (addingCounter = true)} aria-label="Add a counter">+</button>
       {:else}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId: campaign.id })} aria-label="Add a log">+</button>
       {/if}
@@ -242,6 +247,13 @@
       <CampaignTasks bind:adding={addingTask} campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
     {:else if sideView.current === 'habits'}
       <CampaignHabits bind:adding={addingHabit} campaignId={campaign.id} onOpen={(habit) => switchTo({ kind: 'habit', habit })} />
+    {:else if sideView.current === 'counters'}
+      <CampaignCounters
+        bind:adding={addingCounter}
+        campaignId={campaign.id}
+        onOpen={(counter) => switchTo({ kind: 'counter', counter })}
+        onLog={(counter) => switchTo({ kind: 'new-log', campaignId: campaign.id, counterId: counter.id })}
+      />
     {:else}
       <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}

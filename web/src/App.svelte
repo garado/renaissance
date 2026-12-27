@@ -21,6 +21,7 @@
   import FrontModal from './components/FrontModal.svelte'
   import TaskModal from './components/TaskModal.svelte'
   import HabitModal from './components/HabitModal.svelte'
+  import CounterModal from './components/CounterModal.svelte'
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
@@ -177,10 +178,14 @@
     {#key modals.current}
       <HabitModal habit={modals.current.habit} onClose={() => modals.close()} />
     {/key}
+  {:else if modals.current?.kind === 'counter'}
+    {#key modals.current}
+      <CounterModal counter={modals.current.counter} onClose={() => modals.close()} />
+    {/key}
   {:else if modals.current?.kind === 'log'}
     <WorkLogModal log={modals.current.log} onClose={() => modals.close()} onSaved={afterLog} />
   {:else if modals.current?.kind === 'new-log'}
-    <WorkLogModal campaign={modals.current.campaignId} taskId={modals.current.taskId ?? null} taskTitle={modals.current.taskTitle ?? null} onClose={() => modals.close()} onSaved={afterLog} />
+    <WorkLogModal campaign={modals.current.campaignId} taskId={modals.current.taskId ?? null} taskTitle={modals.current.taskTitle ?? null} counter={modals.current.counterId ?? null} onClose={() => modals.close()} onSaved={afterLog} />
   {/if}
   <Tooltip />
   <UndoBar />

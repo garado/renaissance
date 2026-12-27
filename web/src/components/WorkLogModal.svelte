@@ -14,7 +14,8 @@
 
   type WorkLog = components['schemas']['WorkLog']
 
-  let { log = null, campaign = '', taskId = null, taskTitle = null, onClose, onSaved }: {
+  let { log = null, campaign = '', taskId = null, taskTitle = null, counter = null, onClose, onSaved }: {
+    counter?: string | null
     log?: WorkLog | null
     campaign?: string
     taskId?: string | null
@@ -63,11 +64,24 @@
     })()
   })
 
-  type Fields = { campaign_id: string; worked_on: string; minutes: number | null; note: string | null }
+  // svelte-ignore state_referenced_locally
+  let counterId = $state<string | null>(start?.counter_id ?? counter)
+  // svelte-ignore state_referenced_locally
+  let amountText = $state(start?.amount != null ? String(start.amount) : counter ? '1' : '')
+  const counters = $derived(campaigns.find((c) => c.id === campaignId)?.counters ?? [])
+  // until campaigns load, keep what we were given
+  const counting = $derived(campaigns.length === 0 || counters.some((c) => c.id === counterId) ? counterId : null)
+  const amount = $derived.by(() => {
+    if (!counting) return null
+    const n = Number(amountText.trim() || '1')
+    return Number.isFinite(n) && n !== 0 ? n : undefined
+  })
+
+  type Fields = { campaign_id: string; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null }
 
   // svelte-ignore state_referenced_locally
   let saved: Fields | null = start
-    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note }
+    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note, counter_id: start.counter_id, amount: start.amount }
     : null
   // svelte-ignore state_referenced_locally
   let base = $state<WorkLog | null>(start)
@@ -77,7 +91,8 @@
     if (deleted) return undefined
     if (!campaignId) return base ? 'Pick a campaign.' : undefined
     if (minutes === undefined) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
-    const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
+    if (amount === undefined) return 'Amount must be a number other than 0.'
+    const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null, counter_id: counting, amount }
     try {
       if (!base) {
         base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown ? task.id : null } }))
@@ -107,7 +122,7 @@
   }
 
   const autosave = new Autosave(persist)
-  watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note]), () => autosave.schedule())
+  watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
 
   async function resume() {
     await autosave.flush()
@@ -167,6 +182,23 @@
     <input type="date" bind:value={workedOn} max={now} />
   </label>
 
+  {#if counters.length > 0}
+    <div class="row">
+      <span class="label">counts</span>
+      <div class="counts">
+        <div class="options">
+          <button type="button" class={{ active: !counting }} onclick={() => (counterId = null)}>none</button>
+          {#each counters as c (c.id)}
+            <button type="button" class={{ active: counting === c.id }} onclick={() => (counterId = c.id)}>{c.name}</button>
+          {/each}
+        </div>
+        {#if counting}
+          <input class={['amount', { invalid: amount === undefined }]} bind:value={amountText} inputmode="decimal" placeholder="1" aria-label="Amount" />
+        {/if}
+      </div>
+    </div>
+  {/if}
+
   <label class="row">
     <span class="label">duration</span>
     <input class={['duration', { invalid: minutes === undefined }]} bind:value={duration} placeholder="optional, e.g. 1h 30m" />
@@ -186,4 +218,7 @@
     padding: 0.2rem 0;
   }
   .duration.invalid { border-bottom-color: var(--danger); }
+  .counts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: baseline; }
+  .amount { width: 4rem; border-bottom: 1px solid var(--fg); padding: 0.2rem 0; }
+  .amount.invalid { border-bottom-color: var(--danger); }
 </style>

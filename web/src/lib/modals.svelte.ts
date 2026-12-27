@@ -6,6 +6,7 @@ import { refreshAll } from './refresh'
 
 type WorkLog = components['schemas']['WorkLog']
 type Habit = components['schemas']['Habit']
+type Counter = components['schemas']['Counter']
 
 export type Open =
   | { kind: 'campaign'; campaign: Campaign }
@@ -13,7 +14,8 @@ export type Open =
   | { kind: 'front'; front: Front }
   | { kind: 'log'; log: WorkLog }
   | { kind: 'habit'; habit: Habit }
-  | { kind: 'new-log'; campaignId: string; taskId?: string; taskTitle?: string }
+  | { kind: 'counter'; counter: Counter }
+  | { kind: 'new-log'; campaignId: string; taskId?: string; taskTitle?: string; counterId?: string }
 
 // one edit window at a time, rendered by App; closing goes back to the previous one
 class Modals {

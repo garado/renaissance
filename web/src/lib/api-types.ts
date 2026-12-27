@@ -210,6 +210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCounters"];
+        put?: never;
+        post: operations["createCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/counters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateCounter"];
+        trace?: never;
+    };
     "/timer": {
         parameters: {
             query?: never;
@@ -492,6 +526,50 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * @description total never resets; year and month count only logs in the current one.
+         * @enum {string}
+         */
+        CounterPeriod: "total" | "year" | "month";
+        /** @description Something a campaign counts, like books. Work logs with this counter_id add their amount. */
+        Counter: {
+            id: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            /** @description What is counted, plural: books, km. */
+            name: string;
+            target: number | null;
+            period: components["schemas"]["CounterPeriod"];
+            position: number;
+            /** @description Sum of amounts in the current period. */
+            progress: number;
+            /** @description Totals of earlier periods (2026, 2026-11), newest first, up to 12. Empty for total. */
+            history: {
+                period: string;
+                total: number;
+            }[];
+            version: components["schemas"]["Version"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            deleted_at: string | null;
+        };
+        CounterCreate: {
+            id?: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            name: string;
+            target?: number | null;
+            period?: components["schemas"]["CounterPeriod"];
+            position?: number;
+        };
+        CounterPatch: {
+            version: components["schemas"]["Version"];
+            /** @description true deletes the counter; its logs stay but no longer count. false restores. */
+            deleted?: boolean;
+            name?: string;
+            target?: number | null;
+            period?: components["schemas"]["CounterPeriod"];
+            position?: number;
+        };
+        /**
          * @description paused and archived habits keep their history but aren't asked for.
          * @enum {string}
          */
@@ -672,6 +750,8 @@ export interface components {
             open_task_count: number;
             /** @description Habits with status active. An ongoing campaign with any isn't resting. */
             active_habit_count: number;
+            /** @description The campaign's counters, by position. */
+            counters: components["schemas"]["Counter"][];
             priority: components["schemas"]["Priority"];
             due_on: components["schemas"]["FuzzyDate"];
             scheduled_on: components["schemas"]["FuzzyDate"];
@@ -813,7 +893,7 @@ export interface components {
             position?: number;
         };
         /** @enum {string} */
-        EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log" | "habit";
+        EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log" | "habit" | "counter";
         /**
          * @description `created`; `status_changed` (status was among the changes); `moved` (task changed
          *     campaign, or campaign changed primary front); `reordered` (only position changed);
@@ -894,6 +974,12 @@ export interface components {
             /** @description Current title of that task (read-only). */
             task_title: string | null;
             note: string | null;
+            /** @description The counter of the same campaign this log counts toward; needs an amount. */
+            counter_id: string | null;
+            /** @description How much it adds to the counter (negative to correct). Not 0. */
+            amount: number | null;
+            /** @description Name of that counter (read-only), null if none or deleted. */
+            counter_name: string | null;
             /** Format: date-time */
             deleted_at: string | null;
             /**
@@ -919,6 +1005,10 @@ export interface components {
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;
             note?: string | null;
+            /** @description The counter of the same campaign this log counts toward; needs an amount. */
+            counter_id?: string | null;
+            /** @description How much it adds to the counter (negative to correct). Not 0. */
+            amount?: number | null;
         };
         WorkLogPatch: {
             version: components["schemas"]["Version"];
@@ -926,6 +1016,10 @@ export interface components {
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;
             note?: string | null;
+            /** @description The counter of the same campaign this log counts toward; needs an amount. */
+            counter_id?: string | null;
+            /** @description How much it adds to the counter (negative to correct). Not 0. */
+            amount?: number | null;
             /** @description true removes the log (it's kept with `deleted_at` set). */
             deleted?: boolean;
         };
@@ -937,6 +1031,15 @@ export interface components {
         } | null;
     };
     responses: {
+        /** @description Counter */
+        CounterOk: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Counter"];
+            };
+        };
         /** @description Habit */
         HabitOk: {
             headers: {
@@ -1544,6 +1647,70 @@ export interface operations {
             200: components["responses"]["HabitOk"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listCounters: {
+        parameters: {
+            query?: {
+                campaign_id?: components["schemas"]["Ulid"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counters ordered by position */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Counter"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createCounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CounterOk"];
+            201: components["responses"]["CounterOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateCounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CounterOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getTimer: {

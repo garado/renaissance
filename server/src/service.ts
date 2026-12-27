@@ -19,6 +19,7 @@ export type SlipstreamItem = S['SlipstreamItem'];
 export type Settings = S['Settings'];
 export type Client = S['Client'];
 export type Habit = S['Habit'];
+export type Counter = S['Counter'];
 type EntityType = S['EntityType'];
 type EventAction = S['EventAction'];
 
@@ -35,13 +36,14 @@ export interface Created<T> {
 }
 
 type Row = Record<string, unknown>;
-type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs' | 'habits';
+type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs' | 'habits' | 'counters';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position'] as const;
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position'] as const;
-const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
+const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount'] as const;
+const COUNTER_FIELDS = ['name', 'target', 'period', 'position'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
 const HABIT_FIELDS = ['campaign_id', 'name', 'per_week', 'status', 'position'] as const;
 
@@ -319,6 +321,7 @@ export class Service {
         this.cascade('tasks', 'task', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
         this.cascade('work_logs', 'work_log', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
         this.cascade('habits', 'habit', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+        this.cascade('counters', 'counter', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
       }
       if ('status' in changes) this.touchFront(frontId);
       return this.getCampaign(id);
@@ -691,6 +694,101 @@ export class Service {
     return rows.map((r) => ({ ...(r as Omit<Habit, 'checks'>), checks: (checks.get(r.id as string) ?? []).map((c) => c.day as string) }));
   }
 
+  listCounters(q: Query<'listCounters'> = {}): Counter[] {
+    return this.hydrateCounters(q.campaign_id
+      ? this.all('SELECT * FROM counters WHERE deleted_at IS NULL AND campaign_id = ? ORDER BY position, created_at', q.campaign_id)
+      : this.all(
+        `SELECT n.* FROM counters n JOIN campaigns c ON c.id = n.campaign_id
+         WHERE n.deleted_at IS NULL AND c.deleted_at IS NULL ORDER BY n.position, n.created_at`,
+      ));
+  }
+
+  getCounter(id: string): Counter {
+    const row = this.row('counters', id);
+    if (!row) throw notFound('Counter', id);
+    return this.hydrateCounters([row])[0];
+  }
+
+  createCounter(input: S['CounterCreate'], ctx: WriteCtx): Created<Counter> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('counters', input.id)) {
+        return { entity: this.getCounter(input.id), created: false };
+      }
+      this.assertExists('campaigns', input.campaign_id, 'campaign_id');
+      const id = input.id ?? ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO counters (id, campaign_id, name, target, period, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.campaign_id, input.name, input.target ?? null, input.period ?? 'total',
+        input.position ?? this.nextPosition('SELECT MAX(position) p FROM counters WHERE campaign_id = ?', input.campaign_id),
+        now, now,
+      );
+      const entity = this.getCounter(id);
+      this.appendEvent(ctx, 'counter', id, 'created', this.frontOfCampaign(input.campaign_id), input.campaign_id, entity);
+      return { entity, created: true };
+    });
+  }
+
+  updateCounter(id: string, patch: S['CounterPatch'], ctx: WriteCtx): Counter {
+    return transaction(this.db, () => {
+      const current = this.row('counters', id);
+      if (!current) throw notFound('Counter', id);
+      this.assertVersion(patch.version, current, () => this.getCounter(id));
+      const changes = diff(current, patch, COUNTER_FIELDS);
+      const del = this.deleteChange(current, patch.deleted, changes);
+      if (Object.keys(changes).length === 0) return this.getCounter(id);
+      this.writeChanges('counters', id, patch.version, changes);
+      const campaignId = current.campaign_id as string;
+      this.appendEvent(ctx, 'counter', id, del === 'delete' ? 'deleted' : actionFor(changes, null),
+        this.frontOfCampaign(campaignId), campaignId, changes);
+      return this.getCounter(id);
+    });
+  }
+
+  // a log counts toward a live counter of its own campaign, with an amount; an amount needs a counter
+  private assertCounting(campaignId: string, counterId: string | null, amount: number | null): void {
+    if (counterId === null) {
+      if (amount !== null) throw badRequest('amount: give a counter_id to count toward');
+      return;
+    }
+    const counter = this.row('counters', counterId);
+    if (!counter || counter.deleted_at !== null) throw badRequest(`counter_id: ${counterId} does not exist`);
+    if (counter.campaign_id !== campaignId) throw badRequest('counter_id: that counter is in another campaign');
+    if (amount === null) throw badRequest('amount: a log that counts needs an amount');
+  }
+
+  private hydrateCounters(rows: Row[]): Counter[] {
+    if (rows.length === 0) return [];
+    const today = this.today();
+    const logs = groupBy(
+      this.all(
+        `SELECT counter_id, worked_on, amount FROM work_logs
+         WHERE deleted_at IS NULL AND amount IS NOT NULL AND counter_id IN (${rows.map(() => '?').join(', ')})`,
+        ...rows.map((r) => r.id),
+      ),
+      (r) => r.counter_id as string,
+    );
+    return rows.map((r) => {
+      const len = r.period === 'year' ? 4 : r.period === 'month' ? 7 : 0;
+      const totals = new Map<string, number>();
+      let progress = 0;
+      for (const l of logs.get(r.id as string) ?? []) {
+        const amount = l.amount as number;
+        if (len === 0) { progress += amount; continue; }
+        const key = (l.worked_on as string).slice(0, len);
+        totals.set(key, (totals.get(key) ?? 0) + amount);
+      }
+      if (len > 0) progress = totals.get(today.slice(0, len)) ?? 0;
+      const history = [...totals]
+        .filter(([k]) => k < today.slice(0, len))
+        .sort(([a], [b]) => b.localeCompare(a))
+        .slice(0, 12)
+        .map(([period, total]) => ({ period, total }));
+      return { ...(r as Omit<Counter, 'progress' | 'history'>), progress, history };
+    });
+  }
+
   listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {
     const where = ['w.deleted_at IS NULL'];
     const args: unknown[] = [];
@@ -709,7 +807,8 @@ export class Service {
 
   private queryWorkLogs(clause: string, ...args: unknown[]): WorkLog[] {
     return this.all(
-      `SELECT w.*, t.title AS task_title FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id ${clause}`,
+      `SELECT w.*, t.title AS task_title, n.name AS counter_name FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id
+       LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL ${clause}`,
       ...args,
     ) as WorkLog[];
   }
@@ -728,12 +827,14 @@ export class Service {
       }
       const workedOn = input.worked_on ?? this.today();
       this.assertNotFuture(workedOn);
+      this.assertCounting(input.campaign_id, input.counter_id ?? null, input.amount ?? null);
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.campaign_id, taskId, workedOn, input.minutes ?? null, input.note ?? null, now, now,
+        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, counter_id, amount, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.campaign_id, taskId, workedOn, input.minutes ?? null, input.note ?? null,
+        input.counter_id ?? null, input.amount ?? null, now, now,
       );
       const entity = this.getWorkLog(id);
       const frontId = this.frontOfCampaign(input.campaign_id);
@@ -751,6 +852,10 @@ export class Service {
       if (patch.campaign_id !== undefined) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
       if (patch.worked_on !== undefined) this.assertNotFuture(patch.worked_on);
 
+      if (patch.campaign_id !== undefined || patch.counter_id !== undefined || patch.amount !== undefined) {
+        const pick = <K extends 'campaign_id' | 'counter_id' | 'amount'>(k: K) => (patch[k] !== undefined ? patch[k] : current[k]);
+        this.assertCounting(pick('campaign_id') as string, pick('counter_id') as string | null, pick('amount') as number | null);
+      }
       const changes = diff(current, patch, WORK_LOG_FIELDS);
       const deleting = patch.deleted === true && current.deleted_at === null;
       const restoring = patch.deleted === false && current.deleted_at !== null;
@@ -768,8 +873,9 @@ export class Service {
 
   getTimer(): Timer | null {
     const row = this.get(
-      `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
+      `SELECT w.*, t.title AS task_title, n.name AS counter_name, c.name AS _campaign_name, c.front_id AS _front_id
        FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
+       LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL
        WHERE w.started_at IS NOT NULL AND w.ended_at IS NULL AND w.deleted_at IS NULL
        ORDER BY w.started_at DESC LIMIT 1`,
     );
@@ -861,7 +967,7 @@ export class Service {
   }
 
   private cascade(
-    table: 'tasks' | 'work_logs' | 'habits', type: 'task' | 'work_log' | 'habit', where: string, args: unknown[],
+    table: 'tasks' | 'work_logs' | 'habits' | 'counters', type: 'task' | 'work_log' | 'habit' | 'counter', where: string, args: unknown[],
     stamp: [unknown, unknown], ctx: WriteCtx, restoreBatch?: string | null,
   ): void {
     // restore only what was deleted in the same batch
@@ -961,8 +1067,9 @@ export class Service {
     }
 
     const logs = this.all(
-      `SELECT w.*, t.title AS task_title, c.name AS _campaign_name, c.front_id AS _front_id
+      `SELECT w.*, t.title AS task_title, n.name AS counter_name, c.name AS _campaign_name, c.front_id AS _front_id
        FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
+       LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL
        WHERE w.deleted_at IS NULL AND c.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
        ${q.front_id ? 'AND c.front_id = ?' : ''}
        ORDER BY w.worked_on, w.created_at`,
@@ -1131,11 +1238,18 @@ export class Service {
       this.all(`SELECT campaign_id, COUNT(*) n FROM habits WHERE deleted_at IS NULL AND status = 'active' GROUP BY campaign_id`)
         .map((r) => [r.campaign_id as string, r.n as number]),
     );
+    const counters = groupBy(
+      this.hydrateCounters(rows.length
+        ? this.all(`SELECT * FROM counters WHERE deleted_at IS NULL AND campaign_id IN (${rows.map(() => '?').join(', ')}) ORDER BY position, created_at`, ...rows.map((r) => r.id))
+        : []),
+      (c) => c.campaign_id,
+    );
     return rows.map((r) => ({
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count' | 'counters'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
       open_task_count: open.get(r.id as string) ?? 0,
       active_habit_count: habits.get(r.id as string) ?? 0,
+      counters: counters.get(r.id as string) ?? [],
     }));
   }
 

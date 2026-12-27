@@ -92,6 +92,12 @@ export async function buildApp(opts: AppOptions) {
     getTimer: async () => ({ running: service.getTimer(), resumable: service.resumable() }),
     resumeTimer: async (req: Req) => service.resumeTimer(ctx(req)),
 
+    listCounters: async (req: Req) => service.listCounters(req.query as Query<'listCounters'>),
+    createCounter: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createCounter(req.body as Body<'createCounter'>, ctx(req))),
+    updateCounter: async (req: Req) =>
+      service.updateCounter((req.params as Id).id, req.body as Body<'updateCounter'>, ctx(req)),
+
     listHabits: async (req: Req) => service.listHabits(req.query as Query<'listHabits'>),
     createHabit: async (req: Req, reply: FastifyReply) =>
       created(reply, service.createHabit(req.body as Body<'createHabit'>, ctx(req))),

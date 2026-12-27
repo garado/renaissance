@@ -7,6 +7,7 @@
   import BellSimpleZIcon from 'phosphor-svelte/lib/BellSimpleZIcon'
   import { tip } from '../lib/tooltip.svelte'
   import TaskRow from './TaskRow.svelte'
+  import { fraction, progressText } from '../lib/counters'
 
   let {
     column, title, campaign = null, tasks, onOpen, onEditCampaign,
@@ -72,6 +73,14 @@
         {#each fronts as front (front.id)}<FrontChip {front} />{/each}
       </div>
     {/if}
+    {#if campaign?.counters?.[0]}
+      <div class="counter">
+        <span class="counter-text">{progressText(campaign.counters[0])}</span>
+        {#if fraction(campaign.counters[0]) !== null}
+          <span class="counter-bar"><span class="counter-fill" style:width="{fraction(campaign.counters[0])! * 100}%"></span></span>
+        {/if}
+      </div>
+    {/if}
     {#if campaign?.due_on}
       <div class={['due', { overdue: isPast(campaign.due_on) }]}>{dueText(campaign.due_on)}</div>
     {/if}
@@ -111,6 +120,10 @@
 {/snippet}
 
 <style>
+  .counter { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.5rem 0; }
+  .counter-text { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .counter-bar { display: block; height: 2px; background: var(--border); }
+  .counter-fill { display: block; height: 100%; background: var(--fg); }
   .column {
     display: flex;
     flex-direction: column;
