@@ -24,8 +24,12 @@
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
   import { tip } from './lib/tooltip.svelte'
+  import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon'
+  import SunIcon from 'phosphor-svelte/lib/SunIcon'
+  import MoonIcon from 'phosphor-svelte/lib/MoonIcon'
+  import SignOutIcon from 'phosphor-svelte/lib/SignOutIcon'
 
-  const routes = ['campaigns', 'fronts', 'slipstream', 'logs'] as const
+  const routes = ['fronts', 'campaigns', 'slipstream', 'logs'] as const
   type Route = (typeof routes)[number] | 'home'
 
   const parse = (): Route => {
@@ -122,13 +126,14 @@
         {#each routes as r (r)}
           <a href="#/{r}" class={{ active: route === r }}>{r}</a>
         {/each}
+        <span class="sep muted">/</span>
+        <button class="log" onclick={() => (loggingWork = true)}>log work</button>
       </nav>
-      <button class="log" onclick={() => (loggingWork = true)}>+ log work</button>
-      <TimerBadge />
       <div class="tools">
-        <button onclick={() => (searching = true)} {@attach tip('ctrl+K or /')}>search</button>
-        <button onclick={toggleTheme}>{theme === 'dark' ? 'light' : 'dark'}</button>
-        <button onclick={signOut}>sign out</button>
+        <TimerBadge />
+        <button onclick={() => (searching = true)} {@attach tip('search (ctrl+K or /)')} aria-label="Search" class="search"><MagnifyingGlassIcon size="1rem" /></button>
+        <button onclick={toggleTheme} class="icon" aria-label="Switch theme" {@attach tip(theme === 'dark' ? 'light mode' : 'dark mode')}>{#if theme === 'dark'}<SunIcon size="1rem" />{:else}<MoonIcon size="1rem" />{/if}</button>
+        <button onclick={signOut} class="icon" aria-label="Sign out" {@attach tip('sign out')}><SignOutIcon size="1rem" /></button>
       </div>
     </header>
 
@@ -203,7 +208,6 @@
   }
   .tools { margin-left: auto; }
 
-  .log { margin-left: 3rem; }
 
   nav a {
     text-decoration: none;
@@ -214,6 +218,8 @@
 
   .tools button { color: var(--muted); }
   .tools button:hover { color: var(--fg); }
+  .tools .search, .tools .icon { display: inline-flex; align-self: center; }
+  .tools .icon { position: relative; }
 
   main {
     flex: 1;
