@@ -398,6 +398,7 @@ export class Service {
     if (q.from) { where.push('w.worked_on >= ?'); args.push(q.from); }
     if (q.to) { where.push('w.worked_on <= ?'); args.push(q.to); }
     if (q.campaign_id) { where.push('w.campaign_id = ?'); args.push(q.campaign_id); }
+    if (q.task_id) { where.push('w.task_id = ?'); args.push(q.task_id); }
     return this.queryWorkLogs(`WHERE ${where.join(' AND ')} ORDER BY w.worked_on DESC, w.created_at DESC`, ...args);
   }
 

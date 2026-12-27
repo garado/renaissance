@@ -11,6 +11,8 @@
   import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
   import { timerState } from '../lib/timer.svelte'
+  import { modals, type Open } from '../lib/modals.svelte'
+  import CampaignLogs from './CampaignLogs.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
@@ -111,32 +113,24 @@
   }
 
   const autosave = new Autosave(persist)
+
+  function switchTo(open: Open) {
+    void autosave.flush()
+    onClose()
+    modals.show(open, { kind: 'task', task: base })
+  }
   watchChanges(
     () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn]),
     () => autosave.schedule(),
   )
 </script>
 
-<Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError}>
+<Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError} wide>
+  <div class="cols">
+  <div class="fields">
     <div class="heading">
       <span class="label">task</span>
       <input class="field title" bind:value={title} aria-label="Title" />
-    </div>
-
-    <div class="row">
-      <span class="label">timer</span>
-      {#if timerState.isRunningOnTask(task.id)}
-        <button type="button" class="timer-btn" onclick={() => timerState.stop()} disabled={timerState.busy}>
-          ■ stop <span class="muted">{timerState.elapsed}</span>
-        </button>
-      {:else if !start.campaign_id}
-        <span class="muted small">move this task into a campaign to time it</span>
-      {:else}
-        <button type="button" class="timer-btn" onclick={() => timerState.startTask(task.id)} disabled={timerState.busy}>▶ start</button>
-        {#if timerState.running}
-          <span class="muted small">stops {timerState.label}</span>
-        {/if}
-      {/if}
     </div>
 
     <div class="row">
@@ -184,8 +178,31 @@
       </label>
     </div>
 
+    <label class="stack">
+      <span class="label">notes</span>
+      <textarea bind:value={notes} rows="6"></textarea>
+    </label>
+  </div>
+
+  <div class="side">
+    <section class="timer">
+      <h3>timer</h3>
+      {#if timerState.isRunningOnTask(task.id)}
+        <button type="button" class="timer-btn" onclick={() => timerState.stop()} disabled={timerState.busy}>
+          ■ stop <span class="muted">{timerState.elapsed}</span>
+        </button>
+      {:else if !start.campaign_id}
+        <span class="muted small">move this task into a campaign to time it</span>
+      {:else}
+        <span>
+          <button type="button" class="timer-btn" onclick={() => timerState.startTask(task.id)} disabled={timerState.busy}>▶ start</button>
+          {#if timerState.running}<span class="muted small">stops {timerState.label}</span>{/if}
+        </span>
+      {/if}
+    </section>
+
     <div class="checklist">
-      <span class="label">checklist {#if checklist.length}<span class="tally">{checklist.filter((i) => i.done).length}/{checklist.length}</span>{/if}</span>
+      <h3>checklist {#if checklist.length}<span class="muted tally">{checklist.filter((i) => i.done).length}/{checklist.length}</span>{/if}</h3>
       <ul>
         {#each checklist as item, i (i)}
           <li>
@@ -200,20 +217,30 @@
       <input class="add" bind:value={newItem} onkeydown={addItem} placeholder="+ add item" aria-label="Add checklist item" />
     </div>
 
-    <label class="stack">
-      <span class="label">notes</span>
-      <textarea bind:value={notes} rows="6"></textarea>
-    </label>
-
+    <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
+  </div>
+  </div>
 </Modal>
 
 <style>
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
+  @media (max-width: 48rem) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+  }
+  h3 { font-weight: 400; font-size: 1rem; margin: 0; }
+  .timer { display: flex; flex-direction: column; gap: 0.4rem; }
   .timer-btn { font-variant-numeric: tabular-nums; }
   .small { font-size: 0.8rem; }
   .dates { display: flex; flex-direction: column; gap: 0.6rem; }
 
   .checklist { display: flex; flex-direction: column; gap: 0.3rem; }
-  .tally { margin-left: 0.5rem; }
+  .tally { margin-left: 0.4rem; }
   .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
   .checklist li { display: flex; align-items: center; gap: 0.5rem; }
   .checklist li input { flex: 1; padding: 0.15rem 0; border-bottom: 1px solid transparent; }

@@ -370,6 +370,9 @@ paths:
         - name: campaign_id
           in: query
           schema: { $ref: '#/components/schemas/Ulid' }
+        - name: task_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200':
           description: Work logs (not deleted), newest day first

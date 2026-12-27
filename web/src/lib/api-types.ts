@@ -1234,6 +1234,7 @@ export interface operations {
                 from?: components["schemas"]["Date"];
                 to?: components["schemas"]["Date"];
                 campaign_id?: components["schemas"]["Ulid"];
+                task_id?: components["schemas"]["Ulid"];
             };
             header?: never;
             path?: never;

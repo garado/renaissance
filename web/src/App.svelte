@@ -22,6 +22,7 @@
   import TaskModal from './components/TaskModal.svelte'
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
+  import { modals } from './lib/modals.svelte'
   import { tip } from './lib/tooltip.svelte'
 
   const routes = ['campaigns', 'fronts', 'slipstream', 'logs'] as const
@@ -38,7 +39,6 @@
   let loggingWork = $state(false)
 
   let searching = $state(false)
-  let opened = $state<Picked | null>(null)
 
   const commands = $derived<Command[]>([
     { label: 'go to home', run: () => (location.hash = '#/home') },
@@ -48,16 +48,6 @@
     { label: `switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, run: toggleTheme },
   ])
 
-  function openPicked(picked: Picked) {
-    void boardState.load()
-    void frontsState.load()
-    opened = picked
-  }
-
-  function closePicked() {
-    opened = null
-    refreshAll()
-  }
 
   $effect(() => {
     if (!hasToken) return
@@ -164,14 +154,20 @@
     <WorkLogModal log={timerState.justStopped} onClose={() => (timerState.justStopped = null)} onSaved={afterLog} />
   {/if}
   {#if searching}
-    <Palette {commands} onPick={openPicked} onClose={() => (searching = false)} />
+    <Palette {commands} onPick={(p: Picked) => modals.show(p)} onClose={() => (searching = false)} />
   {/if}
-  {#if opened?.kind === 'campaign'}
-    <CampaignModal campaign={opened.campaign} editor={boardState} onClose={closePicked} />
-  {:else if opened?.kind === 'task'}
-    <TaskModal task={opened.task} onClose={closePicked} />
-  {:else if opened?.kind === 'front'}
-    <FrontModal front={opened.front} onClose={closePicked} />
+  {#if modals.current?.kind === 'campaign'}
+    {#key modals.current}
+      <CampaignModal campaign={modals.current.campaign} editor={boardState} onClose={() => modals.close()} />
+    {/key}
+  {:else if modals.current?.kind === 'task'}
+    {#key modals.current}
+      <TaskModal task={modals.current.task} onClose={() => modals.close()} />
+    {/key}
+  {:else if modals.current?.kind === 'front'}
+    <FrontModal front={modals.current.front} onClose={() => modals.close()} />
+  {:else if modals.current?.kind === 'log'}
+    <WorkLogModal log={modals.current.log} onClose={() => modals.close()} onSaved={afterLog} />
   {/if}
   <Tooltip />
   <UndoBar />

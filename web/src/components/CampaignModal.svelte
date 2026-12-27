@@ -14,17 +14,10 @@
   import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
   import CampaignLogs from './CampaignLogs.svelte'
-  import WorkLogModal from './WorkLogModal.svelte'
   import CampaignTasks from './CampaignTasks.svelte'
-  import TaskModal from './TaskModal.svelte'
-  import type { Task } from '../lib/api'
+  import { modals, type Open } from '../lib/modals.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
-
-  let openLog = $state<components['schemas']['WorkLog'] | null>(null)
-  let logsVersion = $state(0)
-  let openTask = $state<Task | null>(null)
-  let tasksVersion = $state(0)
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
@@ -121,6 +114,12 @@
   }
 
   const autosave = new Autosave(persist)
+
+  function switchTo(open: Open) {
+    void autosave.flush()
+    onClose()
+    modals.show(open, { kind: 'campaign', campaign: base })
+  }
   watchChanges(
     () => JSON.stringify([name, status, priority, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
@@ -194,22 +193,12 @@
   </label>
   </div>
   <div class="side">
-    <CampaignTasks campaignId={campaign.id} onOpen={(t) => (openTask = t)} version={tasksVersion} />
-    <CampaignLogs campaignId={campaign.id} onOpen={(log) => (openLog = log)} version={logsVersion} />
+    <CampaignTasks campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
+    <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
   </div>
   </div>
 </Modal>
 
-{#if openTask}
-  <TaskModal task={openTask} onClose={() => {
-    openTask = null
-    tasksVersion += 1
-    logsVersion += 1
-  }} />
-{/if}
-{#if openLog}
-  <WorkLogModal log={openLog} onClose={() => (openLog = null)} onSaved={() => (logsVersion += 1)} />
-{/if}
 
 <style>
   .tags {

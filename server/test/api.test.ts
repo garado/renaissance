@@ -823,3 +823,20 @@ describe('campaign groups', () => {
     assert.equal((await req('GET', `/campaigns/${b.id}`)).body.group_id, null);
   });
 });
+
+describe('work logs by task', () => {
+  test('task_id filters to logs timed on that task', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const a = await task({ campaign_id: c.id, title: 'A' });
+    await task({ campaign_id: c.id, title: 'B' });
+    await req('POST', '/timer/start', { task_id: a.id });
+    clock.advance(10);
+    await req('POST', '/timer/stop');
+    await req('POST', '/work-logs', { campaign_id: c.id, minutes: 30 });
+    const logs = (await req('GET', `/work-logs?task_id=${a.id}`)).body;
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].task_id, a.id);
+    assert.equal((await req('GET', `/work-logs?campaign_id=${c.id}`)).body.length, 2);
+  });
+});

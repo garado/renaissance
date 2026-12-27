@@ -6,8 +6,9 @@
 
   type WorkLog = components['schemas']['WorkLog']
 
-  let { campaignId, onOpen, version = 0 }: {
-    campaignId: string
+  let { campaignId, taskId, onOpen, version = 0 }: {
+    campaignId?: string
+    taskId?: string
     onOpen: (log: WorkLog) => void
     version?: number
   } = $props()
@@ -19,7 +20,7 @@
     void version
     void (async () => {
       try {
-        logs = await call(api.GET('/work-logs', { params: { query: { campaign_id: campaignId } } }))
+        logs = await call(api.GET('/work-logs', { params: { query: taskId ? { task_id: taskId } : { campaign_id: campaignId } } }))
       } catch (err) {
         error = errorMessage(err)
       }
@@ -45,7 +46,7 @@
           <button type="button" onclick={() => onOpen(log)}>
             <span class="head">
               <span class="day muted">{shortDate(log.worked_on)}</span>
-              <span class="name">{log.task_title ?? 'campaign'}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
+              <span class="name">{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
             </span>
             {#if log.note}<span class="note">{log.note}</span>{/if}
           </button>
