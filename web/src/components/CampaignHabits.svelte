@@ -6,7 +6,8 @@
   import { ulid } from '../lib/ulid'
   import HabitDays from './HabitDays.svelte'
 
-  let { campaignId, onOpen, adding = $bindable(false) }: {
+  let { campaignId, onOpen, adding = $bindable(false), count = $bindable() }: {
+    count?: number
     campaignId: string
     onOpen: (habit: Habit) => void
     adding?: boolean
@@ -57,6 +58,10 @@
       error = errorMessage(err)
     }
   }
+
+  $effect(() => {
+    if (habits) count = habits.filter((h) => h.status === 'active').length
+  })
 </script>
 
 <section>

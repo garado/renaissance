@@ -5,7 +5,8 @@
   import { ulid } from '../lib/ulid'
   import { tip } from '../lib/tooltip.svelte'
 
-  let { campaignId, onOpen, onLog, adding = $bindable(false) }: {
+  let { campaignId, onOpen, onLog, adding = $bindable(false), count = $bindable() }: {
+    count?: number
     campaignId: string
     onOpen: (counter: Counter) => void
     onLog: (counter: Counter) => void
@@ -65,6 +66,10 @@
       error = errorMessage(err)
     }
   }
+
+  $effect(() => {
+    if (counters) count = counters.length
+  })
 </script>
 
 <section>

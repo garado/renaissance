@@ -2,7 +2,7 @@
   import type { Choice } from '../lib/choice.svelte'
   import { Sort } from '../lib/sort.svelte'
 
-  let { label, choice }: { label: string; choice: Choice<any> } = $props()
+  let { label, choice, counts }: { label: string; choice: Choice<any>; counts?: Record<string, number> } = $props()
 </script>
 
 <div class="choice" role="group" aria-label={label}>
@@ -14,7 +14,7 @@
       class={{ active: choice.current === option.id }}
       aria-pressed={choice.current === option.id}
       onclick={() => choice.set(option.id)}
-    >{option.label}{#if choice.current === option.id && choice instanceof Sort && choice.directional}<span class="dir">({choice.dir})</span>{/if}</button>
+    >{option.label}{#if counts?.[option.id] !== undefined}<span class="dir">({counts[option.id]})</span>{/if}{#if choice.current === option.id && choice instanceof Sort && choice.directional}<span class="dir">({choice.dir})</span>{/if}</button>
   {/each}
 </div>
 

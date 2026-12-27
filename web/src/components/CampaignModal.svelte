@@ -28,6 +28,12 @@
   let addingTask = $state(false)
   let addingHabit = $state(false)
   let addingCounter = $state(false)
+  // svelte-ignore state_referenced_locally
+  let taskCount = $state(campaign.open_task_count)
+  // svelte-ignore state_referenced_locally
+  let habitCount = $state(campaign.active_habit_count)
+  // svelte-ignore state_referenced_locally
+  let counterCount = $state(campaign.counters.length)
   const sideView = new Choice('view.campaign-window', [
     { id: 'tasks', label: 'tasks' },
     { id: 'habits', label: 'habits' },
@@ -232,7 +238,7 @@
   </div>
   <div class="side">
     <div class="side-head">
-      <ChoiceControl label="view" choice={sideView} />
+      <ChoiceControl label="view" choice={sideView} counts={{ tasks: taskCount, habits: habitCount, counters: counterCount }} />
       {#if sideView.current === 'tasks'}
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
       {:else if sideView.current === 'habits'}
@@ -244,12 +250,13 @@
       {/if}
     </div>
     {#if sideView.current === 'tasks'}
-      <CampaignTasks bind:adding={addingTask} campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
+      <CampaignTasks bind:adding={addingTask} bind:count={taskCount} campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
     {:else if sideView.current === 'habits'}
-      <CampaignHabits bind:adding={addingHabit} campaignId={campaign.id} onOpen={(habit) => switchTo({ kind: 'habit', habit })} />
+      <CampaignHabits bind:adding={addingHabit} bind:count={habitCount} campaignId={campaign.id} onOpen={(habit) => switchTo({ kind: 'habit', habit })} />
     {:else if sideView.current === 'counters'}
       <CampaignCounters
         bind:adding={addingCounter}
+        bind:count={counterCount}
         campaignId={campaign.id}
         onOpen={(counter) => switchTo({ kind: 'counter', counter })}
         onLog={(counter) => switchTo({ kind: 'new-log', campaignId: campaign.id, counterId: counter.id })}

@@ -11,7 +11,8 @@
   import { boardState } from '../lib/board.svelte'
   import { errorMessage } from '../lib/session.svelte'
 
-  let { campaignId, onOpen, version = 0, adding = $bindable(false) }: {
+  let { campaignId, onOpen, version = 0, adding = $bindable(false), count = $bindable() }: {
+    count?: number
     adding?: boolean
     campaignId: string
     onOpen: (task: Task) => void
@@ -55,6 +56,10 @@
       error = boardState.error
     }
   }
+
+  $effect(() => {
+    if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length
+  })
 </script>
 
 <section>
