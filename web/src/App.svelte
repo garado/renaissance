@@ -168,6 +168,8 @@
     <FrontModal front={modals.current.front} onClose={() => modals.close()} />
   {:else if modals.current?.kind === 'log'}
     <WorkLogModal log={modals.current.log} onClose={() => modals.close()} onSaved={afterLog} />
+  {:else if modals.current?.kind === 'new-log'}
+    <WorkLogModal campaign={modals.current.campaignId} taskId={modals.current.taskId ?? null} taskTitle={modals.current.taskTitle ?? null} onClose={() => modals.close()} onSaved={afterLog} />
   {/if}
   <Tooltip />
   <UndoBar />

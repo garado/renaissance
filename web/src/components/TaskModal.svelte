@@ -216,7 +216,12 @@
   </div>
 
   <div class="side">
-    <ChoiceControl label="view" choice={sideView} />
+    <div class="side-head">
+      <ChoiceControl label="view" choice={sideView} />
+      {#if sideView.current === 'logs' && campaignId}
+        <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId, taskId: task.id, taskTitle: title })} aria-label="Add a log">+</button>
+      {/if}
+    </div>
     {#if sideView.current === 'checklist'}
     <div class="checklist">
       <ul>
@@ -266,6 +271,9 @@
   }
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  .side-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
+  .plus:hover { color: var(--fg); }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
   }

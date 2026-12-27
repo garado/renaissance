@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChoiceControl from '../components/ChoiceControl.svelte'
+  import ToggleControl from '../components/ToggleControl.svelte'
   import SlipFronts from '../components/SlipFronts.svelte'
   import SlipTimeline from '../components/SlipTimeline.svelte'
   import { Choice } from '../lib/choice.svelte'
@@ -19,6 +20,7 @@
 
 <div class="bar">
   <ChoiceControl label="view" choice={view} />
+  <ToggleControl label="show" toggles={[slipstreamState.showNotes]} />
 </div>
 
 {#if slipstreamState.error}
@@ -37,7 +39,7 @@
 {/if}
 
 <style>
-  .bar { margin-bottom: 1rem; }
+  .bar { display: flex; align-items: baseline; gap: 2rem; flex-wrap: wrap; margin-bottom: 1rem; }
 
   .error {
     color: var(--danger);

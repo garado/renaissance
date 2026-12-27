@@ -861,3 +861,17 @@ describe('campaign kind', () => {
     assert.equal(switched.kind, 'ongoing');
   });
 });
+
+describe('work log on a task', () => {
+  test('a hand-made log can name a task of its campaign', async () => {
+    const { req, front, campaign, task } = await setup();
+    const f = await front();
+    const c = await campaign(f.id);
+    const other = await campaign(f.id, { name: 'Other' });
+    const t = await task({ campaign_id: c.id });
+    const log = (await req('POST', '/work-logs', { campaign_id: c.id, task_id: t.id, note: 'idea' })).body;
+    assert.equal(log.task_id, t.id);
+    assert.equal(log.minutes, null);
+    assert.equal((await req('POST', '/work-logs', { campaign_id: other.id, task_id: t.id })).status, 400);
+  });
+});

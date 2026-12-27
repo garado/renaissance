@@ -14,7 +14,7 @@
   const rows = $derived.by(() => {
     const { from, to, today, items } = slipstreamState
     if (!from || !to) return []
-    const past = pastEntries(items, localDateOf)
+    const past = pastEntries(items, localDateOf, { notes: slipstreamState.showNotes.on })
     const future = futureEntries(items, today)
     const out: Row[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {

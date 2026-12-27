@@ -424,14 +424,20 @@ export class Service {
         return { entity: this.getWorkLog(input.id), created: false };
       }
       this.assertExists('campaigns', input.campaign_id, 'campaign_id');
+      const taskId = input.task_id ?? null;
+      if (taskId) {
+        const task = this.row('tasks', taskId);
+        if (!task || task.deleted_at !== null) throw badRequest(`task_id: ${taskId} does not exist`);
+        if (task.campaign_id !== input.campaign_id) throw badRequest('task_id: that task is in another campaign');
+      }
       const workedOn = input.worked_on ?? this.today();
       this.assertNotFuture(workedOn);
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO work_logs (id, campaign_id, worked_on, minutes, note, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        id, input.campaign_id, workedOn, input.minutes ?? null, input.note ?? null, now, now,
+        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.campaign_id, taskId, workedOn, input.minutes ?? null, input.note ?? null, now, now,
       );
       const entity = this.getWorkLog(id);
       const frontId = this.frontOfCampaign(input.campaign_id);

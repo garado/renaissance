@@ -27,7 +27,7 @@
     return out
   })
 
-  const byDay = $derived(pastEntries(slipstreamState.items, localDateOf))
+  const byDay = $derived(pastEntries(slipstreamState.items, localDateOf, { notes: slipstreamState.showNotes.on }))
 
   const key = (week: string, frontId: string | null) => `${week}|${frontId ?? ''}`
 
@@ -40,6 +40,8 @@
     }
     for (const item of slipstreamState.items) {
       if (item.kind !== 'work_log') continue
+      const w = item.work_log
+      if (!slipstreamState.showNotes.on && w.minutes === null && !(w.started_at && !w.ended_at)) continue
       const c = cell(weekOf(item.on), item.front_id)
       if (!c.campaigns.includes(item.campaign_name)) c.campaigns.push(item.campaign_name)
     }

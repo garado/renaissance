@@ -11,6 +11,7 @@ export type Open =
   | { kind: 'task'; task: Task }
   | { kind: 'front'; front: Front }
   | { kind: 'log'; log: WorkLog }
+  | { kind: 'new-log'; campaignId: string; taskId?: string; taskTitle?: string }
 
 // one edit window at a time, rendered by App; closing goes back to the previous one
 class Modals {

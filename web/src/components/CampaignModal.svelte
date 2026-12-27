@@ -222,6 +222,8 @@
       <ChoiceControl label="view" choice={sideView} />
       {#if sideView.current === 'tasks'}
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
+      {:else}
+        <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId: campaign.id })} aria-label="Add a log">+</button>
       {/if}
     </div>
     {#if sideView.current === 'tasks'}

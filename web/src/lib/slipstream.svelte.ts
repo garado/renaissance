@@ -3,6 +3,7 @@ import { api, call, type Front } from './api'
 import { addDays, clockTime, formatDuration } from './dates'
 import { Live } from './live'
 import { errorMessage } from './session.svelte'
+import { Toggle } from './toggle.svelte'
 
 type S = components['schemas']
 export type SlipItem = S['SlipstreamItem']
@@ -20,7 +21,7 @@ export interface Entry {
   minutes?: number | null
 }
 
-export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => string): Map<string, Entry[]> {
+export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => string, opts: { notes?: boolean } = {}): Map<string, Entry[]> {
   const out = new Map<string, Entry[]>()
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
   const lastStatus = new Map<string, { day: string; item: SlipEvent; status: string }>()
@@ -29,6 +30,7 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
     if (item.kind === 'work_log') {
       const w = item.work_log
       const running = w.started_at !== null && w.ended_at === null
+      if (!opts.notes && !running && w.minutes === null) continue
       const sub = running
         ? 'running'
         : [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
@@ -75,6 +77,7 @@ export function futureEntries(items: SlipItem[], today: string): Map<string, Ent
 }
 
 class SlipstreamState {
+  readonly showNotes = new Toggle('show.slipstream.notes', 'notes')
   items = $state<SlipItem[]>([])
   fronts = $state<Front[]>([])
   from = $state('')

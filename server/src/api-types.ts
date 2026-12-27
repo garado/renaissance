@@ -659,6 +659,8 @@ export interface components {
         WorkLogCreate: {
             id?: components["schemas"]["Ulid"];
             campaign_id: components["schemas"]["Ulid"];
+            /** @description A task of that campaign, for a log about one task. */
+            task_id?: string | null;
             /** @description Defaults to today. Can't be in the future. */
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;

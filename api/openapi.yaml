@@ -1099,6 +1099,10 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id: { $ref: '#/components/schemas/Ulid' }
+        task_id:
+          description: A task of that campaign, for a log about one task.
+          type: [string, 'null']
+          pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
         worked_on:
           description: Defaults to today. Can't be in the future.
           $ref: '#/components/schemas/Date'

@@ -12,14 +12,27 @@
 
   type WorkLog = components['schemas']['WorkLog']
 
-  let { log = null, onClose, onSaved }: { log?: WorkLog | null; onClose: () => void; onSaved?: () => void } = $props()
+  let { log = null, campaign = '', taskId = null, taskTitle = null, onClose, onSaved }: {
+    log?: WorkLog | null
+    campaign?: string
+    taskId?: string | null
+    taskTitle?: string | null
+    onClose: () => void
+    onSaved?: () => void
+  } = $props()
 
   const now = today()
   // svelte-ignore state_referenced_locally
   const start = log
   let fronts = $state<Front[]>([])
   let campaigns = $state<Campaign[]>([])
-  let campaignId = $state(start?.campaign_id ?? '')
+  // svelte-ignore state_referenced_locally
+  let campaignId = $state(start?.campaign_id ?? campaign)
+  // svelte-ignore state_referenced_locally
+  const task = start ? { id: start.task_id, title: start.task_title } : { id: taskId, title: taskTitle }
+  // svelte-ignore state_referenced_locally
+  const taskCampaign = campaignId
+  const taskShown = $derived(task.id !== null && campaignId === taskCampaign)
   let workedOn = $state(start?.worked_on ?? now)
   let duration = $state(start?.minutes ? formatDuration(start.minutes) : '')
   let note = $state(start?.note ?? '')
@@ -65,7 +78,7 @@
     const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null }
     try {
       if (!base) {
-        base = await call(api.POST('/work-logs', { body: { id, ...now } }))
+        base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown ? task.id : null } }))
         saved = now
         onSaved?.()
         return null
@@ -126,6 +139,12 @@
     <span class="label">campaign</span>
     <CampaignPicker campaigns={options} {fronts} bind:value={campaignId} />
   </div>
+  {#if taskShown}
+    <div class="row">
+      <span class="label">task</span>
+      <span>{task.title ?? ''}</span>
+    </div>
+  {/if}
 
   <label class="row">
     <span class="label">day</span>
