@@ -118,7 +118,10 @@
 </script>
 
 <Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError}>
-    <input class="field title" bind:value={title} aria-label="Title" />
+    <div class="heading">
+      <span class="label">task</span>
+      <input class="field title" bind:value={title} aria-label="Title" />
+    </div>
 
     <div class="row">
       <span class="label">timer</span>

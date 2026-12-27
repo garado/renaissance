@@ -130,7 +130,10 @@
 <Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError} wide>
   <div class="cols">
   <div class="fields">
-  <input class="field title" bind:value={name} aria-label="Name" />
+  <div class="heading">
+    <span class="label">campaign</span>
+    <input class="field title" bind:value={name} aria-label="Name" />
+  </div>
 
   <div class="row">
     <span class="label">status</span>

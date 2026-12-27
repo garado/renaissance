@@ -54,7 +54,10 @@
 </script>
 
 <Modal label="Edit front" {onClose} {autosave}>
-  <input class="field title" bind:value={name} aria-label="Name" />
+  <div class="heading">
+    <span class="label">front</span>
+    <input class="field title" bind:value={name} aria-label="Name" />
+  </div>
 
   <div class="row">
     <span class="label">colour</span>
