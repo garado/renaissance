@@ -42,3 +42,54 @@ export function period(value: string): Period | null {
   }
   return { precision: 'year', start: `${y}-01-01`, end: `${y}-12-31` };
 }
+
+export type Unit = 'd' | 'w' | 'm' | 'y';
+
+/** "2w" → { n: 2, unit: 'w' } */
+export function parseRepeat(repeat: string): { n: number; unit: Unit } | null {
+  const m = /^([1-9][0-9]?)([dwmy])$/.exec(repeat);
+  return m ? { n: Number(m[1]), unit: m[2] as Unit } : null;
+}
+
+export function addInterval(day: string, n: number, unit: Unit): string {
+  const [y, mo, d] = day.split('-').map(Number);
+  if (unit === 'd' || unit === 'w') return iso(Date.UTC(y, mo - 1, d) + n * (unit === 'w' ? 7 : 1) * DAY);
+  const months = unit === 'm' ? n : n * 12;
+  // clamp to the month's last day: 31 jan + 1m = 28 feb
+  const last = new Date(Date.UTC(y, mo - 1 + months + 1, 0)).getUTCDate();
+  return iso(Date.UTC(y, mo - 1 + months, Math.min(d, last)));
+}
+
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
+}
+
+/** the period at this precision that holds the day */
+export function atPrecision(day: string, precision: Precision): string {
+  const y = day.slice(0, 4);
+  switch (precision) {
+    case 'year': return y;
+    case 'quarter': return `${y}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+    case 'month': return day.slice(0, 7);
+    case 'week': {
+      const ms = Date.parse(`${day}T00:00:00Z`);
+      const thursday = ms + (3 - ((new Date(ms).getUTCDay() + 6) % 7)) * DAY;
+      const wy = new Date(thursday).getUTCFullYear();
+      const week = Math.floor((thursday - Date.UTC(wy, 0, 1)) / (7 * DAY)) + 1;
+      return `${wy}-W${String(week).padStart(2, '0')}`;
+    }
+    default: return day;
+  }
+}
+
+/** moves a fuzzy date on by the interval, to a later period of the same precision */
+export function shiftFuzzy(value: string, n: number, unit: Unit): string {
+  const p = period(value)!;
+  let day = p.start;
+  for (let i = 0; i < 1000; i++) {
+    day = addInterval(day, n, unit);
+    const next = atPrecision(day, p.precision);
+    if (next !== value) return next;
+  }
+  return value;
+}

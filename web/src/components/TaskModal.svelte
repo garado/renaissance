@@ -14,6 +14,8 @@
   import { modals, type Open } from '../lib/modals.svelte'
   import CampaignLogs from './CampaignLogs.svelte'
   import FuzzyDateInput from './FuzzyDateInput.svelte'
+  import RepeatInput from './RepeatInput.svelte'
+  import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice } from '../lib/choice.svelte'
 
@@ -46,6 +48,8 @@
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
+  let repeat = $state<string | null>(start.repeat)
+  let repeatFrom = $state<Task['repeat_from']>(start.repeat_from)
 
   const statuses: TaskStatus[] = ['todo', 'started', 'done', 'dropped']
 
@@ -87,6 +91,8 @@
       campaign_id: campaignId || null,
       scheduled_on: scheduledOn || null,
       due_on: dueOn || null,
+      repeat,
+      repeat_from: repeatFrom,
       position: saved.position,
     }
   }
@@ -145,7 +151,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn]),
+    () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
     () => autosave.schedule(),
   )
 </script>
@@ -214,6 +220,20 @@
         <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
       </div>
     </div>
+
+    <div class="row">
+      <span class="label">repeat</span>
+      <RepeatInput value={repeat} onChange={(v) => (repeat = v)} />
+    </div>
+    {#if repeat}
+      <div class="row">
+        <span class="label">counted from</span>
+        <div class="options">
+          <button type="button" class={{ active: repeatFrom === 'due' }} onclick={() => (repeatFrom = 'due')} {@attach tip('the next one keeps the rhythm of the dates')}>dates</button>
+          <button type="button" class={{ active: repeatFrom === 'done' }} onclick={() => (repeatFrom = 'done')} {@attach tip('the next one counts from the day you finish')}>done</button>
+        </div>
+      </div>
+    {/if}
 
     <label class="stack">
       <span class="label">notes</span>

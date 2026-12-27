@@ -360,6 +360,16 @@ export interface components {
          * @enum {string}
          */
         CampaignKind: "project" | "ongoing";
+        /**
+         * @description Every N days, weeks, months or years: 1d, 2w, 1m, 1y. When a repeating task is done,
+         *     the next one is made with its dates moved on. null = no repeat.
+         */
+        Repeat: string | null;
+        /**
+         * @description due counts the next one from the old dates; done counts it from the day it was done.
+         * @enum {string}
+         */
+        RepeatFrom: "due" | "done";
         /** @enum {string} */
         TaskStatus: "todo" | "started" | "done" | "dropped";
         /**
@@ -514,6 +524,8 @@ export interface components {
             priority: components["schemas"]["Priority"];
             scheduled_on: components["schemas"]["FuzzyDate"];
             due_on: components["schemas"]["FuzzyDate"];
+            repeat: components["schemas"]["Repeat"];
+            repeat_from: components["schemas"]["RepeatFrom"];
             position: number;
             /** Format: date-time */
             started_at: string | null;
@@ -538,6 +550,8 @@ export interface components {
             priority?: components["schemas"]["Priority"];
             scheduled_on?: components["schemas"]["FuzzyDate"];
             due_on?: components["schemas"]["FuzzyDate"];
+            repeat?: components["schemas"]["Repeat"];
+            repeat_from?: components["schemas"]["RepeatFrom"];
             position?: number;
         };
         TaskPatch: {
@@ -555,6 +569,8 @@ export interface components {
             priority?: components["schemas"]["Priority"];
             scheduled_on?: components["schemas"]["FuzzyDate"];
             due_on?: components["schemas"]["FuzzyDate"];
+            repeat?: components["schemas"]["Repeat"];
+            repeat_from?: components["schemas"]["RepeatFrom"];
             position?: number;
         };
         /** @enum {string} */

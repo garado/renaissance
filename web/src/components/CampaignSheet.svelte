@@ -2,6 +2,9 @@
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
+  import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
+  import { repeatLabel } from '../lib/repeat'
+  import { tip } from '../lib/tooltip.svelte'
   import type { Board, Campaign, Task } from '../lib/api'
   import { boardState, type ColumnId } from '../lib/board.svelte'
   import type { CampaignEditor } from '../lib/campaign-editor'
@@ -136,7 +139,7 @@
       {#each tasksIn(c ? c.tasks : inbox) as t (t.id)}
         <tr class={['child', { done: t.status === 'done' }]}>
           <td class="name">
-            <button class="title" onclick={() => onOpenTask(t)}>{t.title}</button>
+            <button class="title" onclick={() => onOpenTask(t)}>{t.title}</button>{#if t.repeat}<span class="rep muted" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.8rem" /></span>{/if}
           </td>
           <td class="status">
             <select value={t.status} onchange={(e) => setTask(t, { status: e.currentTarget.value as Task['status'] })} aria-label="status of {t.title}">

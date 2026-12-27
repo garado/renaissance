@@ -3,6 +3,8 @@
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
+  import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
+  import { repeatLabel } from '../lib/repeat'
   import type { Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { dueText, isPast, shortDate } from '../lib/dates'
@@ -12,7 +14,7 @@
 
   const ticked = $derived(task.checklist.filter((i) => i.done).length)
   const overdue = $derived(task.status !== 'done' && task.due_on !== null && isPast(task.due_on))
-  const hasMeta = $derived(task.checklist.length > 0 || task.scheduled_on || task.due_on)
+  const hasMeta = $derived(task.checklist.length > 0 || task.scheduled_on || task.due_on || task.repeat)
 
   function onDragStart(e: DragEvent) {
     boardState.dragging = task
@@ -56,7 +58,9 @@
           <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{ticked}/{task.checklist.length}</span>
         {/if}
         {#if task.scheduled_on}<span class="part">{shortDate(task.scheduled_on)}</span>{/if}
-        {#if task.due_on}<span class={['part', { overdue }]}>{dueText(task.due_on)}</span>{/if}      </span>
+        {#if task.due_on}<span class={['part', { overdue }]}>{dueText(task.due_on)}</span>{/if}
+        {#if task.repeat}<span class="part" {@attach tip(repeatLabel(task.repeat))}><RepeatIcon size="0.85rem" /></span>{/if}
+      </span>
     {/if}
   </button>
 </div>

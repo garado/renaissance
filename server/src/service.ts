@@ -3,7 +3,7 @@ import { type Db, transaction } from './db.ts';
 import { ApiError, badRequest, notFound } from './errors.ts';
 import { type Clock, addDays, iso, localDate, startOfLocalDay, systemClock } from './time.ts';
 import { ulid } from './ulid.ts';
-import { period } from './fuzzy.ts';
+import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy } from './fuzzy.ts';
 
 type S = components['schemas'];
 export type Front = S['Front'];
@@ -35,7 +35,7 @@ type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position'] as const;
-const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'position'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
 
@@ -349,11 +349,11 @@ export class Service {
       const now = this.now();
       const status = input.status ?? 'todo';
       this.run(
-        `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, position,
+        `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
            started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
-        input.scheduled_on ?? null, input.due_on ?? null,
+        input.scheduled_on ?? null, input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
         status === 'done' ? now : null,
@@ -385,12 +385,30 @@ export class Service {
       if ('status' in changes) {
         Object.assign(changes, taskStatusStamps(current, patch.status!, this.now()));
       }
+      let spawn: Row | null = null;
+      let unspawn: string | null = null;
+      if ('status' in changes && !del) {
+        const linked = current.repeat_next_id ? this.row('tasks', current.repeat_next_id as string) : null;
+        const live = linked && linked.deleted_at === null ? linked : null;
+        if (patch.status === 'done' && ('repeat' in changes ? changes.repeat[1] : current.repeat)) {
+          // an edited copy kept from an earlier tick is still the next one
+          if (!live) {
+            spawn = this.nextRepeat({ ...current, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v[1]])) });
+            changes.repeat_next_id = [current.repeat_next_id, spawn.id];
+          }
+        } else if (current.status === 'done' && live && live.version === 1) {
+          unspawn = live.id as string;
+          changes.repeat_next_id = [current.repeat_next_id, null];
+        }
+      }
       if (Object.keys(changes).length === 0) return this.getTask(id);
 
       const batch = del ? { ...ctx, batchId: ctx.batchId ?? ulid() } : ctx;
       this.writeChanges('tasks', id, patch.version, changes);
       const frontId = this.frontOfCampaign(campaignId);
       this.appendEvent(batch, 'task', id, del === 'delete' ? 'deleted' : actionFor(changes, 'campaign_id'), frontId, campaignId, changes);
+      if (spawn) this.insertRepeat(spawn, batch);
+      if (unspawn) this.dropRepeat(unspawn, batch);
       if (del) {
         const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
         this.cascade('work_logs', 'work_log', 'task_id = ?', [id], changes.deleted_at, batch, restoreBatch);
@@ -400,6 +418,62 @@ export class Service {
       if (progressed) this.touchFront(frontId);
       return this.getTask(id);
     });
+  }
+
+  // the next copy of a repeating task, its dates moved on
+  private nextRepeat(task: Row): Row {
+    const { n, unit } = parseRepeat(task.repeat as string)!;
+    const today = this.today();
+    const anchor = (task.due_on ?? task.scheduled_on) as string | null;
+    const dates: Record<'scheduled_on' | 'due_on', string | null> = { scheduled_on: task.scheduled_on as string | null, due_on: task.due_on as string | null };
+    if (!anchor) {
+      dates.scheduled_on = addInterval(today, n, unit);
+    } else if (task.repeat_from === 'done') {
+      const shift = daysBetween(period(anchor)!.start, addInterval(today, n, unit));
+      for (const f of ['scheduled_on', 'due_on'] as const) {
+        const p = dates[f] ? period(dates[f]!) : null;
+        if (p) dates[f] = atPrecision(addDays(p.start, shift), p.precision);
+      }
+    } else {
+      // skip periods already gone, so a late tick doesn't leave the next one overdue
+      do {
+        for (const f of ['scheduled_on', 'due_on'] as const) if (dates[f]) dates[f] = shiftFuzzy(dates[f]!, n, unit);
+      } while (period((dates.due_on ?? dates.scheduled_on)!)!.end < today);
+    }
+    return {
+      id: ulid(),
+      campaign_id: task.campaign_id,
+      title: task.title,
+      notes: task.notes,
+      checklist: (task.checklist as Task['checklist']).map((i) => ({ text: i.text, done: false })),
+      priority: task.priority,
+      repeat: task.repeat,
+      repeat_from: task.repeat_from,
+      ...dates,
+    };
+  }
+
+  private insertRepeat(t: Row, ctx: WriteCtx): void {
+    const now = this.now();
+    const campaignId = t.campaign_id as string | null;
+    this.run(
+      `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      t.id, campaignId, t.title, t.notes, JSON.stringify(t.checklist), t.priority, t.scheduled_on, t.due_on, t.repeat, t.repeat_from,
+      this.nextTaskPosition(campaignId), now, now,
+    );
+    this.appendEvent(ctx, 'task', t.id as string, 'created', this.frontOfCampaign(campaignId), campaignId, this.getTask(t.id as string));
+  }
+
+  // un-ticking a repeating task takes back the copy it made, if nobody touched it
+  private dropRepeat(id: string, ctx: WriteCtx): void {
+    const t = this.row('tasks', id);
+    if (!t || t.deleted_at !== null || t.version !== 1) return;
+    const changes: Changes = { deleted_at: [null, this.now()] };
+    this.writeChanges('tasks', id, 1, changes);
+    const campaignId = t.campaign_id as string | null;
+    this.appendEvent(ctx, 'task', id, 'deleted', this.frontOfCampaign(campaignId), campaignId, changes);
   }
 
   listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {

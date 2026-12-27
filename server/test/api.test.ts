@@ -908,3 +908,68 @@ describe('fuzzy dates', () => {
     assert.deepEqual(titles, ['this month']);
   });
 });
+
+describe('repeating tasks', () => {
+  const done = (req: any, t: any) => req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+  const open = async (req: any) => (await req('GET', '/tasks')).body.filter((t: any) => t.status === 'todo');
+
+  test('done makes the next one with dates moved on and the checklist unticked', async () => {
+    const { req, task } = await setup();
+    const t = await task({ title: 'Pay rent', repeat: '1m', due_on: '2027-01-31', scheduled_on: '2027-01-25', checklist: [{ text: 'a', done: true }] });
+    assert.equal(t.repeat_from, 'due');
+    assert.equal((await done(req, t)).status, 200);
+    const [next] = await open(req);
+    assert.equal(next.title, 'Pay rent');
+    assert.equal(next.due_on, '2027-02-28');
+    assert.equal(next.scheduled_on, '2027-02-25');
+    assert.equal(next.repeat, '1m');
+    assert.deepEqual(next.checklist, [{ text: 'a', done: false }]);
+  });
+
+  test('fuzzy dates move by whole periods; late ticks skip periods already gone', async () => {
+    const { req, task } = await setup();
+    await done(req, await task({ title: 'monthly', repeat: '1m', due_on: '2027-04' }));
+    await done(req, await task({ title: 'weekly late', repeat: '1w', due_on: '2026-11-02' }));
+    const byTitle = Object.fromEntries((await open(req)).map((t: any) => [t.title, t.due_on]));
+    assert.equal(byTitle.monthly, '2027-05');
+    assert.equal(byTitle['weekly late'], '2026-12-28');
+  });
+
+  test('from done counts from today; no dates schedules it one interval out', async () => {
+    const { req, task } = await setup();
+    await done(req, await task({ title: 'haircut', repeat: '6w', repeat_from: 'done', due_on: '2026-11-01' }));
+    await done(req, await task({ title: 'undated', repeat: '2d' }));
+    const byTitle = Object.fromEntries((await open(req)).map((t: any) => [t.title, t]));
+    assert.equal(byTitle.haircut.due_on, '2027-02-03');
+    assert.equal(byTitle.undated.scheduled_on, '2026-12-25');
+    assert.equal(byTitle.undated.due_on, null);
+  });
+
+  test('re-ticking after the copy was edited does not make a second one', async () => {
+    const { req, task } = await setup();
+    const t = (await done(req, await task({ repeat: '1d', due_on: '2026-12-23' }))).body;
+    const [copy] = await open(req);
+    await req('PATCH', `/tasks/${copy.id}`, { version: copy.version, title: 'edited' });
+    const back = (await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'todo' })).body;
+    await done(req, back);
+    const todos = await open(req);
+    assert.deepEqual(todos.map((x: any) => x.title), ['edited']);
+  });
+
+  test('un-ticking takes back an untouched next copy', async () => {
+    const { req, task } = await setup();
+    const t = (await done(req, await task({ repeat: '1d', due_on: '2026-12-23' }))).body;
+    assert.equal((await open(req)).length, 1);
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'todo' });
+    const todos = await open(req);
+    assert.equal(todos.length, 1);
+    assert.equal(todos[0].id, t.id);
+  });
+
+  test('bad repeat rules are rejected', async () => {
+    const { req } = await setup();
+    for (const repeat of ['0d', '2x', '100d', 'weekly']) {
+      assert.equal((await req('POST', '/tasks', { title: 'x', repeat })).status, 400);
+    }
+  });
+});

@@ -2,6 +2,9 @@
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
+  import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
+  import { repeatLabel } from '../lib/repeat'
+  import { tip } from '../lib/tooltip.svelte'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import { dueText, isPast } from '../lib/dates'
   import { api, call, type Task } from '../lib/api'
@@ -71,12 +74,13 @@
           </button>
           <button type="button" class="body" onclick={() => onOpen(t)}>
             <span class="name">{t.title}</span>
-            {#if t.checklist.length > 0 || t.due_on}
+            {#if t.checklist.length > 0 || t.due_on || t.repeat}
               <span class="meta">
                 {#if t.checklist.length > 0}
                   <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{t.checklist.filter((i) => i.done).length}/{t.checklist.length}</span>
                 {/if}
                 {#if t.due_on}<span class={['part', { overdue: t.status !== 'done' && isPast(t.due_on) }]}>{dueText(t.due_on)}</span>{/if}
+                {#if t.repeat}<span class="part" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.85rem" /></span>{/if}
               </span>
             {/if}
           </button>
