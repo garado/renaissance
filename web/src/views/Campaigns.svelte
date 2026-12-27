@@ -35,8 +35,8 @@
 
   const showEmpty = new Toggle('show.campaigns.empty', 'empty', { initial: true })
   const showResting = new Toggle('show.campaigns.resting', 'resting', { initial: true })
-  const resting = (c: { kind: string; tasks: { status: string }[] }) =>
-    c.kind === 'ongoing' && !c.tasks.some((t) => t.status === 'todo' || t.status === 'started')
+  const resting = (c: { kind: string; active_habit_count: number; tasks: { status: string }[] }) =>
+    c.kind === 'ongoing' && !c.active_habit_count && !c.tasks.some((t) => t.status === 'todo' || t.status === 'started')
 
   const filtered = $derived(
     boardState.board ? boardState.board.campaigns.filter((c) => (showEmpty.on || c.tasks.length > 0) && (showResting.on || !resting(c))) : [],

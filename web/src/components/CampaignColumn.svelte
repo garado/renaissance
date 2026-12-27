@@ -105,7 +105,7 @@
 </section>
 
 {#snippet zz()}
-  {#if campaign?.kind === 'ongoing' && !tasks.some((t) => t.status === 'todo' || t.status === 'started')}
+  {#if campaign?.kind === 'ongoing' && !campaign.active_habit_count && !tasks.some((t) => t.status === 'todo' || t.status === 'started')}
     <span class="zz" aria-label="resting" {@attach tip('resting')}><BellSimpleZIcon size="0.8em" /></span>
   {/if}
 {/snippet}

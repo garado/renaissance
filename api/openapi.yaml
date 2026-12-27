@@ -29,6 +29,7 @@ tags:
   - name: views
   - name: work-logs
   - name: events
+  - name: habits
   - name: settings
 
 paths:
@@ -284,6 +285,82 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /habits:
+    get:
+      operationId: listHabits
+      tags: [habits]
+      parameters:
+        - name: campaign_id
+          in: query
+          schema: { $ref: '#/components/schemas/Ulid' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/HabitStatus' }
+      responses:
+        '200':
+          description: Habits ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Habit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createHabit
+      tags: [habits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/HabitOk' }
+        '201': { $ref: '#/components/responses/HabitOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /habits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateHabit
+      tags: [habits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/HabitOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /habits/{id}/checks/{day}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: day
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Date' }
+    put:
+      operationId: checkHabit
+      tags: [habits]
+      description: Marks the habit done on that day (not in the future). Repeating is harmless.
+      responses:
+        '200': { $ref: '#/components/responses/HabitOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: uncheckHabit
+      tags: [habits]
+      responses:
+        '200': { $ref: '#/components/responses/HabitOk' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /timer:
     get:
@@ -694,6 +771,11 @@ components:
       schema: { $ref: '#/components/schemas/Ulid' }
 
   responses:
+    HabitOk:
+      description: Habit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Habit' }
     SettingsOk:
       description: Settings
       content:
@@ -783,6 +865,53 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    HabitStatus:
+      description: paused and archived habits keep their history but aren't asked for.
+      type: string
+      enum: [active, paused, archived]
+    Habit:
+      type: object
+      required: [id, campaign_id, name, per_week, status, position, checks, version, created_at, updated_at, deleted_at]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string }
+        per_week: { type: integer, minimum: 1, maximum: 7, description: Target days a week (7 = daily). }
+        status: { $ref: '#/components/schemas/HabitStatus' }
+        position: { type: number }
+        checks:
+          description: Days it was done in the last 8 weeks, newest first.
+          type: array
+          items: { $ref: '#/components/schemas/Date' }
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+    HabitCreate:
+      type: object
+      additionalProperties: false
+      required: [campaign_id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        per_week: { type: integer, minimum: 1, maximum: 7 }
+        status: { $ref: '#/components/schemas/HabitStatus' }
+        position: { type: number }
+    HabitPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        deleted: { type: boolean, description: true deletes the habit and hides its checks; false restores. }
+        campaign_id: { $ref: '#/components/schemas/Ulid' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        per_week: { type: integer, minimum: 1, maximum: 7 }
+        status: { $ref: '#/components/schemas/HabitStatus' }
+        position: { type: number }
     Settings:
       type: object
       required: [timezone, backup_dir, backup_keep, backup_time, backup_last_at, backup_last_file, backup_last_error]
@@ -953,7 +1082,7 @@ components:
 
     Campaign:
       type: object
-      required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, name, description, status, priority, due_on, scheduled_on, position,
+      required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_habit_count, name, description, status, priority, due_on, scheduled_on, position,
                  started_at, completed_at, deleted_at, version, created_at, updated_at]
       properties:
         id: { $ref: '#/components/schemas/Ulid' }
@@ -972,6 +1101,9 @@ components:
         kind: { $ref: '#/components/schemas/CampaignKind' }
         open_task_count:
           description: Tasks still todo or started.
+          type: integer
+        active_habit_count:
+          description: Habits with status active. An ongoing campaign with any isn't resting.
           type: integer
         priority: { $ref: '#/components/schemas/Priority' }
         due_on: { $ref: '#/components/schemas/FuzzyDate' }
@@ -1159,7 +1291,7 @@ components:
 
     EntityType:
       type: string
-      enum: [front, campaign, campaign_group, task, work_log]
+      enum: [front, campaign, campaign_group, task, work_log, habit]
     EventAction:
       type: string
       description: |

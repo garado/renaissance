@@ -20,6 +20,7 @@
   import CampaignModal from './components/CampaignModal.svelte'
   import FrontModal from './components/FrontModal.svelte'
   import TaskModal from './components/TaskModal.svelte'
+  import HabitModal from './components/HabitModal.svelte'
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
@@ -172,6 +173,10 @@
     {/key}
   {:else if modals.current?.kind === 'front'}
     <FrontModal front={modals.current.front} onClose={() => modals.close()} />
+  {:else if modals.current?.kind === 'habit'}
+    {#key modals.current}
+      <HabitModal habit={modals.current.habit} onClose={() => modals.close()} />
+    {/key}
   {:else if modals.current?.kind === 'log'}
     <WorkLogModal log={modals.current.log} onClose={() => modals.close()} onSaved={afterLog} />
   {:else if modals.current?.kind === 'new-log'}

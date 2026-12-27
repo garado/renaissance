@@ -12,6 +12,8 @@
   import WorkLogModal from '../components/WorkLogModal.svelte'
   import { compactDate, period, sortKey } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
+  import { toggleDay, weekCount, type Habit } from '../lib/habits'
+  import { modals } from '../lib/modals.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -22,6 +24,7 @@
   let campaigns = $state<Campaign[]>([])
   let tasks = $state<Task[]>([])
   let logs = $state<WorkLog[]>([])
+  let habits = $state<Habit[]>([])
   let loaded = $state(false)
   let error = $state<string | null>(null)
 
@@ -34,11 +37,12 @@
     try {
       const health = await call(api.GET('/health'))
       today = health.today
-      ;[fronts, campaigns, tasks, logs] = await Promise.all([
+      ;[fronts, campaigns, tasks, logs, habits] = await Promise.all([
         call(api.GET('/fronts')),
         call(api.GET('/campaigns')),
         call(api.GET('/tasks')),
         call(api.GET('/work-logs', { params: { query: { from: addDays(health.today, -13) } } })),
+        call(api.GET('/habits', { params: { query: { status: 'active' } } })),
       ])
       loaded = true
       error = null
@@ -70,6 +74,28 @@
   const dueWithinWeek = (d: string) => {
     const end = period(d)?.end ?? ''
     return end >= today && end <= addDays(today, 7)
+  }
+
+  // not done today first
+  const habitsToday = $derived(
+    [...habits].sort((a, b) => Number(a.checks.includes(today)) - Number(b.checks.includes(today))),
+  )
+  let habitError = $state<string | null>(null)
+  // reload after a window opened from here closes
+  let wasOpen = false
+  $effect(() => {
+    const open = modals.current !== null
+    if (wasOpen && !open) void load()
+    wasOpen = open
+  })
+  async function tickHabit(h: Habit) {
+    try {
+      const updated = await toggleDay(h, today)
+      habits = habits.map((x) => (x.id === h.id ? updated : x))
+      habitError = null
+    } catch (err) {
+      habitError = errorMessage(err)
+    }
   }
 
   const overdue = $derived(tasks.filter((t) => isOpen(t) && t.due_on !== null && isPast(t.due_on, today)))
@@ -212,6 +238,25 @@
       {/if}
     </section>
 
+    {#if habits.length > 0}
+      <section>
+        <h2 class="label">habits</h2>
+        {#each habitsToday as h (h.id)}
+          <div class="habit">
+            <button
+              class={['tick', { on: h.checks.includes(today) }]}
+              onclick={() => tickHabit(h)}
+              aria-label="{h.name}: {h.checks.includes(today) ? 'done today' : 'not done today'}"
+              aria-pressed={h.checks.includes(today)}
+            ></button>
+            <button class="habit-name" onclick={() => modals.show({ kind: 'habit', habit: h })}>{h.name}</button>
+            <span class="muted habit-count">{weekCount(h, today)}/{h.per_week} this week</span>
+          </div>
+        {/each}
+        {#if habitError}<p class="error">{habitError}</p>{/if}
+      </section>
+    {/if}
+
     <section>
       <h2 class="label">this week <span class="sub">last week</span></h2>
       {#each balance as { front: f, now, before } (f.id)}
@@ -327,6 +372,12 @@
   .item > span:first-child { overflow-wrap: anywhere; }
   .item > span:last-child { white-space: nowrap; font-size: 0.85rem; }
   .item:hover > span:first-child { color: var(--muted); }
+  .habit { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.15rem 0; }
+  .tick { width: 0.85rem; height: 0.85rem; border-radius: 50%; border: 1.5px solid var(--fg); padding: 0; flex: none; align-self: center; }
+  .tick.on { background: var(--fg); }
+  .habit-name { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+  .habit-name:hover { color: var(--muted); }
+  .habit-count { white-space: nowrap; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   .small { font-size: 0.8rem; margin-left: 0.3rem; }
   .dur { margin-left: 0.3em; }
 

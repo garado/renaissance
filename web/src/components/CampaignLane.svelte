@@ -20,7 +20,7 @@
   let expanded = $state(false)
   let adding = $state(false)
 
-  const resting = (c: Campaign) => c.kind === 'ongoing' && c.open_task_count === 0
+  const resting = (c: Campaign) => c.kind === 'ongoing' && c.open_task_count === 0 && c.active_habit_count === 0
 
   const key = $derived(laneKey(front.id, status))
   const campaigns = $derived(

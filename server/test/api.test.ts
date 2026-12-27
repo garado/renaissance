@@ -1063,3 +1063,43 @@ describe('clients', () => {
     assert.equal((await req('PATCH', `/clients/${list[0].id}`, { revoked: true })).status, 400);
   });
 });
+
+describe('habits', () => {
+  test('create, check days, uncheck; no future days; checks touch the front', async () => {
+    const { req, clock, front, campaign } = await setup();
+    const f = await front();
+    const c = await campaign(f.id, { kind: 'ongoing' });
+    const made = await req('POST', '/habits', { campaign_id: c.id, name: 'Skincare', per_week: 5 });
+    assert.equal(made.status, 201);
+    assert.equal(made.body.status, 'active');
+    assert.deepEqual(made.body.checks, []);
+    const h = made.body;
+    clock.advance(5);
+    await req('PUT', `/habits/${h.id}/checks/2026-12-22`);
+    const checked = (await req('PUT', `/habits/${h.id}/checks/2026-12-23`)).body;
+    assert.deepEqual(checked.checks, ['2026-12-23', '2026-12-22']);
+    assert.equal((await req('PUT', `/habits/${h.id}/checks/2026-12-23`)).status, 200);
+    assert.equal((await req('PUT', `/habits/${h.id}/checks/2026-12-24`)).status, 400);
+    assert.ok((await req('GET', `/fronts/${f.id}`)).body.last_touched_at > f.last_touched_at || f.last_touched_at === null);
+    const unchecked = (await req('DELETE', `/habits/${h.id}/checks/2026-12-22`)).body;
+    assert.deepEqual(unchecked.checks, ['2026-12-23']);
+  });
+
+  test('active habits count on the campaign; deleting the campaign takes them, restoring brings them back', async () => {
+    const { req, front, campaign } = await setup();
+    const c = await campaign((await front()).id, { kind: 'ongoing' });
+    const h = (await req('POST', '/habits', { campaign_id: c.id, name: 'Stretch' })).body;
+    assert.equal(h.per_week, 7);
+    assert.equal((await req('GET', `/campaigns/${c.id}`)).body.active_habit_count, 1);
+    const paused = (await req('PATCH', `/habits/${h.id}`, { version: h.version, status: 'paused' })).body;
+    assert.equal((await req('GET', `/campaigns/${c.id}`)).body.active_habit_count, 0);
+    assert.equal((await req('GET', '/habits?status=active')).body.length, 0);
+    const current = (await req('GET', `/campaigns/${c.id}`)).body;
+    const gone = (await req('PATCH', `/campaigns/${c.id}`, { version: current.version, deleted: true })).body;
+    assert.equal((await req('GET', '/habits')).body.length, 0);
+    await req('PATCH', `/campaigns/${c.id}`, { version: gone.version, deleted: false });
+    const back = (await req('GET', '/habits')).body;
+    assert.equal(back.length, 1);
+    assert.equal(back[0].status, paused.status);
+  });
+});

@@ -19,13 +19,16 @@
   import { PRIORITIES, type Priority } from '../lib/priority'
   import CampaignLogs from './CampaignLogs.svelte'
   import CampaignTasks from './CampaignTasks.svelte'
+  import CampaignHabits from './CampaignHabits.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
   let addingTask = $state(false)
+  let addingHabit = $state(false)
   const sideView = new Choice('view.campaign-window', [
     { id: 'tasks', label: 'tasks' },
+    { id: 'habits', label: 'habits' },
     { id: 'logs', label: 'logs' },
   ])
 
@@ -229,12 +232,16 @@
       <ChoiceControl label="view" choice={sideView} />
       {#if sideView.current === 'tasks'}
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
+      {:else if sideView.current === 'habits'}
+        <button type="button" class="plus" onclick={() => (addingHabit = true)} aria-label="Add a habit">+</button>
       {:else}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId: campaign.id })} aria-label="Add a log">+</button>
       {/if}
     </div>
     {#if sideView.current === 'tasks'}
       <CampaignTasks bind:adding={addingTask} campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
+    {:else if sideView.current === 'habits'}
+      <CampaignHabits bind:adding={addingHabit} campaignId={campaign.id} onOpen={(habit) => switchTo({ kind: 'habit', habit })} />
     {:else}
       <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}

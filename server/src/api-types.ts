@@ -156,6 +156,60 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listHabits"];
+        put?: never;
+        post: operations["createHabit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateHabit"];
+        trace?: never;
+    };
+    "/habits/{id}/checks/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marks the habit done on that day (not in the future). Repeating is harmless. */
+        put: operations["checkHabit"];
+        post?: never;
+        delete: operations["uncheckHabit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/timer": {
         parameters: {
             query?: never;
@@ -437,6 +491,45 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description paused and archived habits keep their history but aren't asked for.
+         * @enum {string}
+         */
+        HabitStatus: "active" | "paused" | "archived";
+        Habit: {
+            id: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            name: string;
+            /** @description Target days a week (7 = daily). */
+            per_week: number;
+            status: components["schemas"]["HabitStatus"];
+            position: number;
+            /** @description Days it was done in the last 8 weeks, newest first. */
+            checks: components["schemas"]["Date"][];
+            version: components["schemas"]["Version"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            deleted_at: string | null;
+        };
+        HabitCreate: {
+            id?: components["schemas"]["Ulid"];
+            campaign_id: components["schemas"]["Ulid"];
+            name: string;
+            per_week?: number;
+            status?: components["schemas"]["HabitStatus"];
+            position?: number;
+        };
+        HabitPatch: {
+            version: components["schemas"]["Version"];
+            /** @description true deletes the habit and hides its checks; false restores. */
+            deleted?: boolean;
+            campaign_id?: components["schemas"]["Ulid"];
+            name?: string;
+            per_week?: number;
+            status?: components["schemas"]["HabitStatus"];
+            position?: number;
+        };
         Settings: {
             /** @description IANA zone that decides what "today" is. */
             timezone: string;
@@ -577,6 +670,8 @@ export interface components {
             kind: components["schemas"]["CampaignKind"];
             /** @description Tasks still todo or started. */
             open_task_count: number;
+            /** @description Habits with status active. An ongoing campaign with any isn't resting. */
+            active_habit_count: number;
             priority: components["schemas"]["Priority"];
             due_on: components["schemas"]["FuzzyDate"];
             scheduled_on: components["schemas"]["FuzzyDate"];
@@ -718,7 +813,7 @@ export interface components {
             position?: number;
         };
         /** @enum {string} */
-        EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log";
+        EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log" | "habit";
         /**
          * @description `created`; `status_changed` (status was among the changes); `moved` (task changed
          *     campaign, or campaign changed primary front); `reordered` (only position changed);
@@ -842,6 +937,15 @@ export interface components {
         } | null;
     };
     responses: {
+        /** @description Habit */
+        HabitOk: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Habit"];
+            };
+        };
         /** @description Settings */
         SettingsOk: {
             headers: {
@@ -1340,6 +1444,106 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listHabits: {
+        parameters: {
+            query?: {
+                campaign_id?: components["schemas"]["Ulid"];
+                status?: components["schemas"]["HabitStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Habits ordered by position */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Habit"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["HabitOk"];
+            201: components["responses"]["HabitOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HabitPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["HabitOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    checkHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HabitOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uncheckHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HabitOk"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getTimer: {

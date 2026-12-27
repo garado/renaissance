@@ -92,6 +92,20 @@ export async function buildApp(opts: AppOptions) {
     getTimer: async () => ({ running: service.getTimer(), resumable: service.resumable() }),
     resumeTimer: async (req: Req) => service.resumeTimer(ctx(req)),
 
+    listHabits: async (req: Req) => service.listHabits(req.query as Query<'listHabits'>),
+    createHabit: async (req: Req, reply: FastifyReply) =>
+      created(reply, service.createHabit(req.body as Body<'createHabit'>, ctx(req))),
+    updateHabit: async (req: Req) =>
+      service.updateHabit((req.params as Id).id, req.body as Body<'updateHabit'>, ctx(req)),
+    checkHabit: async (req: Req) => {
+      const { id, day } = req.params as { id: string; day: string };
+      return service.checkHabit(id, day, ctx(req));
+    },
+    uncheckHabit: async (req: Req) => {
+      const { id, day } = req.params as { id: string; day: string };
+      return service.uncheckHabit(id, day, ctx(req));
+    },
+
     getSettings: async () => service.getSettings(),
     updateSettings: async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>),
     runBackup: async () => service.runBackup(),

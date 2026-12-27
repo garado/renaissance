@@ -18,6 +18,7 @@ export type Timer = NonNullable<S['Timer']>;
 export type SlipstreamItem = S['SlipstreamItem'];
 export type Settings = S['Settings'];
 export type Client = S['Client'];
+export type Habit = S['Habit'];
 type EntityType = S['EntityType'];
 type EventAction = S['EventAction'];
 
@@ -34,7 +35,7 @@ export interface Created<T> {
 }
 
 type Row = Record<string, unknown>;
-type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs';
+type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs' | 'habits';
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
@@ -42,6 +43,7 @@ const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 
 const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
+const HABIT_FIELDS = ['campaign_id', 'name', 'per_week', 'status', 'position'] as const;
 
 const OPEN_TASK = `('todo', 'started')`;
 
@@ -316,6 +318,7 @@ export class Service {
         const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
         this.cascade('tasks', 'task', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
         this.cascade('work_logs', 'work_log', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+        this.cascade('habits', 'habit', 'campaign_id = ?', [id], changes.deleted_at, batch, restoreBatch);
       }
       if ('status' in changes) this.touchFront(frontId);
       return this.getCampaign(id);
@@ -585,6 +588,109 @@ export class Service {
     this.appendEvent(ctx, 'task', id, 'deleted', this.frontOfCampaign(campaignId), campaignId, changes);
   }
 
+  listHabits(q: Query<'listHabits'> = {}): Habit[] {
+    const where = ['h.deleted_at IS NULL', 'c.deleted_at IS NULL'];
+    const args: unknown[] = [];
+    if (q.campaign_id) { where.push('h.campaign_id = ?'); args.push(q.campaign_id); }
+    if (q.status) { where.push('h.status = ?'); args.push(q.status); }
+    return this.hydrateHabits(this.all(
+      `SELECT h.* FROM habits h JOIN campaigns c ON c.id = h.campaign_id WHERE ${where.join(' AND ')}
+       ORDER BY h.position, h.created_at`,
+      ...args,
+    ));
+  }
+
+  getHabit(id: string): Habit {
+    const row = this.row('habits', id);
+    if (!row) throw notFound('Habit', id);
+    return this.hydrateHabits([row])[0];
+  }
+
+  createHabit(input: S['HabitCreate'], ctx: WriteCtx): Created<Habit> {
+    return transaction(this.db, () => {
+      if (input.id && this.row('habits', input.id)) {
+        return { entity: this.getHabit(input.id), created: false };
+      }
+      this.assertExists('campaigns', input.campaign_id, 'campaign_id');
+      const id = input.id ?? ulid();
+      const now = this.now();
+      this.run(
+        `INSERT INTO habits (id, campaign_id, name, per_week, status, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.campaign_id, input.name, input.per_week ?? 7, input.status ?? 'active',
+        input.position ?? this.nextPosition('SELECT MAX(position) p FROM habits WHERE campaign_id = ?', input.campaign_id),
+        now, now,
+      );
+      const entity = this.getHabit(id);
+      this.appendEvent(ctx, 'habit', id, 'created', this.frontOfCampaign(input.campaign_id), input.campaign_id, entity);
+      return { entity, created: true };
+    });
+  }
+
+  updateHabit(id: string, patch: S['HabitPatch'], ctx: WriteCtx): Habit {
+    return transaction(this.db, () => {
+      const current = this.row('habits', id);
+      if (!current) throw notFound('Habit', id);
+      this.assertVersion(patch.version, current, () => this.getHabit(id));
+      if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
+      const changes = diff(current, patch, HABIT_FIELDS);
+      const del = this.deleteChange(current, patch.deleted, changes);
+      if (Object.keys(changes).length === 0) return this.getHabit(id);
+      const campaignId = (patch.campaign_id ?? current.campaign_id) as string;
+      this.writeChanges('habits', id, patch.version, changes);
+      this.appendEvent(ctx, 'habit', id, del === 'delete' ? 'deleted' : actionFor(changes, 'campaign_id'),
+        this.frontOfCampaign(campaignId), campaignId, changes);
+      return this.getHabit(id);
+    });
+  }
+
+  checkHabit(id: string, day: string, ctx: WriteCtx): Habit {
+    return transaction(this.db, () => {
+      const habit = this.liveHabit(id);
+      if (day > this.today()) throw badRequest(`day: ${day} is in the future`);
+      const result = this.db.prepare('INSERT OR IGNORE INTO habit_checks (habit_id, day, created_at) VALUES (?, ?, ?)')
+        .run(id, day, this.now());
+      if (result.changes === 1) {
+        const frontId = this.frontOfCampaign(habit.campaign_id as string);
+        this.appendEvent(ctx, 'habit', id, 'updated', frontId, habit.campaign_id as string, { checked: day });
+        this.touchFront(frontId);
+      }
+      return this.getHabit(id);
+    });
+  }
+
+  uncheckHabit(id: string, day: string, ctx: WriteCtx): Habit {
+    return transaction(this.db, () => {
+      const habit = this.liveHabit(id);
+      const result = this.db.prepare('DELETE FROM habit_checks WHERE habit_id = ? AND day = ?').run(id, day);
+      if (result.changes === 1) {
+        this.appendEvent(ctx, 'habit', id, 'updated', this.frontOfCampaign(habit.campaign_id as string),
+          habit.campaign_id as string, { unchecked: day });
+      }
+      return this.getHabit(id);
+    });
+  }
+
+  private liveHabit(id: string): Row {
+    const habit = this.row('habits', id);
+    if (!habit || habit.deleted_at !== null) throw notFound('Habit', id);
+    return habit;
+  }
+
+  private hydrateHabits(rows: Row[]): Habit[] {
+    if (rows.length === 0) return [];
+    const since = addDays(this.today(), -55);
+    const checks = groupBy(
+      this.all(
+        `SELECT habit_id, day FROM habit_checks WHERE day >= ? AND habit_id IN (${rows.map(() => '?').join(', ')})
+         ORDER BY day DESC`,
+        since, ...rows.map((r) => r.id),
+      ),
+      (r) => r.habit_id as string,
+    );
+    return rows.map((r) => ({ ...(r as Omit<Habit, 'checks'>), checks: (checks.get(r.id as string) ?? []).map((c) => c.day as string) }));
+  }
+
   listWorkLogs(q: Query<'listWorkLogs'> = {}): WorkLog[] {
     const where = ['w.deleted_at IS NULL'];
     const args: unknown[] = [];
@@ -755,7 +861,7 @@ export class Service {
   }
 
   private cascade(
-    table: 'tasks' | 'work_logs', type: 'task' | 'work_log', where: string, args: unknown[],
+    table: 'tasks' | 'work_logs' | 'habits', type: 'task' | 'work_log' | 'habit', where: string, args: unknown[],
     stamp: [unknown, unknown], ctx: WriteCtx, restoreBatch?: string | null,
   ): void {
     // restore only what was deleted in the same batch
@@ -1021,10 +1127,15 @@ export class Service {
       this.all(`SELECT campaign_id, COUNT(*) n FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} GROUP BY campaign_id`)
         .map((r) => [r.campaign_id as string, r.n as number]),
     );
+    const habits = new Map(
+      this.all(`SELECT campaign_id, COUNT(*) n FROM habits WHERE deleted_at IS NULL AND status = 'active' GROUP BY campaign_id`)
+        .map((r) => [r.campaign_id as string, r.n as number]),
+    );
     return rows.map((r) => ({
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
       open_task_count: open.get(r.id as string) ?? 0,
+      active_habit_count: habits.get(r.id as string) ?? 0,
     }));
   }
 

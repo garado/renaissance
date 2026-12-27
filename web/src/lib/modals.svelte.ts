@@ -5,12 +5,14 @@ import { frontsState } from './fronts.svelte'
 import { refreshAll } from './refresh'
 
 type WorkLog = components['schemas']['WorkLog']
+type Habit = components['schemas']['Habit']
 
 export type Open =
   | { kind: 'campaign'; campaign: Campaign }
   | { kind: 'task'; task: Task }
   | { kind: 'front'; front: Front }
   | { kind: 'log'; log: WorkLog }
+  | { kind: 'habit'; habit: Habit }
   | { kind: 'new-log'; campaignId: string; taskId?: string; taskTitle?: string }
 
 // one edit window at a time, rendered by App; closing goes back to the previous one
