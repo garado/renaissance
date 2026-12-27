@@ -10,6 +10,7 @@
   {#each choice.options as option, i (option.id)}
     {#if i > 0}<span aria-hidden="true">/</span>{/if}
     <button
+      type="button"
       class={{ active: choice.current === option.id }}
       aria-pressed={choice.current === option.id}
       onclick={() => choice.set(option.id)}

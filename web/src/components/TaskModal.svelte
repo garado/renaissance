@@ -13,8 +13,15 @@
   import { timerState } from '../lib/timer.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
   import CampaignLogs from './CampaignLogs.svelte'
+  import ChoiceControl from './ChoiceControl.svelte'
+  import { Choice } from '../lib/choice.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
+
+  const sideView = new Choice('view.task-window', [
+    { id: 'checklist', label: 'checklist' },
+    { id: 'logs', label: 'logs' },
+  ])
 
   // svelte-ignore state_referenced_locally
   const start = { ...task }
@@ -22,6 +29,16 @@
   let notes = $state(start.notes ?? '')
   let checklist = $state(start.checklist.map((i) => ({ ...i })))
   let newItem = $state('')
+  let editingItem = $state<number | null>(null)
+
+  const fit = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }
+  const grow = (el: HTMLTextAreaElement) => {
+    fit(el)
+    el.focus()
+  }
   let status = $state<TaskStatus>(start.status)
   let priority = $state<Priority | null>(start.priority ?? null)
   let campaignId = $state<string>(start.campaign_id ?? '')
@@ -134,6 +151,20 @@
     </div>
 
     <div class="row">
+      <span class="label">timer</span>
+      {#if timerState.isRunningOnTask(task.id)}
+        <button type="button" class="timer-btn" onclick={() => timerState.stop()} disabled={timerState.busy}>
+          ■ stop <span class="muted">{timerState.elapsed}</span>
+        </button>
+      {:else if !start.campaign_id}
+        <span class="muted small">move this task into a campaign to time it</span>
+      {:else}
+        <button type="button" class="timer-btn" onclick={() => timerState.startTask(task.id)} disabled={timerState.busy}>▶ start</button>
+        {#if timerState.running}<span class="muted small">stops {timerState.label}</span>{/if}
+      {/if}
+    </div>
+
+    <div class="row">
       <span class="label">status</span>
       <div class="options">
         {#each statuses as s (s)}
@@ -185,39 +216,44 @@
   </div>
 
   <div class="side">
-    <section class="timer">
-      <h3>timer</h3>
-      {#if timerState.isRunningOnTask(task.id)}
-        <button type="button" class="timer-btn" onclick={() => timerState.stop()} disabled={timerState.busy}>
-          ■ stop <span class="muted">{timerState.elapsed}</span>
-        </button>
-      {:else if !start.campaign_id}
-        <span class="muted small">move this task into a campaign to time it</span>
-      {:else}
-        <span>
-          <button type="button" class="timer-btn" onclick={() => timerState.startTask(task.id)} disabled={timerState.busy}>▶ start</button>
-          {#if timerState.running}<span class="muted small">stops {timerState.label}</span>{/if}
-        </span>
-      {/if}
-    </section>
-
+    <ChoiceControl label="view" choice={sideView} />
+    {#if sideView.current === 'checklist'}
     <div class="checklist">
-      <h3>checklist {#if checklist.length}<span class="muted tally">{checklist.filter((i) => i.done).length}/{checklist.length}</span>{/if}</h3>
       <ul>
         {#each checklist as item, i (i)}
           <li>
             <button type="button" class="tick" onclick={() => (item.done = !item.done)} aria-label={item.done ? 'Untick' : 'Tick'}>
               {#if item.done}<CheckSquareIcon size="1rem" weight="fill" />{:else}<SquareIcon size="1rem" />{/if}
             </button>
-            <input class={{ done: item.done }} bind:value={item.text} aria-label="Checklist item" />
+            {#if editingItem === i}
+              <textarea
+                class="item-edit"
+                rows="1"
+                bind:value={item.text}
+                aria-label="Checklist item"
+                {@attach grow}
+                oninput={(e) => fit(e.currentTarget)}
+                onkeydown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'Escape') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    e.currentTarget.blur()
+                  }
+                }}
+                onblur={() => (editingItem = null)}
+              ></textarea>
+            {:else}
+              <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}>{item.text}</button>
+            {/if}
             <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove item"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
       </ul>
       <input class="add" bind:value={newItem} onkeydown={addItem} placeholder="+ add item" aria-label="Add checklist item" />
     </div>
-
+    {:else}
     <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
+    {/if}
   </div>
   </div>
 </Modal>
@@ -229,23 +265,40 @@
     gap: 2.5rem;
   }
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
-  .side { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
   }
-  h3 { font-weight: 400; font-size: 1rem; margin: 0; }
-  .timer { display: flex; flex-direction: column; gap: 0.4rem; }
   .timer-btn { font-variant-numeric: tabular-nums; }
   .small { font-size: 0.8rem; }
   .dates { display: flex; flex-direction: column; gap: 0.6rem; }
 
   .checklist { display: flex; flex-direction: column; gap: 0.3rem; }
-  .tally { margin-left: 0.4rem; }
   .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-  .checklist li { display: flex; align-items: center; gap: 0.5rem; }
-  .checklist li input { flex: 1; padding: 0.15rem 0; border-bottom: 1px solid transparent; }
-  .checklist li input:focus, .add:focus { border-bottom-color: var(--fg); }
-  .checklist li input.done { color: var(--muted); text-decoration: line-through; }
+  .checklist li { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .tick, .remove { margin-top: 0.3rem; }
+  .item-text {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    padding: 0.15rem 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .item-text:hover { color: var(--fg); }
+  .item-text.done { color: var(--muted); text-decoration: line-through; }
+  .item-edit {
+    flex: 1;
+    min-width: 0;
+    padding: 0.15rem 0;
+    border-bottom: 1px solid var(--fg);
+    overflow: hidden;
+  }
+  .add:focus { border-bottom-color: var(--fg); }
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }

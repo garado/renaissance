@@ -27,12 +27,10 @@
     })()
   })
 
-  const total = $derived((logs ?? []).reduce((sum, l) => sum + (l.minutes ?? 0), 0))
   const running = (l: WorkLog) => l.started_at !== null && l.ended_at === null
 </script>
 
 <section>
-  <h3>logs {#if total}<span class="muted">{formatDuration(total)}</span>{/if}</h3>
   {#if error}
     <p class="error">{error}</p>
   {:else if logs === null}
@@ -58,8 +56,6 @@
 
 <style>
   section { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
-  h3 { font-weight: 400; font-size: 1rem; margin: 0; }
-  h3 .muted { margin-left: 0.4rem; }
   p { margin: 0; }
   .error { color: var(--danger); }
   ul {

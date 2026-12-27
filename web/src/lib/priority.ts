@@ -10,3 +10,12 @@ export const priorityRank = (p: Priority | null | undefined) => RANK[p ?? 'none'
 export function byPriority<T>(get: (item: T) => Priority | null | undefined, label = 'priority', id = 'priority'): SortOption<T> {
   return { id, label, compare: (a, b) => priorityRank(get(a)) - priorityRank(get(b)) }
 }
+
+export function byDueThenPriority<T extends { due_on: string | null; priority: Priority | null }>(a: T, b: T): number {
+  if (a.due_on !== b.due_on) {
+    if (a.due_on === null) return 1
+    if (b.due_on === null) return -1
+    return a.due_on < b.due_on ? -1 : 1
+  }
+  return priorityRank(a.priority) - priorityRank(b.priority)
+}

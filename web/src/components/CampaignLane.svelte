@@ -3,7 +3,7 @@
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
-  import PriorityMark from './PriorityMark.svelte'
+  import { byDueThenPriority } from '../lib/priority'
 
   let { front, status, onOpen }: { front: Front; status: Lane; onOpen: (c: Campaign) => void } = $props()
 
@@ -15,13 +15,10 @@
   let adding = $state(false)
 
   const key = $derived(laneKey(front.id, status))
-  const campaigns = $derived(frontsState.lane(front.id, status))
+  const campaigns = $derived(status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
   const shown = $derived(status === 'done' && !expanded ? campaigns.slice(0, DONE_SHOWN) : campaigns)
   const isTarget = $derived(frontsState.dragging !== null && frontsState.dropLane === key)
   const others = $derived(shown.filter((c) => c.id !== frontsState.dragging?.id))
-
-  const tagNames = (c: Campaign) =>
-    c.tag_front_ids.map((id) => frontsState.front(id)?.name).filter(Boolean)
 
   function onDragOver(e: DragEvent) {
     if (!frontsState.dragging) return
@@ -88,14 +85,9 @@
           ondragend={onDragEnd}
           onclick={() => onOpen(c)}
         >
-          <span class="name"><PriorityMark priority={c.priority} />{c.name}</span>
-          {#if (c.due_on && status !== 'done') || c.tag_front_ids.length > 0}
-            <span class="meta">
-              {#if c.due_on && status !== 'done'}
-                <span class={['part', { overdue: isPast(c.due_on) }]}>{dueText(c.due_on)}</span>
-              {/if}
-              {#if c.tag_front_ids.length > 0}<span class="part">+ {tagNames(c).join(', ')}</span>{/if}
-            </span>
+          <span class="name">{c.name}</span>
+          {#if c.due_on && status !== 'done'}
+            <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
           {/if}
         </button>
       </li>
@@ -169,7 +161,6 @@
     font-size: 0.72rem;
     color: var(--muted);
   }
-  .part + .part::before { content: '|'; margin: 0 0.4rem; }
   .overdue { color: var(--danger); }
 
   .more { font-size: 0.85rem; padding: 0.35rem 0.1rem; }

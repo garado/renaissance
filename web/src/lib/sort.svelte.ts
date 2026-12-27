@@ -9,12 +9,14 @@ export interface SortOption<T> extends ChoiceOption {
 
 export class Sort<T> extends Choice<SortOption<T>> {
   readonly directional: boolean
+  readonly #fallback: string | undefined
   readonly #dirKey: string
   dir = $state<SortDir>('asc')
 
-  constructor(page: string, options: SortOption<T>[], defaultId?: string, opts: { directional?: boolean } = {}) {
+  constructor(page: string, options: SortOption<T>[], defaultId?: string, opts: { directional?: boolean; fallback?: string } = {}) {
     super(`sort.${page}`, options, defaultId)
     this.directional = opts.directional ?? false
+    this.#fallback = opts.fallback
     this.#dirKey = `renaissance.sort.${page}.dir`
     if (this.directional) {
       if (load(`renaissance.sort.${page}`) === '') this.current = '' // no sort
@@ -38,7 +40,10 @@ export class Sort<T> extends Choice<SortOption<T>> {
   }
 
   apply(items: readonly T[]): T[] {
-    if (this.directional && this.current === '') return [...items]
+    if (this.directional && this.current === '') {
+      const fallback = this.options.find((o) => o.id === this.#fallback)
+      return fallback ? [...items].sort(fallback.compare) : [...items]
+    }
     const sorted = [...items].sort(this.option.compare)
     return this.directional && this.dir === 'desc' ? sorted.reverse() : sorted
   }

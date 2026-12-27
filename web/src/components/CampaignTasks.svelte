@@ -2,11 +2,14 @@
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
+  import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
+  import { dueText, isPast } from '../lib/dates'
   import { api, call, type Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { errorMessage } from '../lib/session.svelte'
 
-  let { campaignId, onOpen, version = 0 }: {
+  let { campaignId, onOpen, version = 0, adding = $bindable(false) }: {
+    adding?: boolean
     campaignId: string
     onOpen: (task: Task) => void
     version?: number
@@ -30,7 +33,6 @@
     void load()
   })
 
-  const done = $derived((tasks ?? []).filter((t) => t.status === 'done').length)
   const next = { todo: 'started', started: 'done', done: 'todo', dropped: 'todo' } as const
 
   async function cycle(t: Task) {
@@ -53,7 +55,6 @@
 </script>
 
 <section>
-  <h3>tasks {#if tasks?.length}<span class="muted">{done}/{tasks.length}</span>{/if}</h3>
   {#if error}<p class="error">{error}</p>{/if}
   {#if tasks}
     <ul>
@@ -68,11 +69,39 @@
               <CircleIcon size="1rem" weight="bold" />
             {/if}
           </button>
-          <button type="button" class="name" onclick={() => onOpen(t)}>{t.title}</button>
+          <button type="button" class="body" onclick={() => onOpen(t)}>
+            <span class="name">{t.title}</span>
+            {#if t.checklist.length > 0 || t.due_on}
+              <span class="meta">
+                {#if t.checklist.length > 0}
+                  <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{t.checklist.filter((i) => i.done).length}/{t.checklist.length}</span>
+                {/if}
+                {#if t.due_on}<span class={['part', { overdue: t.status !== 'done' && isPast(t.due_on) }]}>{dueText(t.due_on)}</span>{/if}
+              </span>
+            {/if}
+          </button>
         </li>
       {/each}
     </ul>
-    <input class="add" bind:value={draft} onkeydown={add} placeholder="+ add task" aria-label="Add a task" />
+    {#if adding}
+      <input
+        class="add"
+        bind:value={draft}
+        onkeydown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            e.currentTarget.blur()
+          } else void add(e)
+        }}
+        onblur={() => {
+          if (!draft.trim()) adding = false
+        }}
+        placeholder="task name"
+        aria-label="New task"
+        {@attach (el) => el.focus()}
+      />
+    {/if}
   {:else if !error}
     <p class="muted">loading…</p>
   {/if}
@@ -80,15 +109,18 @@
 
 <style>
   section { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
-  h3 { font-weight: 400; font-size: 1rem; margin: 0; }
-  h3 .muted { margin-left: 0.4rem; }
   p { margin: 0; }
   .error { color: var(--danger); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
   li { display: flex; align-items: baseline; gap: 0.5rem; }
-  .mark { display: flex; flex: none; align-self: center; }
-  .name { text-align: left; overflow-wrap: anywhere; }
-  .name:hover { color: var(--muted); }
+  .mark { display: flex; flex: none; align-self: flex-start; margin-top: 0.22rem; }
+  .body { display: flex; flex-direction: column; text-align: left; min-width: 0; }
+  .name { overflow-wrap: anywhere; }
+  .body:hover .name { color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; font-size: 0.72rem; }
+  .part { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .part + .part::before { content: '·'; margin: 0 0.1rem 0 0.35rem; }
+  .overdue { color: var(--danger); }
   .done .name { color: var(--muted); text-decoration: line-through; }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
   .add:focus { border-bottom-color: var(--fg); }

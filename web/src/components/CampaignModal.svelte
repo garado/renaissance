@@ -6,6 +6,9 @@
   import type { CampaignStatus } from '../lib/fronts.svelte'
   import FrontChip from './FrontChip.svelte'
   import GroupPicker from './GroupPicker.svelte'
+  import Select from './Select.svelte'
+  import ChoiceControl from './ChoiceControl.svelte'
+  import { Choice } from '../lib/choice.svelte'
   import { groupsState } from '../lib/groups.svelte'
   import { errorMessage } from '../lib/session.svelte'
   import Modal from './Modal.svelte'
@@ -18,6 +21,12 @@
   import { modals, type Open } from '../lib/modals.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
+
+  let addingTask = $state(false)
+  const sideView = new Choice('view.campaign-window', [
+    { id: 'tasks', label: 'tasks' },
+    { id: 'logs', label: 'logs' },
+  ])
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
@@ -152,14 +161,15 @@
     </div>
   </div>
 
-  <label class="row">
+  <div class="row">
     <span class="label">primary front</span>
-    <select bind:value={frontId} onchange={() => (groupId = null)}>
-      {#each editor.fronts as f (f.id)}
-        <option value={f.id}>{f.name}</option>
-      {/each}
-    </select>
-  </label>
+    <Select
+      label="Primary front"
+      options={editor.fronts.map((f) => ({ value: f.id, label: f.name }))}
+      bind:value={frontId}
+      onchange={() => (groupId = null)}
+    />
+  </div>
 
   <div class="row">
     <span class="label">group</span>
@@ -193,8 +203,17 @@
   </label>
   </div>
   <div class="side">
-    <CampaignTasks campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
-    <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
+    <div class="side-head">
+      <ChoiceControl label="view" choice={sideView} />
+      {#if sideView.current === 'tasks'}
+        <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
+      {/if}
+    </div>
+    {#if sideView.current === 'tasks'}
+      <CampaignTasks bind:adding={addingTask} campaignId={campaign.id} onOpen={(task) => switchTo({ kind: 'task', task })} />
+    {:else}
+      <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
+    {/if}
   </div>
   </div>
 </Modal>
@@ -217,7 +236,10 @@
     gap: 2.5rem;
   }
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
-  .side { display: flex; flex-direction: column; gap: 1.75rem; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  .side-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
+  .plus:hover { color: var(--fg); }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
   }

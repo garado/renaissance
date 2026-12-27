@@ -12,8 +12,8 @@
 
   const sort = new Sort<Front>('fronts', [
     byText((f) => f.name),
-    byOldest((f) => f.last_touched_at, 'last updated', 'touched'),
-  ], 'touched', { directional: true })
+    byOldest((f) => f.last_touched_at, 'updated', 'touched'),
+  ], 'az', { directional: true, fallback: 'az' })
 
   const view = new Choice('view.fronts', [
     { id: 'board', label: 'board' },

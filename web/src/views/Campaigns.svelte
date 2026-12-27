@@ -11,7 +11,7 @@
   import { Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
-  import { byPriority } from '../lib/priority'
+  import { byDueThenPriority, byPriority } from '../lib/priority'
 
   type BoardCampaign = Board['campaigns'][number]
 
@@ -89,14 +89,14 @@
 {:else if boardState.board}
   <div class="columns">
     {#if !empty.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" tasks={boardState.board.inbox} onOpen={(t) => (editing = t)} />
+      <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
         {campaign}
-        tasks={campaign.tasks}
+        tasks={[...campaign.tasks].sort(byDueThenPriority)}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />

@@ -100,11 +100,14 @@
     display: flex;
     align-items: baseline;
     gap: 1rem;
+    min-width: 0;
   }
   form :global(.row > .label) { flex: 0 0 8rem; }
   form :global(.options) { display: flex; gap: 1rem; flex-wrap: wrap; }
   form :global(select) {
     flex: 1;
+    min-width: 0;
+    max-width: 100%;
     border-bottom: 1px solid var(--fg);
     padding: 0.2rem 0;
     cursor: pointer;
@@ -116,12 +119,12 @@
   }
   form :global(.stack) { display: flex; flex-direction: column; gap: 0.4rem; }
   form :global(textarea) {
-    border: 1px solid var(--border-strong);
-    padding: 0.5rem 0.6rem;
-    resize: vertical;
+    border: none;
+    padding: 0;
+    margin: 0;
+    resize: none;
     line-height: 1.45;
   }
-  form :global(textarea:focus) { border-color: var(--fg); }
 
   .error { color: var(--danger); margin: 0; font-size: 0.85rem; }
 

@@ -7,7 +7,6 @@
   import { boardState } from '../lib/board.svelte'
   import { dueText, isPast, shortDate } from '../lib/dates'
   import { tip } from '../lib/tooltip.svelte'
-  import PriorityMark from './PriorityMark.svelte'
 
   let { task, onOpen }: { task: Task; onOpen: () => void } = $props()
 
@@ -50,7 +49,7 @@
     {/if}
   </button>
   <button class="body" onclick={onOpen}>
-    <span class="title"><PriorityMark priority={task.priority} />{task.title}</span>
+    <span class="title">{task.title}</span>
     {#if hasMeta}
       <span class="meta">
         {#if task.checklist.length > 0}
@@ -75,7 +74,7 @@
   .mark {
     flex: none;
     display: flex;
-    margin-top: 0.25rem;
+    margin-top: 0.15rem;
   }
 
   .body {
@@ -103,8 +102,8 @@
   }
   .part { display: inline-flex; align-items: center; gap: 0.25rem; }
   .part + .part::before {
-    content: '|';
-    margin: 0 0.4rem;
+    content: '·';
+    margin: 0 0.1rem 0 0.35rem;
   }
   .overdue { color: var(--danger); }
 </style>

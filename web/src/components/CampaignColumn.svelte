@@ -5,7 +5,6 @@
   import { dropIndexAt } from '../lib/drag'
   import FrontChip from './FrontChip.svelte'
   import TaskRow from './TaskRow.svelte'
-  import PriorityMark from './PriorityMark.svelte'
 
   let {
     column, title, campaign = null, tasks, onOpen, onEditCampaign,
@@ -62,9 +61,9 @@
 <section class={['column', { target: isTarget }]}>
   <header>
     {#if onEditCampaign}
-      <button class="title-button" onclick={onEditCampaign}><h2><PriorityMark priority={campaign?.priority} />{title}</h2></button>
+      <button class="title-button" onclick={onEditCampaign}><h2>{title}</h2></button>
     {:else}
-      <h2><PriorityMark priority={campaign?.priority} />{title}</h2>
+      <h2>{title}</h2>
     {/if}
     {#if fronts.length > 0}
       <div class="chips">
