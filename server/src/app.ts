@@ -146,11 +146,15 @@ export async function buildApp(opts: AppOptions) {
   await app.register(openapiGlue, { specification: SPEC_PATH, serviceHandlers: handlers, securityHandlers });
 
   if (opts.backups) {
-    const tick = setInterval(() => {
+    const tick = setInterval(async () => {
       if (!service.backupDue()) return;
-      const s = service.runBackup();
-      if (s.backup_last_error) app.log.error(`backup failed: ${s.backup_last_error}`);
-      else app.log.info(`backed up to ${s.backup_last_file}`);
+      try {
+        const s = await service.runBackup();
+        if (s.backup_last_error) app.log.error(`backup failed: ${s.backup_last_error}`);
+        else app.log.info(`backed up to ${s.backup_last_file}`);
+      } catch (err) {
+        app.log.error(err);
+      }
     }, 60_000);
     app.addHook('onClose', async () => clearInterval(tick));
   }

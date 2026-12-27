@@ -81,10 +81,10 @@ export class Service {
     };
   }
 
-  updateSettings(patch: S['SettingsPatch']): Settings {
+  async updateSettings(patch: S['SettingsPatch']): Promise<Settings> {
     if (patch.timezone !== undefined && !isValidTimeZone(patch.timezone)) throw badRequest(`timezone: ${patch.timezone} is not a time zone`);
     if (patch.backup_dir) {
-      const problem = backupDirProblem(patch.backup_dir);
+      const problem = await backupDirProblem(patch.backup_dir);
       if (problem) throw badRequest(`backup_dir: ${patch.backup_dir} ${problem}`);
     }
     transaction(this.db, () => {
@@ -96,17 +96,23 @@ export class Service {
     return this.getSettings();
   }
 
-  runBackup(): Settings {
+  #backingUp = false;
+
+  async runBackup(): Promise<Settings> {
     const { backup_dir: dir, backup_keep: keep } = this.getSettings();
     if (!dir) throw badRequest('Set a backup folder first');
+    if (this.#backingUp) throw badRequest('A backup is already running');
+    this.#backingUp = true;
     const now = this.clock.now();
     const stamp = `${localDate(now, this.timezone)}-${localTime(now, this.timezone).replaceAll(':', '')}`;
     let file: string | null = null;
     let error: string | null = null;
     try {
-      file = backupTo(this.db, dir, keep, stamp);
+      file = await backupTo(this.db, dir, keep, stamp);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
+    } finally {
+      this.#backingUp = false;
     }
     transaction(this.db, () => {
       this.putSetting('backup_last_at', iso(now));
@@ -118,6 +124,7 @@ export class Service {
 
   /** a backup folder is set, it's past backup_time, and nothing ran yet today */
   backupDue(): boolean {
+    if (this.#backingUp) return false;
     const s = this.getSettings();
     if (!s.backup_dir) return false;
     const now = this.clock.now();
