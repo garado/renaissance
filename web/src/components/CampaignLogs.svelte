@@ -3,6 +3,7 @@
   import { api, call } from '../lib/api'
   import { formatDuration, shortDate } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
+  import Markdown from './Markdown.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -41,13 +42,19 @@
     <ul>
       {#each logs as log (log.id)}
         <li>
-          <button type="button" onclick={() => onOpen(log)}>
+          <div
+            class="row"
+            role="button"
+            tabindex="0"
+            onclick={(e) => !(e.target as HTMLElement).closest('a') && onOpen(log)}
+            onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), onOpen(log))}
+          >
             <span class="head">
               <span class="day muted">{shortDate(log.worked_on)}</span>
               <span class="name">{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}</span>
             </span>
-            {#if log.note}<span class="note">{log.note}</span>{/if}
-          </button>
+            {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -68,12 +75,13 @@
     overflow-y: auto;
     max-height: 70vh;
   }
-  button { display: flex; flex-direction: column; text-align: left; width: 100%; }
+  .row { display: flex; flex-direction: column; cursor: pointer; }
   .head { display: flex; gap: 0.6rem; align-items: baseline; }
   .day { font-size: 0.75rem; flex: 0 0 4rem; }
-  .name { overflow-wrap: anywhere; }
+  .name { overflow-wrap: anywhere; font-weight: 700; }
+  .name .dur, .name .running { font-weight: 400; }
   .dur, .running { margin-left: 0.3em; }
   .running { color: var(--danger); }
-  .note { padding-left: 4.6rem; overflow-wrap: anywhere; white-space: pre-line; }
-  button:hover .name { color: var(--muted); }
+  .note { padding-left: 4.6rem; }
+  .row:hover .name { color: var(--muted); }
 </style>

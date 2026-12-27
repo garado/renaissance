@@ -1,5 +1,6 @@
 <script lang="ts">
   import WorkLogModal from '../components/WorkLogModal.svelte'
+  import Markdown from '../components/Markdown.svelte'
   import type { Campaign, Front } from '../lib/api'
   import { addDays, formatDuration } from '../lib/dates'
   import { workLogsState, type WorkLog } from '../lib/worklogs.svelte'
@@ -90,7 +91,14 @@
         <ul>
           {#each day.logs as { log, campaign, front } (log.id)}
             <li>
-              <button class="log" style:--c={front?.color ?? 'var(--border-strong)'} onclick={() => (editing = log)}>
+              <div
+                class="log"
+                role="button"
+                tabindex="0"
+                style:--c={front?.color ?? 'var(--border-strong)'}
+                onclick={(e) => !(e.target as HTMLElement).closest('a') && (editing = log)}
+                onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), (editing = log))}
+              >
                 <span class="main">
                   <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
@@ -98,10 +106,10 @@
                   {:else if log.task_title}
                     <span class="sub">{campaign?.name ?? ''}</span>
                   {/if}
-                  {#if log.note}<span class="note">{log.note}</span>{/if}
+                  {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
-              </button>
+              </div>
             </li>
           {/each}
         </ul>
@@ -154,6 +162,7 @@
 
   .log {
     width: 100%;
+    cursor: pointer;
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -162,15 +171,16 @@
     padding: 0.2rem 0;
   }
   .main {
+    flex: 1;
     --inset: calc(0.6rem + 2px);
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
-  .name { overflow-wrap: anywhere; padding-left: 0.6rem; border-left: 2px solid var(--c); }
+  .name { overflow-wrap: anywhere; padding-left: 0.6rem; border-left: 2px solid var(--c); font-weight: 700; }
   .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; padding-left: var(--inset); }
-  .note { overflow-wrap: anywhere; white-space: pre-line; padding-left: var(--inset); }
-  .duration { color: var(--muted); margin-left: 0.3em; }
+  .note { padding-left: var(--inset); font-size: 0.9rem; }
+  .duration { color: var(--muted); margin-left: 0.3em; font-weight: 400; }
   .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
   .log:hover .name { color: var(--muted); }
