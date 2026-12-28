@@ -71,8 +71,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    overflow-y: auto;
-    max-height: 70vh;
   }
   .entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); column-gap: 0.6rem; align-items: baseline; cursor: pointer; }
   .day { font-size: 0.75rem; white-space: nowrap; }

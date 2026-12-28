@@ -250,6 +250,7 @@
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId, taskId: task.id, taskTitle: title })} aria-label="Add a log">+</button>
       {/if}
     </div>
+    <div class="side-body">
     {#if sideView.current === 'checklist'}
     <div class="checklist">
       <ul>
@@ -299,6 +300,7 @@
     {:else}
     <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}
+    </div>
   </div>
   </div>
 </Modal>
@@ -310,12 +312,16 @@
     gap: 2.5rem;
   }
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
-  .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
+  .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
+  .side-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   .side-head { display: flex; justify-content: space-between; align-items: baseline; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
   .plus:hover { color: var(--fg); }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
+    .side { contain: none; min-height: 0; }
+    .side-body { max-height: 60vh; }
   }
   .timer-btn { font-variant-numeric: tabular-nums; }
   .small { font-size: 0.8rem; }
