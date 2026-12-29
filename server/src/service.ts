@@ -6,7 +6,7 @@ import { backupDirProblem, backupTo } from './backup.ts';
 import { createClient, rotateClientToken } from './auth.ts';
 import { ulid } from './ulid.ts';
 import type { CalDavConfig } from './caldav.ts';
-import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy } from './fuzzy.ts';
+import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy, wakeOn } from './fuzzy.ts';
 
 type S = components['schemas'];
 export type Front = S['Front'];
@@ -1313,10 +1313,19 @@ export class Service {
       this.all('SELECT campaign_id, front_id FROM campaign_fronts ORDER BY front_id'),
       (r) => r.campaign_id as string,
     );
-    const open = new Map(
-      this.all(`SELECT campaign_id, COUNT(*) n FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} GROUP BY campaign_id`)
-        .map((r) => [r.campaign_id as string, r.n as number]),
-    );
+    const open = new Map<string, { n: number; active: number; wakes: string | null }>();
+    const today = this.today();
+    for (const t of this.all(`SELECT campaign_id, scheduled_on FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} AND campaign_id IS NOT NULL`)) {
+      const c = open.get(t.campaign_id as string) ?? { n: 0, active: 0, wakes: null };
+      c.n++;
+      const wakes = t.scheduled_on ? wakeOn(t.scheduled_on as string) : null;
+      if (wakes && wakes > today) {
+        if (!c.wakes || wakes < c.wakes) c.wakes = wakes;
+      } else {
+        c.active++;
+      }
+      open.set(t.campaign_id as string, c);
+    }
     const habits = new Map(
       this.all(`SELECT campaign_id, COUNT(*) n FROM habits WHERE deleted_at IS NULL AND status = 'active' GROUP BY campaign_id`)
         .map((r) => [r.campaign_id as string, r.n as number]),
@@ -1333,14 +1342,22 @@ export class Service {
         : []),
       (h) => h.campaign_id,
     );
-    return rows.map((r) => ({
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_habit_count' | 'counters' | 'habits'>),
+    return rows.map((r) => {
+      const tasks = open.get(r.id as string);
+      // a campaign scheduled far off sleeps until it wakes, whatever its tasks
+      const own = r.scheduled_on ? wakeOn(r.scheduled_on as string) : null;
+      const asleep = own !== null && own > today;
+      return {
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
-      open_task_count: open.get(r.id as string) ?? 0,
+      open_task_count: tasks?.n ?? 0,
+      active_task_count: asleep ? 0 : tasks?.active ?? 0,
+      wakes_on: asleep ? own : tasks?.wakes ?? null,
       active_habit_count: habits.get(r.id as string) ?? 0,
       counters: counters.get(r.id as string) ?? [],
       habits: activeHabits.get(r.id as string) ?? [],
-    }));
+      };
+    });
   }
 
   private deletedIds(events: Event[]): Set<string> {

@@ -93,3 +93,13 @@ export function shiftFuzzy(value: string, n: number, unit: Unit): string {
   }
   return value;
 }
+
+const LEAD: Record<Precision, [number, Unit]> = { day: [1, 'w'], week: [1, 'w'], month: [1, 'm'], quarter: [3, 'm'], year: [1, 'y'] };
+
+/** a task scheduled for this is deferred until one period before it (a week for days) */
+export function wakeOn(scheduled: string): string | null {
+  const p = period(scheduled);
+  if (!p) return null;
+  const [n, unit] = LEAD[p.precision];
+  return addInterval(p.start, -n, unit);
+}

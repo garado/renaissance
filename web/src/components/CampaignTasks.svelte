@@ -6,7 +6,10 @@
   import { repeatLabel } from '../lib/repeat'
   import { tip } from '../lib/tooltip.svelte'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
-  import { dueText, isPast } from '../lib/dates'
+  import { dueText, isPast, shortDate, today } from '../lib/dates'
+  import { isDeferred, wakeOn } from '../lib/fuzzy'
+  import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import { api, call, type Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { errorMessage } from '../lib/session.svelte'
@@ -57,41 +60,63 @@
     }
   }
 
+  const now = today()
+  let showLater = $state(false)
+  const current = $derived((tasks ?? []).filter((t) => !isDeferred(t, now)))
+  const later = $derived((tasks ?? []).filter((t) => isDeferred(t, now)))
+
   $effect(() => {
     if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length
   })
 </script>
 
+{#snippet row(t: Task)}
+    <li class={{ done: t.status === 'done' }}>
+      <button type="button" class="mark" onclick={() => cycle(t)} aria-label="Status: {t.status}. Click to advance.">
+        {#if t.status === 'done'}
+          <CheckCircleIcon size="1rem" weight="fill" />
+        {:else if t.status === 'started'}
+          <CircleHalfIcon size="1rem" weight="fill" />
+        {:else}
+          <CircleIcon size="1rem" weight="bold" />
+        {/if}
+      </button>
+      <button type="button" class="body" onclick={() => onOpen(t)}>
+        <span class="name">{t.title}</span>
+        {#if t.checklist.length > 0 || t.due_on || t.repeat || isDeferred(t, now)}
+          <span class="meta">
+            {#if t.checklist.length > 0}
+              <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{t.checklist.filter((i) => i.done).length}/{t.checklist.length}</span>
+            {/if}
+            {#if t.due_on}<span class={['part', { overdue: t.status !== 'done' && isPast(t.due_on) }]}>{dueText(t.due_on)}</span>{/if}
+          {#if isDeferred(t, now) && t.scheduled_on}<span class="part">from {shortDate(wakeOn(t.scheduled_on)!)}</span>{/if}
+            {#if t.repeat}<span class="part" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.85rem" /></span>{/if}
+          </span>
+        {/if}
+      </button>
+    </li>
+{/snippet}
+
 <section>
   {#if error}<p class="error">{error}</p>{/if}
   {#if tasks}
     <ul>
-      {#each tasks as t (t.id)}
-        <li class={{ done: t.status === 'done' }}>
-          <button type="button" class="mark" onclick={() => cycle(t)} aria-label="Status: {t.status}. Click to advance.">
-            {#if t.status === 'done'}
-              <CheckCircleIcon size="1rem" weight="fill" />
-            {:else if t.status === 'started'}
-              <CircleHalfIcon size="1rem" weight="fill" />
-            {:else}
-              <CircleIcon size="1rem" weight="bold" />
-            {/if}
-          </button>
-          <button type="button" class="body" onclick={() => onOpen(t)}>
-            <span class="name">{t.title}</span>
-            {#if t.checklist.length > 0 || t.due_on || t.repeat}
-              <span class="meta">
-                {#if t.checklist.length > 0}
-                  <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{t.checklist.filter((i) => i.done).length}/{t.checklist.length}</span>
-                {/if}
-                {#if t.due_on}<span class={['part', { overdue: t.status !== 'done' && isPast(t.due_on) }]}>{dueText(t.due_on)}</span>{/if}
-                {#if t.repeat}<span class="part" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.85rem" /></span>{/if}
-              </span>
-            {/if}
-          </button>
-        </li>
+      {#each current as t (t.id)}
+        {@render row(t)}
       {/each}
     </ul>
+    {#if later.length > 0}
+      <button type="button" class="later" onclick={() => (showLater = !showLater)}>
+        later ({later.length}){#if showLater}<CaretDownIcon size="0.7rem" />{:else}<CaretRightIcon size="0.7rem" />{/if}
+      </button>
+      {#if showLater}
+        <ul class="deferred">
+          {#each later as t (t.id)}
+            {@render row(t)}
+          {/each}
+        </ul>
+      {/if}
+    {/if}
     {#if adding}
       <input
         class="add"
@@ -131,6 +156,9 @@
   .part + .part::before { content: '·'; margin: 0 0.1rem 0 0.35rem; }
   .overdue { color: var(--danger); }
   .done .name { color: var(--muted); text-decoration: line-through; }
+  .later { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.8rem; color: var(--muted); }
+  .later:hover { color: var(--fg); }
+  .deferred { opacity: 0.6; }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
   .add:focus { border-bottom-color: var(--fg); }
 </style>

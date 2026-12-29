@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
-  import { isDormant } from '../lib/dormant'
+  import { dormantTip, isDormant } from '../lib/dormant'
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
@@ -146,7 +146,7 @@
       ondragend={onDragEnd}
       onclick={() => onOpen(c)}
     >
-      <span class={['name', { dormant: isDormant(c) }]}>{c.name}{#if isDormant(c)}<span class="zz" aria-label="dormant" {@attach tip('dormant')}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
+      <span class={['name', { dormant: isDormant(c) }]}>{c.name}{#if isDormant(c)}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
       {#if !isDormant(c) && c.due_on && status !== 'done'}
         <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
       {/if}

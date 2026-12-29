@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Campaign, Front, Task } from '../lib/api'
-  import { isDormant } from '../lib/dormant'
+  import { dormantTip, isDormant } from '../lib/dormant'
+  import { isDeferred } from '../lib/fuzzy'
   import { boardState, type ColumnId } from '../lib/board.svelte'
   import { dueText, isPast, today } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
@@ -173,7 +174,7 @@
     }}
   >
     {#each tasks as task (task.id)}
-      <li class={{ line: isTarget && others.indexOf(task) === boardState.dropIndex }}>
+      <li class={{ line: isTarget && others.indexOf(task) === boardState.dropIndex, deferred: isDeferred(task, now) }}>
         <TaskRow {task} onOpen={() => onOpen(task)} />
       </li>
     {/each}
@@ -195,8 +196,8 @@
 </section>
 
 {#snippet zz()}
-  {#if campaign && isDormant(campaign, tasks.filter((t) => t.status === 'todo' || t.status === 'started').length)}
-    <span class="zz" aria-label="dormant" {@attach tip('dormant')}><BellSimpleZIcon size="0.8em" /></span>
+  {#if campaign && isDormant(campaign, tasks.filter((t) => (t.status === 'todo' || t.status === 'started') && !isDeferred(t, now)).length)}
+    <span class="zz" aria-label="dormant" {@attach tip(dormantTip(campaign))}><BellSimpleZIcon size="0.8em" /></span>
   {/if}
 {/snippet}
 
@@ -263,4 +264,5 @@
     border-bottom: 1px solid transparent;
   }
   .end input:focus { border-bottom-color: var(--fg); }
+  li.deferred { opacity: 0.5; }
 </style>

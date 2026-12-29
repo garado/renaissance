@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Service } from '../src/service.ts';
+import { wakeOn } from '../src/fuzzy.ts';
 import { setup, TZ } from './helpers.ts';
 
 describe('auth', () => {
@@ -881,6 +882,26 @@ describe('work log on a task', () => {
 });
 
 describe('fuzzy dates', () => {
+  test('a scheduled date wakes one period early, a week for days and weeks', () => {
+    assert.deepEqual(['2027-04-15', '2027-W14', '2027-04', '2027-Q2', '2028'].map(wakeOn),
+      ['2027-04-08', '2027-03-29', '2027-03-01', '2027-01-01', '2027-01-01']);
+  });
+
+  test('tasks scheduled far off are deferred: they leave the active count and set wakes_on', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id, { kind: 'ongoing' });
+    await task({ campaign_id: c.id, scheduled_on: '2027-04' });
+    await task({ campaign_id: c.id, scheduled_on: '2027-Q3' });
+    const sleeping = (await req('GET', `/campaigns/${c.id}`)).body;
+    assert.deepEqual([sleeping.open_task_count, sleeping.active_task_count, sleeping.wakes_on], [2, 0, '2027-03-01']);
+    await task({ campaign_id: c.id, scheduled_on: '2026-12-28' });
+    await task({ campaign_id: c.id, due_on: '2027-Q4' });
+    const awake = (await req('GET', `/campaigns/${c.id}`)).body;
+    assert.deepEqual([awake.open_task_count, awake.active_task_count, awake.wakes_on], [4, 2, '2027-03-01']);
+    const later = (await req('PATCH', `/campaigns/${c.id}`, { version: awake.version, scheduled_on: '2027-Q3' })).body;
+    assert.deepEqual([later.active_task_count, later.wakes_on], [0, '2027-04-01']);
+  });
+
   test('any precision is stored as given; impossible dates are rejected', async () => {
     const { req, front, campaign, task } = await setup();
     const c = await campaign((await front()).id, { due_on: '2027-Q2', scheduled_on: '2027-04' });

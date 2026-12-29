@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
+  import { isDeferred } from '../lib/fuzzy'
+  import { today } from '../lib/dates'
   import { isDormant } from '../lib/dormant'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { fillHeight } from '../lib/fill-height'
@@ -38,8 +40,10 @@
   usePageView(view)
 
   const showDormant = new Toggle('show.campaigns.dormant', 'dormant', { initial: true })
-  const dormant = (c: Campaign & { tasks: { status: string }[] }) =>
-    isDormant(c, c.tasks.filter((t) => t.status === 'todo' || t.status === 'started').length)
+  const shownTasks = (tasks: Task[]) =>
+    (showDormant.on ? [...tasks] : tasks.filter((t) => !isDeferred(t, today()))).sort(byDueThenPriority)
+  const dormant = (c: Campaign & { tasks: { status: string; scheduled_on: string | null }[] }) =>
+    isDormant(c, c.tasks.filter((t) => (t.status === 'todo' || t.status === 'started') && !isDeferred(t, today())).length)
 
   const filtered = $derived(
     boardState.board ? boardState.board.campaigns.filter((c) => showDormant.on || !dormant(c)) : [],
@@ -101,14 +105,14 @@
 {:else if boardState.board}
   <div class="columns" data-board {@attach fillHeight()}>
     {#if showDormant.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
+      <CampaignColumn column={null} title="inbox" tasks={shownTasks(boardState.board.inbox)} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}
       <CampaignColumn
         column={campaign.id}
         title={campaign.name}
         {campaign}
-        tasks={[...campaign.tasks].sort(byDueThenPriority)}
+        tasks={shownTasks(campaign.tasks)}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />

@@ -868,7 +868,14 @@ export interface components {
             kind: components["schemas"]["CampaignKind"];
             /** @description Tasks still todo or started. */
             open_task_count: number;
-            /** @description Habits with status active. An ongoing campaign with any isn't resting. */
+            /** @description Open tasks not deferred. A task scheduled later is deferred until one period before its scheduled date (a week for days and weeks). 0 while the campaign's own scheduled date is deferred the same way. */
+            active_task_count: number;
+            /**
+             * Format: date
+             * @description When the campaign wakes, if its own scheduled date is deferred; else when its earliest deferred task wakes. null when nothing is deferred.
+             */
+            wakes_on: string | null;
+            /** @description Habits with status active. A campaign with any isn't dormant. */
             active_habit_count: number;
             /** @description The campaign's counters, by position. */
             counters: components["schemas"]["Counter"][];

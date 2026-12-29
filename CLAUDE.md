@@ -29,7 +29,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 
 ### What exists
 
-- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. Any campaign that isn't done or dropped is "dormant" (BellSimpleZ icon, `lib/dormant.ts`) when it has no open tasks and no active habits; one "dormant" toggle hides them.
+- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. Any campaign that isn't done or dropped is "dormant" (BellSimpleZ icon, `lib/dormant.ts`) when it has no active tasks and no active habits; one "dormant" toggle hides them. A task scheduled far off is deferred, and so not active, until one period before its scheduled date, or a week for days and weeks (`wakeOn` in both `fuzzy.ts`). A campaign whose own `scheduled_on` is deferred the same way is dormant whatever its tasks are. Campaigns carry `active_task_count` and `wakes_on`. With "dormant" off, the campaigns board also hides deferred tasks.
 - **Groups:** campaign groups inside a front.
 - **Tasks:**
   - `checklist`, shown in the UI as "subtasks"
