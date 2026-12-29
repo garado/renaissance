@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
+  import { fillHeight } from '../lib/fill-height'
   import { boardState } from '../lib/board.svelte'
   import CampaignSheet from '../components/CampaignSheet.svelte'
   import { sheetCollapsed } from '../lib/collapsed.svelte'
@@ -91,7 +92,7 @@
     onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
   />
 {:else if boardState.board}
-  <div class="columns">
+  <div class="columns" {@attach fillHeight()}>
     {#if showEmpty.on || boardState.board.inbox.length > 0}
       <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
     {/if}
@@ -141,6 +142,7 @@
 
   .columns {
     flex: 1;
+    overflow-y: auto;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
@@ -148,7 +150,7 @@
     align-items: start;
     gap: 1.75rem;
     overflow-x: auto;
-    padding-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }

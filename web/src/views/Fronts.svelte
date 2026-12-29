@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
+  import { fillHeight } from '../lib/fill-height'
   import { frontsState } from '../lib/fronts.svelte'
   import { byOldest, byText, Sort } from '../lib/sort.svelte'
   import { Choice } from '../lib/choice.svelte'
@@ -90,7 +91,7 @@
 {#if frontsState.loaded && view.current === 'sheets'}
   <FrontSheet fronts={frontsState.fronts} onEditFront={(f) => (editingFront = f)} onEditCampaign={(c) => (editingCampaign = c)} />
 {:else if frontsState.loaded}
-  <div class="fronts">
+  <div class="fronts" {@attach fillHeight()}>
     {#each visible as front (front.id)}
       <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
     {/each}
@@ -130,6 +131,7 @@
   }
 
   .fronts {
+    overflow-y: auto;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
@@ -137,7 +139,7 @@
     align-items: start;
     gap: 1.75rem;
     overflow-x: auto;
-    padding-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }

@@ -300,28 +300,9 @@
   <h2 class="label">tomorrow</h2>
   {@render dayList(tomorrowItems, tomorrowEvents, addDays(today, 1))}
   </section>
-
-  {#if recent.length > 0}
-    <section aria-label="recent">
-    <h2 class="label">recent</h2>
-    <ul class="today">
-      {#each recent as r (r.key)}
-        <li>
-          <button class="mark" onclick={() => resume(r)} disabled={running(r) || timerState.busy} aria-label="time {r.name}" {@attach tip(running(r) ? 'running' : 'start timer')}>
-            {#if running(r)}<TimerIcon size="1.05rem" weight="fill" />{:else}<PlayIcon size="1.05rem" />{/if}
-          </button>
-          <button class="name" style:--c={r.color} onclick={() => modals.show(r.taskId ? { kind: 'task', task: tasks.find((x) => x.id === r.taskId)! } : { kind: 'campaign', campaign: campaign(r.campaignId)! })}>
-            <span class="title">{r.name}</span>
-            <span class="sub">{r.sub}</span>
-          </button>
-          <span class="when">{timeAgo(r.at)}</span>
-        </li>
-      {/each}
-    </ul>
-    </section>
-  {/if}
   </div>
 
+  <div class="days-col">
   <section aria-label="habits">
   <h2 class="label">habits</h2>
   {#if habits.length === 0}
@@ -351,6 +332,27 @@
     </ul>
   {/if}
   </section>
+
+  {#if recent.length > 0}
+    <section aria-label="recent">
+    <h2 class="label">recent work</h2>
+    <ul class="today">
+      {#each recent as r (r.key)}
+        <li>
+          <button class="mark" onclick={() => resume(r)} disabled={running(r) || timerState.busy} aria-label="time {r.name}" {@attach tip(running(r) ? 'running' : 'start timer')}>
+            {#if running(r)}<TimerIcon size="1.05rem" weight="fill" />{:else}<PlayIcon size="1.05rem" />{/if}
+          </button>
+          <button class="name" style:--c={r.color} onclick={() => modals.show(r.taskId ? { kind: 'task', task: tasks.find((x) => x.id === r.taskId)! } : { kind: 'campaign', campaign: campaign(r.campaignId)! })}>
+            <span class="title">{r.name}</span>
+            <span class="sub">{r.sub}</span>
+          </button>
+          <span class="when">{timeAgo(r.at)}</span>
+        </li>
+      {/each}
+    </ul>
+    </section>
+  {/if}
+  </div>
 
   <section aria-label="month">
   <h2 class="label">{monthLabel}</h2>
@@ -440,7 +442,7 @@
   .today .done .mark { color: var(--fg); }
   .habits {
     list-style: none;
-    margin: 0;
+    margin: -0.5rem 0 0;
     padding: 0;
     display: grid;
     grid-template-columns: minmax(0, max-content) max-content max-content;
