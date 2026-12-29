@@ -1,7 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import Select from './Select.svelte'
-  import EyeSlashIcon from 'phosphor-svelte/lib/EyeSlashIcon'
   import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
@@ -317,7 +316,6 @@
             {:else}
               <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}><span class={{ sensitive: item.sensitive }}>{item.text}</span></button>
             {/if}
-            <button type="button" class={['remove', { on: item.sensitive }]} onclick={() => (item.sensitive = !item.sensitive || undefined)} aria-label={item.sensitive ? 'Not sensitive' : 'Sensitive'} {@attach tip(item.sensitive ? 'not sensitive' : 'sensitive')}><EyeSlashIcon size="0.8rem" /></button>
             <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
@@ -395,6 +393,6 @@
   .add:focus { border-bottom-color: var(--fg); }
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
-  .checklist li:hover .remove, .remove:focus-visible, .remove.on { opacity: 1; }
+  .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
 </style>
