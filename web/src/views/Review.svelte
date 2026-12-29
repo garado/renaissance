@@ -216,5 +216,5 @@
   .sub td { padding-top: 0.5rem; }
   tr.child.nested td.name { padding-left: 2.2rem; }
   .count { margin-left: 0.3rem; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-  tr td.missing :global(select), tr td.missing :global(input::placeholder) { color: var(--danger); opacity: 1; }
+  tr td.missing :global(.shown), tr td.missing :global(input::placeholder) { color: var(--danger); opacity: 1; }
 </style>

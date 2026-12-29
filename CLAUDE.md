@@ -116,6 +116,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - `Choice` / `Sort` (`lib/choice.svelte.ts`, `lib/sort.svelte.ts`) with `ChoiceControl`.
   - `Toggle` with `ToggleControl`.
   - Every page gets sorting, on the left side of its bar.
+- **Dropdowns:** use `Select.svelte` (themed, keyboard-driven, popup fixed to the window so scrolling sheets don't clip it; `compact` for table cells), never a native `<select>`.
 - **Tooltips:** use the `tip(text)` attachment (`lib/tooltip.svelte.ts`), never the native `title` tooltip.
 - **Icons:** phosphor-svelte, imported one at a time: `import X from 'phosphor-svelte/lib/XIcon'`.
 - **CSS:** class names show up readable in the browser as `svelte-<Component>-<hash>` (set in `svelte.config.js`).

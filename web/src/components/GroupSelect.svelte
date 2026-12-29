@@ -1,5 +1,6 @@
 <script lang="ts">
   import { groupsState } from '../lib/groups.svelte'
+  import Select from './Select.svelte'
 
   let { frontId, value, label, onChange }: {
     frontId: string
@@ -9,13 +10,11 @@
   } = $props()
 
   const groups = $derived(groupsState.inFront(frontId))
+  const options = $derived([{ value: '', label: '-' }, ...groups.map((g) => ({ value: g.id, label: g.name }))])
 </script>
 
 {#if groups.length > 0}
-  <select value={value ?? ''} onchange={(e) => onChange(e.currentTarget.value || null)} aria-label={label}>
-    <option value="">—</option>
-    {#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-  </select>
+  <Select compact {options} {label} value={value ?? ''} tone={value ? undefined : 'muted'} onchange={(v) => onChange(v || null)} />
 {:else}
-  <span class="muted">—</span>
+  <span class="muted">-</span>
 {/if}

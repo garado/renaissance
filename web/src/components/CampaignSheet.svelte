@@ -1,5 +1,6 @@
 <script lang="ts">
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import Select from './Select.svelte'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
@@ -107,18 +108,14 @@
       </td>
       {#if c}
         <td class="status">
-          <select value={c.status} onchange={(e) => setCampaign(c, { status: e.currentTarget.value as BoardCampaign['status'] })} aria-label="status of {c.name}">
-            {#each CAMPAIGN_STATUSES as s (s)}<option value={s}>{s}</option>{/each}
-          </select>
+          <Select compact options={CAMPAIGN_STATUSES.map((s) => ({ value: s, label: s }))} value={c.status} label="status of {c.name}" onchange={(v) => setCampaign(c, { status: v as BoardCampaign['status'] })} />
         </td>
         <td class="priority">
           <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => p !== 'inherit' && setCampaign(c, { priority: p })} />
         </td>
         <td class="front">
           <span class="swatch" style:--c={boardState.front(c.front_id)?.color ?? 'transparent'}></span>
-          <select value={c.front_id} onchange={(e) => setCampaign(c, { front_id: e.currentTarget.value })} aria-label="front of {c.name}">
-            {#each boardState.fronts as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
-          </select>
+          <Select compact options={boardState.fronts.map((f) => ({ value: f.id, label: f.name }))} value={c.front_id} label="front of {c.name}" onchange={(v) => setCampaign(c, { front_id: v })} />
         </td>
         <td class="group">
           <GroupSelect frontId={c.front_id} value={c.group_id} label="group of {c.name}" onChange={(g) => setCampaign(c, { group_id: g })} />
@@ -142,9 +139,7 @@
             <button class="title" onclick={() => onOpenTask(t)}>{t.title}</button>{#if t.repeat}<span class="rep muted" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.8rem" /></span>{/if}
           </td>
           <td class="status">
-            <select value={t.status} onchange={(e) => setTask(t, { status: e.currentTarget.value as Task['status'] })} aria-label="status of {t.title}">
-              {#each TASK_STATUSES as s (s)}<option value={s}>{s}</option>{/each}
-            </select>
+            <Select compact options={TASK_STATUSES.map((s) => ({ value: s, label: s }))} value={t.status} label="status of {t.title}" onchange={(v) => setTask(t, { status: v as Task['status'] })} />
           </td>
           <td class="priority">
             <PrioritySelect value={t.priority} label="priority of {t.title}" onChange={(p) => p !== 'inherit' && setTask(t, { priority: p })} />

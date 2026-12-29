@@ -9,24 +9,45 @@
 <script lang="ts">
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
 
-  let { options, value = $bindable(), label, onchange }: {
+  let { options, value = $bindable(), label, onchange, compact = false, tone }: {
     options: SelectOption[]
     value: string
     label: string
     onchange?: (value: string) => void
+    compact?: boolean
+    tone?: 'muted' | 'strong' | 'danger'
   } = $props()
 
   const listId = `select-${Math.random().toString(36).slice(2, 8)}`
   let open = $state(false)
   let highlighted = $state(0)
   let list = $state<HTMLElement>()
+  let button = $state<HTMLElement>()
+  // fixed to the window so scrolling boxes (sheets) don't clip it
+  let place = $state({ top: 0, left: 0, width: 0 })
 
   const selected = $derived(options.find((o) => o.value === value))
 
   function show() {
+    if (button) {
+      const r = button.getBoundingClientRect()
+      const below = window.innerHeight - r.bottom
+      place = { top: below < 200 ? Math.max(8, r.top - 4 - Math.min(256, options.length * 30)) : r.bottom + 4, left: r.left, width: r.width }
+    }
     open = true
     highlighted = Math.max(0, options.findIndex((o) => o.value === value))
   }
+
+  $effect(() => {
+    if (!open) return
+    const close = () => (open = false)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  })
 
   function pick(o: SelectOption) {
     open = false
@@ -53,23 +74,31 @@
   }
 </script>
 
-<div class="select">
+<div class={['select', { compact }]}>
   <button
     type="button"
-    class="shown"
+    class={['shown', tone]}
     role="combobox"
     aria-label={label}
     aria-expanded={open}
     aria-controls={listId}
+    bind:this={button}
     onclick={() => (open ? (open = false) : show())}
     onkeydown={onKeydown}
     onblur={() => (open = false)}
   >
     <span class="text">{selected?.label ?? ''}</span>
-    <CaretDownIcon size="0.8rem" />
+    {#if !compact}<CaretDownIcon size="0.8rem" />{/if}
   </button>
   {#if open}
-    <ul id={listId} role="listbox" bind:this={list}>
+    <ul
+      id={listId}
+      role="listbox"
+      bind:this={list}
+      style:top="{place.top}px"
+      style:left="{place.left}px"
+      style:min-width="{place.width}px"
+    >
       {#each options as o, i (o.value)}
         {#if o.group && o.group !== options[i - 1]?.group}
           <li class="group" role="presentation">{o.group}</li>
@@ -92,6 +121,7 @@
 
 <style>
   .select { position: relative; flex: 1; min-width: 0; }
+  .select.compact { flex: none; display: inline-block; }
   .shown {
     width: 100%;
     display: flex;
@@ -102,27 +132,33 @@
     border-bottom: 1px solid var(--fg);
     text-align: left;
   }
+  .compact .shown { padding: 0; border-bottom: 0; font-size: inherit; }
+  .compact .shown:hover, .compact .shown:focus-visible { text-decoration: underline; text-underline-offset: 0.25em; }
   .shown:hover { color: var(--fg); }
+  .shown.muted { color: var(--muted); }
+  .shown.strong { font-weight: 700; }
+  .shown.danger { color: var(--danger); }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   ul {
-    position: absolute;
-    z-index: 10;
-    top: calc(100% + 0.25rem);
-    left: 0;
-    right: 0;
+    position: fixed;
+    z-index: 100;
     max-height: 16rem;
+    max-width: min(24rem, calc(100vw - 1rem));
     overflow-y: auto;
     margin: 0;
     padding: 0;
     list-style: none;
     background: var(--bg);
     border: 1px solid var(--fg);
+    font-size: 0.9rem;
+    font-weight: 400;
   }
   li {
     padding: 0.3rem 0.6rem;
     cursor: pointer;
     line-height: 1.3;
     overflow-wrap: anywhere;
+    white-space: nowrap;
   }
   li.grouped { padding-left: 1.2rem; }
   li.group { color: var(--muted); font-size: 0.75rem; cursor: default; padding-top: 0.5rem; }

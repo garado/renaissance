@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import Select from './Select.svelte'
   import EyeSlashIcon from 'phosphor-svelte/lib/EyeSlashIcon'
   import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
@@ -238,19 +239,14 @@
       </div>
     </div>
 
-    <label class="row">
+    <div class="row">
       <span class="label">campaign</span>
-      <select bind:value={campaignId}>
-        <option value="">inbox</option>
-        {#each groups as g (g.front.id)}
-          <optgroup label={g.front.name}>
-            {#each g.campaigns as c (c.id)}
-              <option value={c.id}>{c.name}</option>
-            {/each}
-          </optgroup>
-        {/each}
-      </select>
-    </label>
+      <Select
+        bind:value={campaignId}
+        label="Campaign"
+        options={[{ value: '', label: 'inbox' }, ...groups.flatMap((g) => g.campaigns.map((c) => ({ value: c.id, label: c.name, group: g.front.name })))]}
+      />
+    </div>
 
     <div class="dates">
       <div class="row">

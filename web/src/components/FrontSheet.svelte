@@ -1,5 +1,6 @@
 <script lang="ts">
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import Select from './Select.svelte'
   import { isDormant } from '../lib/dormant'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import type { Campaign, CampaignGroup, Front } from '../lib/api'
@@ -184,9 +185,7 @@
       <button class="title" onclick={() => onEditCampaign(c)}>{c.name}</button>
     </td>
     <td class="status">
-      <select value={c.status} onchange={(e) => setCampaign(c, { status: e.currentTarget.value as Campaign['status'] })} aria-label="status of {c.name}">
-        {#each STATUSES as s (s)}<option value={s}>{s}</option>{/each}
-      </select>
+      <Select compact options={STATUSES.map((s) => ({ value: s, label: s }))} value={c.status} label="status of {c.name}" onchange={(v) => setCampaign(c, { status: v as Campaign['status'] })} />
     </td>
     <td class="priority">
       <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => p !== 'inherit' && setCampaign(c, { priority: p })} />
