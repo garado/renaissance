@@ -8,6 +8,7 @@
   import { tip } from '../lib/tooltip.svelte'
 
   const now = today()
+  const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
   const nowYear = Number(now.slice(0, 4))
 
   const rows = new InfiniteRows(Number(calendar.focus.slice(0, 4)), 10)
@@ -87,8 +88,8 @@
   {#each years as year (year.y)}
     <div class={['year', { out: year.y !== focus }]} data-row>
       {#each year.months as month (month.ym)}
-        <button class="month" onclick={(e) => zoomInto(month.ym, e)} {@attach tip(monthName(month.ym))}>
-          <span class={['name', { current: month.ym === now.slice(0, 7) }]}>{monthName(month.ym, { month: 'short' })}</span>
+        <button class="month" onclick={(e) => zoomInto(month.ym, e)} {@attach tip(cap(monthName(month.ym)))}>
+          <span class={['name', { current: month.ym === now.slice(0, 7) }]}>{cap(monthName(month.ym, { month: 'short' }))}</span>
           <span class="days">
             {#each month.cells as d, i (i)}
               <span class={['d', { now: d === now }]}>{d ? Number(d.slice(8)) : ''}</span>
@@ -112,7 +113,6 @@
     height: calc(100vh - 12rem);
     overflow-y: auto;
     overflow-anchor: none;
-    border-top: 1px solid var(--border);
     scroll-snap-type: y proximity;
   }
   .year {

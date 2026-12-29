@@ -11,6 +11,7 @@
   import { tip } from '../lib/tooltip.svelte'
 
   const SHOWN = 3
+  const title = (ym: string) => monthName(ym).replace(/^./, (c) => c.toUpperCase())
 
   let loadTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
@@ -33,7 +34,7 @@
 
   const now = today()
   const nowRow = weekIndex(now)
-  const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+  const DOW = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
   const rows = new InfiniteRows(weekIndex(calendar.focus), 26)
   let scroller = $state<HTMLDivElement>()
@@ -82,7 +83,7 @@
 <div class="nav">
   <span class="title">
     {#key focus}
-      <h1 in:fly={{ y: dir * 14, duration: 260, easing: cubicOut }} out:fly={{ y: dir * -14, duration: 200, easing: cubicOut }}>{monthName(focus)}</h1>
+      <h1 in:fly={{ y: dir * 14, duration: 260, easing: cubicOut }} out:fly={{ y: dir * -14, duration: 200, easing: cubicOut }}>{title(focus)}</h1>
     {/key}
   </span>
   {#if calendarEvents.error}<span class="cal-error" {@attach tip(calendarEvents.error)}>calendar unavailable</span>{/if}
@@ -102,7 +103,7 @@
       {#each w.days as d (d)}
         <div class={['day', { out: d.slice(0, 7) !== focus, now: d === now, past: d < now }]}>
           <span class="top">
-            <span class="num">{#if d.endsWith('-01')}{monthName(d, { month: 'short' })} {/if}{Number(d.slice(8))}</span>
+            <span class="num">{Number(d.slice(8))}</span>
             {#if calendarEvents.configured}<button class="add" onclick={() => add(d)} aria-label="new event" {@attach tip('new event')}>+</button>{/if}
           </span>
           {#each dayEvents(d) as e (e.id)}
@@ -132,7 +133,6 @@
     height: calc(100vh - 12rem);
     overflow-y: auto;
     overflow-anchor: none;
-    border-top: 1px solid var(--border);
     scroll-snap-type: y proximity;
     scroll-padding-top: var(--head-h);
   }
@@ -143,10 +143,11 @@
   }
   .head { position: sticky; top: 0; z-index: 1; height: var(--head-h); box-sizing: border-box; align-items: center; background: var(--bg); border-bottom: 1px solid var(--border); }
   .dow, .wk { font-size: 0.75rem; color: var(--muted); padding: 0.2rem 0.4rem; }
+  .dow { text-align: center; letter-spacing: 0.05em; }
   .wk { font-variant-numeric: tabular-nums; }
   .week .wk { padding-top: 0.3rem; }
   .day {
-    height: 6rem;
+    height: 7.5rem;
     box-sizing: border-box;
     padding: 0.3rem 0.4rem;
     border-left: 1px solid var(--border);
