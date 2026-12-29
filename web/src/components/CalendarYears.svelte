@@ -18,7 +18,7 @@
 
   function cells(y: number, m: number): (string | null)[] {
     const ym = `${y}-${String(m).padStart(2, '0')}`
-    const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7
+    const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay()
     const length = new Date(Date.UTC(y, m, 0)).getUTCDate()
     return Array.from({ length: 42 }, (_, i) => {
       const d = i - lead + 1

@@ -49,7 +49,7 @@
 
   const now = today()
   const nowRow = weekIndex(now)
-  const DOW = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+  const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
   const rows = new InfiniteRows(weekIndex(calendar.focus), 26)
   let scroller = $state<HTMLDivElement>()
@@ -57,7 +57,7 @@
   const weeks = $derived(
     rows.indexes.map((i) => {
       const start = weekStart(i)
-      return { i, start, week: isoWeekOf(start).week, days: Array.from({ length: 7 }, (_, d) => addDays(start, d)) }
+      return { i, start, week: isoWeekOf(addDays(start, 1)).week, days: Array.from({ length: 7 }, (_, d) => addDays(start, d)) }
     }),
   )
 

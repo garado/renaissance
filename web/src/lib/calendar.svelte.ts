@@ -8,7 +8,7 @@ export const calendarZoom = new Choice('zoom.calendar', [
 
 export const calendar = $state<{ focus: string; origin: string | null }>({ focus: `${today().slice(0, 7)}-01`, origin: null })
 
-const EPOCH = '2000-01-03' // a monday
+const EPOCH = '2000-01-02' // a sunday
 
 export const weekStart = (i: number) => addDays(EPOCH, i * 7)
 
