@@ -75,6 +75,11 @@
         if (!document.querySelector('dialog[open]')) searching = true
         return
       }
+      // tab only moves between fields inside an edit window
+      if (e.key === 'Tab' && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        return
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const page = ['home', ...routes][Number(e.key) - 1]
       const viewKey = e.key === 'v' || e.key === 'V'
