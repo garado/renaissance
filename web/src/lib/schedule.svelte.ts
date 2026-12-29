@@ -19,6 +19,7 @@ export interface Entry {
   frontId: string | null
   faded: boolean
   minutes?: number | null
+  sensitive?: boolean
 }
 
 export function pastEntries(items: Item[], dayOf: (timestamp: string) => string, opts: { notes?: boolean } = {}): Map<string, Entry[]> {
@@ -36,7 +37,7 @@ export function pastEntries(items: Item[], dayOf: (timestamp: string) => string,
         : [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
       const title = w.task_title ?? item.campaign_name ?? 'journal'
       const line = w.task_title ? [item.campaign_name ?? '', sub].filter(Boolean).join(' · ') : sub
-      push(item.on, { key: `w:${w.id}`, icon: 'work', title, sub: line, frontId: item.front_id, faded: false, minutes: w.minutes })
+      push(item.on, { key: `w:${w.id}`, icon: 'work', title, sub: line, frontId: item.front_id, faded: false, minutes: w.minutes, sensitive: w.sensitive })
     } else if (item.kind === 'event' && item.event.action === 'status_changed') {
       const e = item.event
       if (e.entity_type !== 'task' && e.entity_type !== 'campaign') continue
@@ -68,7 +69,7 @@ export function futureEntries(items: Item[], today: string): Map<string, Entry[]
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
   for (const item of items) {
     if (item.kind === 'scheduled_task' && item.on >= today) {
-      push(item.on, { key: `t:${item.task.id}`, icon: 'scheduled', title: item.task.title, sub: 'scheduled', frontId: item.front_id, faded: false })
+      push(item.on, { key: `t:${item.task.id}`, icon: 'scheduled', title: item.task.title, sub: 'scheduled', frontId: item.front_id, faded: false, sensitive: item.task.sensitive })
     } else if (item.kind === 'campaign_due' && item.on >= today) {
       push(item.on, { key: `d:${item.campaign.id}`, icon: 'due', title: item.campaign.name, sub: 'campaign due', frontId: item.campaign.front_id, faded: false })
     }

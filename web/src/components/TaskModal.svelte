@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import EyeSlashIcon from 'phosphor-svelte/lib/EyeSlashIcon'
   import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
@@ -56,6 +57,7 @@
   let savedDoneOn = doneOn
   const todayDate = today()
   let priority = $state<Priority | null>(start.priority ?? null)
+  let sensitive = $state(start.sensitive)
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
@@ -99,9 +101,10 @@
     return {
       title: title.trim() || saved.title,
       notes: notes.trim() || null,
-      checklist: checklist.map((i) => ({ text: i.text.trim(), done: i.done })).filter((i) => i.text),
+      checklist: checklist.map((i) => ({ text: i.text.trim(), done: i.done, ...(i.sensitive ? { sensitive: true } : {}) })).filter((i) => i.text),
       status,
       priority,
+      sensitive,
       campaign_id: campaignId || null,
       scheduled_on: scheduledOn || null,
       due_on: dueOn || null,
@@ -168,7 +171,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
+    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
     () => autosave.schedule(),
   )
 </script>
@@ -216,6 +219,14 @@
         {#each PRIORITIES as p (p)}
           <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
         {/each}
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">sensitive</span>
+      <div class="options">
+        <button type="button" class={{ active: !sensitive }} onclick={() => (sensitive = false)}>no</button>
+        <button type="button" class={{ active: sensitive }} onclick={() => (sensitive = true)}>yes</button>
       </div>
     </div>
 
@@ -300,8 +311,9 @@
                 onblur={() => { editingItem = null; resort() }}
               ></textarea>
             {:else}
-              <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}>{item.text}</button>
+              <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}><span class={{ sensitive: item.sensitive }}>{item.text}</span></button>
             {/if}
+            <button type="button" class={['remove', { on: item.sensitive }]} onclick={() => (item.sensitive = !item.sensitive || undefined)} aria-label={item.sensitive ? 'Not sensitive' : 'Sensitive'} {@attach tip(item.sensitive ? 'not sensitive' : 'sensitive')}><EyeSlashIcon size="0.8rem" /></button>
             <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
@@ -378,6 +390,6 @@
   .add:focus { border-bottom-color: var(--fg); }
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
-  .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
+  .checklist li:hover .remove, .remove:focus-visible, .remove.on { opacity: 1; }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
 </style>

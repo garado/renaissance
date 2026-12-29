@@ -51,7 +51,7 @@
     {/if}
   </button>
   <button class="body" onclick={onOpen}>
-    <span class="title">{task.title}</span>
+    <span class={['title', { sensitive: task.sensitive }]}>{task.title}</span>
     {#if hasMeta}
       <span class="meta">
         {#if task.checklist.length > 0}

@@ -153,7 +153,7 @@
                 style:--c={entry.item.color}
                 onclick={() => openItem(entry.item!)}
                 {@attach tip(itemTip(entry.item))}
-              >{#if entry.item.due}<span class="t">due</span>{/if}{entry.item.title}</button>
+              >{#if entry.item.due}<span class="t">due</span>{/if}<span class={{ sensitive: entry.item.sensitive }}>{entry.item.title}</span></button>
             {/if}
           {/each}
           {#if cells.get(d)?.extra}

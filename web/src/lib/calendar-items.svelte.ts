@@ -9,6 +9,7 @@ export type DatedItem = {
   color: string
   due: boolean
   done: boolean
+  sensitive?: boolean
   task?: Task
   campaign?: Campaign
 }
@@ -46,7 +47,7 @@ class CalendarItems {
     for (const t of this.tasks) {
       if (t.status === 'dropped') continue
       const c = campaign(t.campaign_id)
-      const base = { title: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)', done: t.status === 'done', task: t }
+      const base = { title: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)', done: t.status === 'done', sensitive: t.sensitive, task: t }
       put(dayOf(t.scheduled_on, false), { ...base, key: `ts:${t.id}`, due: false })
       put(dayOf(t.due_on, true), { ...base, key: `td:${t.id}`, due: true })
     }

@@ -20,8 +20,8 @@
     {:else}<CircleIcon size="0.95rem" />{/if}
   </span>
   <span class="text">
-    <span class="title">{entry.title}</span>
-    <span class="sub">{entry.sub}</span>
+    <span class={['title', { sensitive: entry.sensitive && entry.icon !== 'work' }]}>{entry.title}</span>
+    <span class={['sub', { sensitive: entry.sensitive && entry.icon === 'work' }]}>{entry.sub}</span>
   </span>
 </div>
 

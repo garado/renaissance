@@ -738,6 +738,8 @@ export interface components {
         ChecklistItem: {
             text: string;
             done: boolean;
+            /** @description Blurred until revealed. Left out when false. */
+            sensitive?: boolean;
         };
         /** @description Replaced as a whole on PATCH. */
         Checklist: components["schemas"]["ChecklistItem"][];
@@ -967,6 +969,8 @@ export interface components {
             deleted?: boolean;
         };
         Task: {
+            /** @description Blurred in lists until revealed. */
+            sensitive: boolean;
             id: components["schemas"]["Ulid"];
             /** @description null means the task is in the inbox. */
             campaign_id: string | null;
@@ -994,6 +998,8 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         TaskCreate: {
+            /** @description Blurred in lists until revealed. */
+            sensitive?: boolean;
             id?: components["schemas"]["Ulid"];
             campaign_id?: string | null;
             title: string;
@@ -1008,6 +1014,8 @@ export interface components {
             position?: number;
         };
         TaskPatch: {
+            /** @description Blurred in lists until revealed. */
+            sensitive?: boolean;
             version: components["schemas"]["Version"];
             /**
              * @description true deletes (hidden everywhere; a campaign takes its tasks and work logs
@@ -1105,6 +1113,8 @@ export interface components {
         };
         /** @description Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry. */
         WorkLog: {
+            /** @description Blurred in lists until revealed. */
+            sensitive: boolean;
             id: components["schemas"]["Ulid"];
             /** @description null for a journal entry. */
             campaign_id: string | null;
@@ -1138,6 +1148,8 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         WorkLogCreate: {
+            /** @description Blurred in lists until revealed. */
+            sensitive?: boolean;
             id?: components["schemas"]["Ulid"];
             /** @description Leave out or null for a journal entry. */
             campaign_id?: string | null;
@@ -1153,6 +1165,8 @@ export interface components {
             amount?: number | null;
         };
         WorkLogPatch: {
+            /** @description Blurred in lists until revealed. */
+            sensitive?: boolean;
             version: components["schemas"]["Version"];
             campaign_id?: string | null;
             worked_on?: components["schemas"]["Date"];

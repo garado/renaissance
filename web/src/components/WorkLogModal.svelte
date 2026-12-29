@@ -42,6 +42,7 @@
   let workedOn = $state(start?.worked_on ?? now)
   let duration = $state(start?.minutes ? formatDuration(start.minutes) : '')
   let note = $state(start?.note ?? '')
+  let sensitive = $state(start?.sensitive ?? false)
   let saving = $state(false)
   let saveError = $state<string | null>(null)
   const id = start?.id ?? ulid()
@@ -80,11 +81,11 @@
     return Number.isFinite(n) && n !== 0 ? n : undefined
   })
 
-  type Fields = { campaign_id: string | null; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null }
+  type Fields = { campaign_id: string | null; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null; sensitive: boolean }
 
   // svelte-ignore state_referenced_locally
   let saved: Fields | null = start
-    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note, counter_id: start.counter_id, amount: start.amount }
+    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note, counter_id: start.counter_id, amount: start.amount, sensitive: start.sensitive }
     : null
   // svelte-ignore state_referenced_locally
   let base = $state<WorkLog | null>(start)
@@ -97,8 +98,8 @@
     if (minutes === undefined && !journal) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
     if (amount === undefined) return 'Amount must be a number other than 0.'
     const now: Fields = journal
-      ? { campaign_id: null, worked_on: workedOn, minutes: null, note: note.trim() || null, counter_id: null, amount: null }
-      : { campaign_id: campaignId, worked_on: workedOn, minutes: minutes ?? null, note: note.trim() || null, counter_id: counting, amount }
+      ? { campaign_id: null, worked_on: workedOn, minutes: null, note: note.trim() || null, counter_id: null, amount: null, sensitive }
+      : { campaign_id: campaignId, worked_on: workedOn, minutes: minutes ?? null, note: note.trim() || null, counter_id: counting, amount, sensitive }
     try {
       if (!base) {
         base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown && !journal ? task.id : null } }))
@@ -128,7 +129,7 @@
   }
 
   const autosave = new Autosave(persist)
-  watchChanges(() => JSON.stringify([journal, campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
+  watchChanges(() => JSON.stringify([journal, sensitive, campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
 
   async function resume() {
     await autosave.flush()
@@ -220,6 +221,14 @@
     <input class={['duration', { invalid: minutes === undefined }]} bind:value={duration} placeholder="optional, e.g. 1h 30m" />
   </label>
   {/if}
+
+  <div class="row">
+    <span class="label">sensitive</span>
+    <div class="options">
+      <button type="button" class={{ active: !sensitive }} onclick={() => (sensitive = false)}>no</button>
+      <button type="button" class={{ active: sensitive }} onclick={() => (sensitive = true)}>yes</button>
+    </div>
+  </div>
 
   <label class="stack">
     <span class="label">note</span>

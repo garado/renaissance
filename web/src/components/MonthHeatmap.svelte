@@ -57,7 +57,7 @@
     {/each}
     {#each items as i (i.key)}
       <button class="entry item" style:--c={i.color} onclick={() => openItem(i)} {@attach tip(i.sub)}>
-        {#if i.due}<span class="t">due</span>{/if}{i.title}
+        {#if i.due}<span class="t">due</span>{/if}<span class={{ sensitive: i.sensitive }}>{i.title}</span>
       </button>
     {/each}
     {#if events.length + items.length === 0}<span class="muted none">-</span>{/if}

@@ -1225,6 +1225,7 @@ components:
       properties:
         text: { type: string, minLength: 1, maxLength: 500 }
         done: { type: boolean }
+        sensitive: { type: boolean, description: Blurred until revealed. Left out when false. }
     Checklist:
       description: Replaced as a whole on PATCH.
       type: array
@@ -1524,8 +1525,9 @@ components:
     Task:
       type: object
       required: [id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive]
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
           description: null means the task is in the inbox.
@@ -1559,6 +1561,7 @@ components:
       additionalProperties: false
       required: [title]
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
           type: [string, 'null']
@@ -1578,6 +1581,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         version: { $ref: '#/components/schemas/Version' }
         deleted:
           description: |
@@ -1699,8 +1703,9 @@ components:
     WorkLog:
       description: Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry.
       type: object
-      required: [id, campaign_id, worked_on, minutes, note, counter_id, counter_name, amount, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
+      required: [id, campaign_id, worked_on, minutes, note, counter_id, counter_name, amount, sensitive, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
           description: null for a journal entry.
@@ -1742,6 +1747,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
           description: Leave out or null for a journal entry.
@@ -1766,6 +1772,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        sensitive: { type: boolean, description: Blurred in lists until revealed. }
         version: { $ref: '#/components/schemas/Version' }
         campaign_id:
           type: [string, 'null']

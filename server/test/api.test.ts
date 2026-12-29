@@ -881,6 +881,23 @@ describe('work log on a task', () => {
   });
 });
 
+describe('sensitive', () => {
+  test('tasks, subtasks and work logs can be marked sensitive; repeats keep it', async () => {
+    const { req, task } = await setup();
+    const t = await task({ sensitive: true, due_on: '2026-12-24', repeat: '1w', checklist: [{ text: 'a', done: false, sensitive: true }] });
+    assert.equal(t.sensitive, true);
+    assert.equal(t.checklist[0].sensitive, true);
+    assert.equal((await task()).sensitive, false);
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id && x.repeat);
+    assert.deepEqual([next.sensitive, next.checklist[0].sensitive], [true, true]);
+    const log = (await req('POST', '/work-logs', { note: 'private', sensitive: true })).body;
+    assert.equal(log.sensitive, true);
+    const off = (await req('PATCH', `/work-logs/${log.id}`, { version: log.version, sensitive: false })).body;
+    assert.equal(off.sensitive, false);
+  });
+});
+
 describe('journal entries', () => {
   test('a work log without a campaign is a journal entry; it can be moved onto a campaign and back', async () => {
     const { req, front, campaign } = await setup();

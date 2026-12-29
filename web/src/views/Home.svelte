@@ -91,7 +91,7 @@
 
   type TodayItem = {
     key: string; name: string; sub: string; color: string; order: string
-    label: string; late: boolean; task?: Task; run: () => void
+    label: string; late: boolean; task?: Task; run: () => void; sensitive?: boolean
   }
   let tickedHere = $state(new Set<string>())
 
@@ -119,7 +119,7 @@
       const c = campaign(t.campaign_id)
       out.push({
         key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
-        ...hit, task: t, run: () => modals.show({ kind: 'task', task: t }),
+        ...hit, task: t, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
       })
     }
     return out.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name))
@@ -270,7 +270,7 @@
             <span class="mark"></span>
           {/if}
           <button class="name" style:--c={item.color} onclick={item.run}>
-            <span class="title">{item.name}</span>
+            <span class={['title', { sensitive: item.sensitive }]}>{item.name}</span>
             <span class="sub">{item.sub}</span>
           </button>
           <span class={['when', { danger: item.late }]}>{item.label}</span>
@@ -335,7 +335,7 @@
 
   {#if recent.length > 0}
     <section aria-label="recent">
-    <h2 class="label">recent work</h2>
+    <h2 class="label">recent work logs</h2>
     <ul class="today">
       {#each recent as r (r.key)}
         <li>

@@ -42,8 +42,8 @@ type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position'] as const;
-const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position'] as const;
-const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive'] as const;
+const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
 const COUNTER_FIELDS = ['name', 'measure', 'target', 'period', 'window_days', 'position'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
 const HABIT_FIELDS = ['campaign_id', 'name', 'per_week', 'status', 'position'] as const;
@@ -487,14 +487,14 @@ export class Service {
       const status = input.status ?? 'todo';
       this.run(
         `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-           started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, sensitive)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
         input.scheduled_on ?? null, input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
         status === 'done' ? now : null,
-        now, now,
+        now, now, input.sensitive ? 1 : 0,
       );
       const entity = this.getTask(id);
       const frontId = this.frontOfCampaign(campaignId);
@@ -593,7 +593,8 @@ export class Service {
       campaign_id: task.campaign_id,
       title: task.title,
       notes: task.notes,
-      checklist: (task.checklist as Task['checklist']).map((i) => ({ text: i.text, done: false })),
+      checklist: (task.checklist as Task['checklist']).map((i) => ({ text: i.text, done: false, ...(i.sensitive ? { sensitive: true } : {}) })),
+      sensitive: task.sensitive,
       priority: task.priority,
       repeat: task.repeat,
       repeat_from: task.repeat_from,
@@ -606,10 +607,10 @@ export class Service {
     const campaignId = t.campaign_id as string | null;
     this.run(
       `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, sensitive)
+       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       t.id, campaignId, t.title, t.notes, JSON.stringify(t.checklist), t.priority, t.scheduled_on, t.due_on, t.repeat, t.repeat_from,
-      this.nextTaskPosition(campaignId), now, now,
+      this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0,
     );
     this.appendEvent(ctx, 'task', t.id as string, 'created', this.frontOfCampaign(campaignId), campaignId, this.getTask(t.id as string));
   }
@@ -907,7 +908,7 @@ export class Service {
       `SELECT w.*, t.title AS task_title, n.name AS counter_name FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id
        LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL ${clause}`,
       ...args,
-    ) as WorkLog[];
+    ).map(toWorkLog);
   }
 
   createWorkLog(input: S['WorkLogCreate'], ctx: WriteCtx): Created<WorkLog> {
@@ -931,10 +932,10 @@ export class Service {
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, counter_id, amount, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, counter_id, amount, created_at, updated_at, sensitive)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, taskId, workedOn, input.minutes ?? null, input.note ?? null,
-        input.counter_id ?? null, input.amount ?? null, now, now,
+        input.counter_id ?? null, input.amount ?? null, now, now, input.sensitive ? 1 : 0,
       );
       const entity = this.getWorkLog(id);
       const frontId = this.frontOfCampaign(campaignId);
@@ -946,8 +947,9 @@ export class Service {
 
   updateWorkLog(id: string, patch: S['WorkLogPatch'], ctx: WriteCtx): WorkLog {
     return transaction(this.db, () => {
-      const current = this.row('work_logs', id);
-      if (!current) throw notFound('Work log', id);
+      const raw = this.row('work_logs', id);
+      if (!raw) throw notFound('Work log', id);
+      const current: Row = toWorkLog(raw);
       this.assertVersion(patch.version, current, () => this.getWorkLog(id));
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
       if (patch.worked_on !== undefined) this.assertNotFuture(patch.worked_on);
@@ -984,7 +986,7 @@ export class Service {
     );
     if (!row) return null;
     const { _campaign_name, _front_id, ...log } = row;
-    return { log: log as WorkLog, campaign_name: _campaign_name as string, front_id: _front_id as string };
+    return { log: toWorkLog(log), campaign_name: _campaign_name as string, front_id: _front_id as string };
   }
 
   startTimer(input: { task_id?: string; campaign_id?: string }, ctx: WriteCtx): { running: Timer; stopped: WorkLog | null } {
@@ -1199,7 +1201,7 @@ export class Service {
       items.push({
         key: dayKey(on),
         item: {
-          kind: 'work_log', on, work_log: log as WorkLog,
+          kind: 'work_log', on, work_log: toWorkLog(log),
           campaign_name: (_campaign_name as string | null) ?? null, front_id: (_front_id as string) ?? null,
         },
       });
@@ -1437,10 +1439,15 @@ export class Service {
 }
 
 function toTask(row: Row): Task {
-  return { ...(row as Task), checklist: JSON.parse(row.checklist as string) };
+  return { ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: row.sensitive === 1 || row.sensitive === true };
+}
+
+function toWorkLog(row: Row): WorkLog {
+  return { ...(row as WorkLog), sensitive: row.sensitive === 1 || row.sensitive === true };
 }
 
 function toColumn(value: unknown): unknown {
+  if (typeof value === 'boolean') return value ? 1 : 0;
   return value !== null && typeof value === 'object' ? JSON.stringify(value) : value;
 }
 

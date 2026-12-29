@@ -84,7 +84,7 @@
         {/if}
       </button>
       <button type="button" class="body" onclick={() => onOpen(t)}>
-        <span class="name">{t.title}</span>
+        <span class={['name', { sensitive: t.sensitive }]}>{t.title}</span>
         {#if t.checklist.length > 0 || t.due_on || t.repeat || isDeferred(t, now)}
           <span class="meta">
             {#if t.checklist.length > 0}

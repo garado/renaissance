@@ -36,6 +36,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - `checklist`, shown in the UI as "subtasks"
   - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
 - **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
+- **Sensitive:** tasks, subtasks (`sensitive` on the checklist item) and work logs can be marked sensitive. Lists blur them with the global `.sensitive` class (`app.css`) until hovered; edit windows show them plainly.
 - **Habits:** belong to a campaign, `per_week` 1–7, with a day-by-day `habit_checks` table.
 - **Counters:** belong to a campaign.
   - `measure` is `count`, where logs add an `amount` by naming `counter_id`, or `time`, which adds up the minutes of all the campaign's logs.

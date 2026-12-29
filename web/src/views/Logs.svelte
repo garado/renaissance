@@ -121,7 +121,7 @@
                   {/if}
                   </span>
                   {/if}
-                  {#if log.note}<div class={['note', { journal: !log.campaign_id }]}><Markdown text={log.note} /></div>{/if}
+                  {#if log.note}<div class={['note', { journal: !log.campaign_id, sensitive: log.sensitive }]}><Markdown text={log.note} /></div>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
               </div>
