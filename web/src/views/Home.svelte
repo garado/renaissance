@@ -224,25 +224,26 @@
       if (col === 'later' && (item.low || end > ends.later)) return
       cols.get(col)!.push(item)
     }
+    // a campaign shows at the earliest of its own date and its open tasks' dates
+    const earliest = new Map<string, { when: string; due: boolean }>()
+    const consider = (id: string, when: string | null, due: boolean) => {
+      if (!when) return
+      const seen = earliest.get(id)
+      if (!seen || sortKey(when) < sortKey(seen.when)) earliest.set(id, { when, due })
+    }
+    for (const c of campaigns) consider(c.id, c.scheduled_on ?? c.due_on, !c.scheduled_on)
+    for (const t of tasks) {
+      if (!isOpen(t) || !t.campaign_id || shownAbove.has(t.id)) continue
+      consider(t.campaign_id, t.scheduled_on ?? t.due_on, !t.scheduled_on)
+    }
     for (const c of campaigns) {
-      const when = c.scheduled_on ?? c.due_on
-      if (!isLive(c) || !when) continue
-      const due = !c.scheduled_on
+      const hit = earliest.get(c.id)
+      if (!isLive(c) || !hit) continue
+      const { when, due } = hit
       place({
         key: c.id, low: c.priority === 'low', name: c.name, sub: front(c.front_id)?.name ?? '',
         color: front(c.front_id)?.color ?? 'var(--border-strong)', when, due, late: due && isPast(when, today),
         run: () => modals.show({ kind: 'campaign', campaign: c }),
-      })
-    }
-    for (const t of tasks) {
-      const when = t.scheduled_on ?? t.due_on
-      if (!isOpen(t) || !when) continue
-      const due = !t.scheduled_on
-      const c = campaign(t.campaign_id)
-      place({
-        key: t.id, low: t.priority === 'low', name: t.title, sub: c?.name ?? 'inbox',
-        color: front(c?.front_id)?.color ?? 'var(--border-strong)', when, due, late: due && isPast(when, today),
-        run: () => modals.show({ kind: 'task', task: t }),
       })
     }
     for (const list of cols.values()) list.sort((a, b) => sortKey(a.when).localeCompare(sortKey(b.when)))
