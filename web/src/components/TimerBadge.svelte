@@ -11,9 +11,6 @@
     <span class="dot" aria-hidden="true"></span>
     <span class="name" {@attach tip(timerState.running.log.task_title ? timerState.running.campaign_name : undefined)}>{timerState.label}</span>
     <span class="elapsed">{timerState.elapsed}</span>
-    {#if timerState.running.log.ticked.length > 0}
-      <span class="ticked" {@attach tip(timerState.running.log.ticked.join(' · '))}>{timerState.running.log.ticked.length}✓</span>
-    {/if}
     <button class="stop" onclick={() => timerState.stop()} disabled={timerState.busy} aria-label="Stop the timer" {@attach tip('stop and add a note')}><span class="square"></span></button>
   </div>
 {:else if timerState.resumable}
@@ -51,7 +48,6 @@
     white-space: nowrap;
   }
   .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ticked { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   .stop { line-height: 1; }
   .square { display: inline-block; width: 0.6rem; height: 0.6rem; background: currentColor; vertical-align: middle; position: relative; top: calc(-0.08em - 1px); }
   .error { color: var(--danger); font-size: 0.85rem; }
