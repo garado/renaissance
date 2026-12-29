@@ -133,17 +133,3 @@ export function compactDate(value: string, withYear = false): string {
   }
 }
 
-// same rule as the server: deferred until one period before (a week for days and weeks)
-export function wakeOn(scheduled: string): string | null {
-  const p = period(scheduled)
-  if (!p) return null
-  const [y, m, d] = p.start.split('-').map(Number)
-  if (p.precision === 'day' || p.precision === 'week') return iso(Date.UTC(y, m - 1, d) - 7 * DAY)
-  const months = p.precision === 'month' ? 1 : p.precision === 'quarter' ? 3 : 12
-  return iso(Date.UTC(y, m - 1 - months, 1))
-}
-
-export const isDeferred = (t: { status: string; scheduled_on: string | null }, today: string) => {
-  const wakes = t.status === 'todo' || t.status === 'started' ? (t.scheduled_on ? wakeOn(t.scheduled_on) : null) : null
-  return wakes !== null && wakes > today
-}

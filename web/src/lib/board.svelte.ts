@@ -119,6 +119,7 @@ class BoardState implements CampaignEditor {
       }))
       this.#put(updated)
       this.error = null
+      for (const id of new Set([task.campaign_id, updated.campaign_id])) if (id) void this.#refreshCampaign(id)
       return updated
     } catch (err) {
       if (isConflict(err)) {
@@ -143,6 +144,16 @@ class BoardState implements CampaignEditor {
     if (position === task.position && changes.campaign_id === undefined) return
     this.#put({ ...task, ...changes } as Task)
     await this.updateTask(task, changes)
+  }
+
+  async #refreshCampaign(id: string): Promise<void> {
+    try {
+      const fresh = await call(api.GET('/campaigns/{id}', { params: { path: { id } } }))
+      const at = this.board?.campaigns.findIndex((c) => c.id === id) ?? -1
+      if (this.board && at !== -1) this.board.campaigns[at] = { ...fresh, tasks: this.board.campaigns[at].tasks }
+    } catch {
+      // the next full load catches up
+    }
   }
 
   #put(task: Task): void {

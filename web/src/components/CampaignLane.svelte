@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
-  import { dormantTip, isDormant } from '../lib/dormant'
+  import { dormantTip } from '../lib/dormant'
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
@@ -25,7 +25,7 @@
   const key = $derived(laneKey(front.id, status))
   const campaigns = $derived(
     (status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
-      .filter((c) => frontsState.showDormant.on || !isDormant(c)),
+      .filter((c) => frontsState.showDormant.on || !c.dormant),
   )
   const shown = $derived(status === 'done' && !expanded ? campaigns.slice(0, DONE_SHOWN) : campaigns)
   const isTarget = $derived(frontsState.dragging !== null && frontsState.dropLane === key)
@@ -146,8 +146,8 @@
       ondragend={onDragEnd}
       onclick={() => onOpen(c)}
     >
-      <span class={['name', { dormant: isDormant(c) }]}>{c.name}{#if isDormant(c)}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
-      {#if !isDormant(c) && c.due_on && status !== 'done'}
+      <span class={['name', { dormant: c.dormant }]}>{c.name}{#if c.dormant}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
+      {#if !c.dormant && c.due_on && status !== 'done'}
         <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
       {/if}
     </button>

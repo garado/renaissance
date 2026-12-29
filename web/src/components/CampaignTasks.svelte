@@ -6,8 +6,7 @@
   import { repeatLabel } from '../lib/repeat'
   import { tip } from '../lib/tooltip.svelte'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
-  import { dueText, isPast, shortDate, today } from '../lib/dates'
-  import { isDeferred, wakeOn } from '../lib/fuzzy'
+  import { dueText, isPast, shortDate } from '../lib/dates'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import { api, call, type Task } from '../lib/api'
@@ -61,11 +60,10 @@
     }
   }
 
-  const now = today()
   let showLater = $state(false)
   const sorted = $derived([...(tasks ?? [])].sort(byStatusDuePriorityName))
-  const current = $derived(sorted.filter((t) => !isDeferred(t, now)))
-  const later = $derived(sorted.filter((t) => isDeferred(t, now)))
+  const current = $derived(sorted.filter((t) => t.deferred_until === null))
+  const later = $derived(sorted.filter((t) => t.deferred_until !== null))
 
   $effect(() => {
     if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length
@@ -85,13 +83,13 @@
       </button>
       <button type="button" class="body" onclick={() => onOpen(t)}>
         <span class={['name', { sensitive: t.sensitive }]}>{t.title}</span>
-        {#if t.checklist.length > 0 || t.due_on || t.repeat || isDeferred(t, now)}
+        {#if t.checklist.length > 0 || t.due_on || t.repeat || t.deferred_until}
           <span class="meta">
             {#if t.checklist.length > 0}
               <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{t.checklist.filter((i) => i.done).length}/{t.checklist.length}</span>
             {/if}
             {#if t.due_on}<span class={['part', { overdue: t.status !== 'done' && isPast(t.due_on) }]}>{dueText(t.due_on)}</span>{/if}
-          {#if isDeferred(t, now) && t.scheduled_on}<span class="part">from {shortDate(wakeOn(t.scheduled_on)!)}</span>{/if}
+          {#if t.deferred_until}<span class="part">from {shortDate(t.deferred_until)}</span>{/if}
             {#if t.repeat}<span class="part" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.85rem" /></span>{/if}
           </span>
         {/if}

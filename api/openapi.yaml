@@ -1374,8 +1374,14 @@ components:
     Campaign:
       type: object
       required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_task_count, wakes_on, active_habit_count, counters, habits, name, description, status, priority, due_on, scheduled_on, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates, dormant, needs_action]
       properties:
+        dormant:
+          description: Read-only. Live, and scheduled far off or with no active tasks and no active habits.
+          type: boolean
+        needs_action:
+          description: Read-only. Live, and missing a priority or both dates (ongoing campaigns only need a priority).
+          type: boolean
         tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
         tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         id: { $ref: '#/components/schemas/Ulid' }
@@ -1531,8 +1537,19 @@ components:
     Task:
       type: object
       required: [id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive, priority_inherit]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive, priority_inherit, effective_priority, effective_due, deferred_until, needs_action]
       properties:
+        effective_priority: { $ref: '#/components/schemas/Priority' }
+        effective_due:
+          description: Read-only. Its due date, else its campaign's when the campaign's tasks go by its dates.
+          type: [string, 'null']
+        deferred_until:
+          description: Read-only. When an open task scheduled far off wakes; null when it isn't deferred.
+          type: [string, 'null']
+          format: date
+        needs_action:
+          description: Read-only. Open, and missing a priority or both dates (unless its campaign covers dates).
+          type: boolean
         priority_inherit: { type: boolean, description: "Follow the campaign's priority instead of its own." }
         sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }

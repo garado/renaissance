@@ -1,8 +1,5 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
-  import { isDeferred } from '../lib/fuzzy'
-  import { today } from '../lib/dates'
-  import { isDormant } from '../lib/dormant'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { fillHeight } from '../lib/fill-height'
   import { boardState } from '../lib/board.svelte'
@@ -16,7 +13,7 @@
   import { Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
-  import { byDueThenPriority, effectiveDue, effectivePriority, byPriority } from '../lib/priority'
+  import { byDueThenPriority, byPriority } from '../lib/priority'
   import { sortKey } from '../lib/fuzzy'
 
   type BoardCampaign = Board['campaigns'][number]
@@ -40,16 +37,12 @@
   usePageView(view)
 
   const showDormant = new Toggle('show.campaigns.dormant', 'dormant', { initial: true })
-  const shownTasks = (tasks: Task[], campaign: Campaign | null = null) =>
-    (showDormant.on ? [...tasks] : tasks.filter((t) => !isDeferred(t, today())))
-      .map((t) => ({ t, key: { due_on: effectiveDue(t, campaign), priority: effectivePriority(t, campaign) } }))
-      .sort((a, b) => byDueThenPriority(a.key, b.key))
-      .map((x) => x.t)
-  const dormant = (c: Campaign & { tasks: { status: string; scheduled_on: string | null }[] }) =>
-    isDormant(c, c.tasks.filter((t) => (t.status === 'todo' || t.status === 'started') && !isDeferred(t, today())).length)
+  const shownTasks = (tasks: Task[]) =>
+    (showDormant.on ? [...tasks] : tasks.filter((t) => t.deferred_until === null))
+      .sort((a, b) => byDueThenPriority({ due_on: a.effective_due, priority: a.effective_priority }, { due_on: b.effective_due, priority: b.effective_priority }))
 
   const filtered = $derived(
-    boardState.board ? boardState.board.campaigns.filter((c) => showDormant.on || !dormant(c)) : [],
+    boardState.board ? boardState.board.campaigns.filter((c) => showDormant.on || !c.dormant) : [],
   )
   const campaigns = $derived(sort.apply(filtered))
 
@@ -115,7 +108,7 @@
         column={campaign.id}
         title={campaign.name}
         {campaign}
-        tasks={shownTasks(campaign.tasks, campaign)}
+        tasks={shownTasks(campaign.tasks)}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />

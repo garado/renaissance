@@ -6,6 +6,7 @@ import { backupDirProblem, backupTo } from './backup.ts';
 import { createClient, rotateClientToken } from './auth.ts';
 import { ulid } from './ulid.ts';
 import type { CalDavConfig } from './caldav.ts';
+import { campaignNeedsAction, deferredUntil, effectiveDue, effectivePriority, isLive, taskNeedsAction, type CampaignLike } from './rules.ts';
 import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy, wakeOn } from './fuzzy.ts';
 
 type S = components['schemas'];
@@ -459,10 +460,10 @@ export class Service {
     if (q.campaign_id) { where.push('campaign_id = ?'); args.push(q.campaign_id); }
     if (q.status) { where.push('status = ?'); args.push(q.status); }
     if (q.scheduled_on) { where.push('scheduled_on = ?'); args.push(q.scheduled_on); }
-    const tasks = this.all(
+    const tasks = this.withRules(this.all(
       `SELECT * FROM tasks ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ${order}`,
       ...args,
-    ).map(toTask);
+    ).map(toTask));
     if (q.view !== 'today') return tasks;
     const today = this.today();
     const startOf = (t: Task) => period(t.scheduled_on!)?.start ?? '';
@@ -472,7 +473,7 @@ export class Service {
   getTask(id: string): Task {
     const row = this.row('tasks', id);
     if (!row) throw notFound('Task', id);
-    return toTask(row);
+    return this.withRules([toTask(row)])[0];
   }
 
   createTask(input: S['TaskCreate'], ctx: WriteCtx): Created<Task> {
@@ -558,6 +559,29 @@ export class Service {
         || ('checklist' in changes && ticked(changes.checklist[1]) > ticked(changes.checklist[0]));
       if (progressed) this.touchFront(frontId);
       return this.getTask(id);
+    });
+  }
+
+  // derived fields every task carries, from its campaign's settings
+  private withRules(tasks: Task[]): Task[] {
+    const ids = [...new Set(tasks.map((t) => t.campaign_id).filter((id): id is string => id !== null))];
+    const campaigns = new Map<string, CampaignLike>();
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      for (const r of this.all(`SELECT * FROM campaigns WHERE id IN (${chunk.map(() => '?').join(', ')})`, ...chunk)) {
+        campaigns.set(r.id as string, campaignLike(r));
+      }
+    }
+    const today = this.today();
+    return tasks.map((t) => {
+      const c = t.campaign_id ? campaigns.get(t.campaign_id) ?? null : null;
+      return {
+        ...t,
+        effective_priority: effectivePriority(t, c),
+        effective_due: effectiveDue(t, c),
+        deferred_until: deferredUntil(t, today),
+        needs_action: taskNeedsAction(t, c),
+      };
     });
   }
 
@@ -1132,16 +1156,16 @@ export class Service {
 
   board(q: Query<'getBoard'> = {}) {
     const statuses = q.include_done ? `('todo', 'started', 'done')` : OPEN_TASK;
-    const inbox = this.all(
+    const inbox = this.withRules(this.all(
       `SELECT * FROM tasks WHERE deleted_at IS NULL AND campaign_id IS NULL AND status IN ${statuses}
        ORDER BY position, created_at`,
-    ).map(toTask);
+    ).map(toTask));
     const campaigns = this.listCampaigns({ status: 'active' });
-    const tasks = this.all(
+    const tasks = this.withRules(this.all(
       `SELECT t.* FROM tasks t JOIN campaigns c ON c.id = t.campaign_id
        WHERE t.deleted_at IS NULL AND c.status = 'active' AND t.status IN ${statuses}
        ORDER BY t.position, t.created_at`,
-    ).map(toTask);
+    ).map(toTask));
     const byCampaign = groupBy(tasks, (t) => t.campaign_id!);
     return {
       last_seq: this.lastSeq(),
@@ -1205,7 +1229,7 @@ export class Service {
       if (!on || on < from || on > to) continue;
       items.push({
         key: dayKey(on),
-        item: { kind: 'scheduled_task', on, task: toTask(task), front_id: (_front_id as string) ?? null },
+        item: { kind: 'scheduled_task', on, task: this.withRules([toTask(task)])[0], front_id: (_front_id as string) ?? null },
       });
     }
 
@@ -1421,7 +1445,7 @@ export class Service {
       const own = r.scheduled_on ? wakeOn(r.scheduled_on as string) : null;
       const asleep = own !== null && own > today;
       return {
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits' | 'dormant' | 'needs_action'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
       tasks_inherit_priority: r.tasks_inherit_priority === 1,
       tasks_inherit_dates: r.tasks_inherit_dates === 1,
@@ -1431,6 +1455,8 @@ export class Service {
       active_habit_count: habits.get(r.id as string) ?? 0,
       counters: counters.get(r.id as string) ?? [],
       habits: activeHabits.get(r.id as string) ?? [],
+      dormant: isLive(r as { status: string }) && (asleep || ((tasks?.active ?? 0) === 0 && (habits.get(r.id as string) ?? 0) === 0)),
+      needs_action: campaignNeedsAction(campaignLike(r)),
       };
     });
   }
@@ -1478,6 +1504,15 @@ export class Service {
 function toTask(row: Row): Task {
   return { ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: row.sensitive === 1 || row.sensitive === true,
     priority_inherit: row.priority_inherit === 1 || row.priority_inherit === true };
+}
+
+function campaignLike(r: Row): CampaignLike {
+  return {
+    kind: r.kind as string, status: r.status as string, priority: r.priority as CampaignLike['priority'],
+    scheduled_on: r.scheduled_on as string | null, due_on: r.due_on as string | null,
+    tasks_inherit_priority: r.tasks_inherit_priority === 1 || r.tasks_inherit_priority === true,
+    tasks_inherit_dates: r.tasks_inherit_dates === 1 || r.tasks_inherit_dates === true,
+  };
 }
 
 function toWorkLog(row: Row): WorkLog {

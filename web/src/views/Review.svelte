@@ -8,7 +8,7 @@
   import { sortKey } from '../lib/fuzzy'
   import { modals } from '../lib/modals.svelte'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
-  import { effectivePriority, priorityRank, type Priority } from '../lib/priority'
+  import { priorityRank, type Priority } from '../lib/priority'
   import { errorMessage } from '../lib/session.svelte'
   import { SheetSort, type SortKey } from '../lib/sheet.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
@@ -51,10 +51,6 @@
   })
 
   type Dated = { priority: Priority | null; scheduled_on: string | null; due_on: string | null }
-  const needsAction = (x: Dated) => !x.priority || (!x.scheduled_on && !x.due_on)
-  // ongoing campaigns never finish, so they only need a priority
-  const campaignNeedsAction = (c: Campaign) => (c.kind === 'ongoing' ? !c.priority : needsAction(c))
-  const isOpenTask = (t: Task) => t.status === 'todo' || t.status === 'started'
   const campaignOf = (id: string | null) => campaigns.find((c) => c.id === id)
   const isLive = (c: Campaign) => c.status !== 'done' && c.status !== 'dropped'
 
@@ -72,19 +68,14 @@
 
   // fronts with anything needing action; a campaign shows when it or one of its open tasks does
   const groups = $derived.by(() => {
-    const todo = tasks.filter((t) => {
-      if (!isOpenTask(t)) return false
-      const c = campaignOf(t.campaign_id)
-      const priority = effectivePriority(t, c)
-      return c?.tasks_inherit_dates ? !priority : needsAction({ ...t, priority })
-    })
+    const todo = tasks.filter((t) => t.needs_action)
     const out = fronts.map((f) => {
       const list = campaigns
         .filter((c) => c.front_id === f.id && isLive(c))
         .map((c) => ({ campaign: c, tasks: sorted(todo.filter((t) => t.campaign_id === c.id), (t) => t.title) }))
-        .filter((x) => campaignNeedsAction(x.campaign) || x.tasks.length > 0)
+        .filter((x) => x.campaign.needs_action || x.tasks.length > 0)
       const ordered = sorted(list.map((x) => ({ ...x, priority: x.campaign.priority, scheduled_on: x.campaign.scheduled_on, due_on: x.campaign.due_on })), (x) => x.campaign.name)
-      return { front: f, list: ordered, count: ordered.filter((x) => campaignNeedsAction(x.campaign)).length + ordered.reduce((n, x) => n + x.tasks.length, 0) }
+      return { front: f, list: ordered, count: ordered.filter((x) => x.campaign.needs_action).length + ordered.reduce((n, x) => n + x.tasks.length, 0) }
     }).filter((g) => g.list.length > 0)
     const inbox = sorted(todo.filter((t) => t.campaign_id === null), (t) => t.title)
     return { fronts: out, inbox, total: out.reduce((n, g) => n + g.count, 0) + inbox.length }
@@ -176,7 +167,7 @@
 {/snippet}
 
 {#snippet taskCells(t: Task)}
-  <td class={['priority', { missing: !effectivePriority(t, campaignOf(t.campaign_id)) }]}>
+  <td class={['priority', { missing: !t.effective_priority }]}>
     <PrioritySelect
       value={t.priority_inherit && t.campaign_id ? 'inherit' : t.priority}
       inherited={t.campaign_id ? (campaignOf(t.campaign_id)?.priority ?? null) : undefined}

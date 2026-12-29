@@ -858,6 +858,10 @@ export interface components {
             position?: number;
         };
         Campaign: {
+            /** @description Read-only. Live, and scheduled far off or with no active tasks and no active habits. */
+            dormant: boolean;
+            /** @description Read-only. Live, and missing a priority or both dates (ongoing campaigns only need a priority). */
+            needs_action: boolean;
             /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
             tasks_inherit_dates: boolean;
             /** @description All its tasks follow its priority, overriding theirs. */
@@ -981,6 +985,16 @@ export interface components {
             deleted?: boolean;
         };
         Task: {
+            effective_priority: components["schemas"]["Priority"];
+            /** @description Read-only. Its due date, else its campaign's when the campaign's tasks go by its dates. */
+            effective_due: string | null;
+            /**
+             * Format: date
+             * @description Read-only. When an open task scheduled far off wakes; null when it isn't deferred.
+             */
+            deferred_until: string | null;
+            /** @description Read-only. Open, and missing a priority or both dates (unless its campaign covers dates). */
+            needs_action: boolean;
             /** @description Follow the campaign's priority instead of its own. */
             priority_inherit: boolean;
             /** @description Blurred in lists until revealed. */

@@ -29,15 +29,3 @@ export function byStatusDuePriorityName<T extends { status: string; title: strin
     || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
 }
 
-type InheritsFrom = { priority: Priority | null; tasks_inherit_priority: boolean } | null | undefined
-
-/** an inheriting task takes its campaign's; then its own; then the campaign's if the campaign hands it down */
-export function effectivePriority(t: { priority: Priority | null; priority_inherit: boolean }, c: InheritsFrom): Priority | null {
-  if (c && t.priority_inherit) return c.priority
-  return t.priority ?? (c?.tasks_inherit_priority ? c.priority : null)
-}
-
-/** a task's due date, or its campaign's when the campaign's tasks go by its dates */
-export function effectiveDue(t: { due_on: string | null }, c: { due_on: string | null; tasks_inherit_dates: boolean } | null | undefined): string | null {
-  return t.due_on ?? (c?.tasks_inherit_dates ? c.due_on : null)
-}

@@ -30,13 +30,13 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 
 ### What exists
 
-- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. Any campaign that isn't done or dropped is "dormant" (BellSimpleZ icon, `lib/dormant.ts`) when it has no active tasks and no active habits; one "dormant" toggle hides them. A task scheduled far off is deferred, and so not active, until one period before its scheduled date, or a week for days and weeks (`wakeOn` in both `fuzzy.ts`). A campaign whose own `scheduled_on` is deferred the same way is dormant whatever its tasks are. Campaigns carry `active_task_count` and `wakes_on`. With "dormant" off, the campaigns board also hides deferred tasks.
+- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. Any campaign that isn't done or dropped is "dormant" (BellSimpleZ icon, `lib/dormant.ts`) when it has no active tasks and no active habits; one "dormant" toggle hides them. A task scheduled far off is deferred, and so not active, until one period before its scheduled date, or a week for days and weeks (`wakeOn` in `server/src/fuzzy.ts`). A campaign whose own `scheduled_on` is deferred the same way is dormant whatever its tasks are. Campaigns carry `active_task_count` and `wakes_on`. With "dormant" off, the campaigns board also hides deferred tasks.
 - **Groups:** campaign groups inside a front.
 - **Tasks:**
   - `checklist`, shown in the UI as "subtasks"
   - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
 - **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
-- **Priority inheritance:** a task with `priority_inherit` follows its campaign's priority; a campaign with `tasks_inherit_priority` hands its priority to tasks that have none of their own (a task's own priority wins). Use `effectivePriority(task, campaign)` (`web/src/lib/priority.ts`) wherever a task's priority matters. A campaign with `tasks_inherit_dates` lets its tasks go without dates: review doesn't ask for them, and they sort by `effectiveDue` (their own due, else the campaign's). Inherited dates are never shown as separate calendar/Home/schedule entries.
+- **Priority inheritance:** a task with `priority_inherit` follows its campaign's priority; a campaign with `tasks_inherit_priority` hands its priority to tasks that have none of their own (a task's own priority wins). Read `effective_priority` wherever a task's priority matters. A campaign with `tasks_inherit_dates` lets its tasks go without dates: review doesn't ask for them, and they sort by `effective_due` (their own due, else the campaign's). Inherited dates are never shown as separate calendar/Home/schedule entries.
 - **Sensitive:** tasks, subtasks (`sensitive` on the checklist item) and work logs can be marked sensitive. Lists blur them with the global `.sensitive` class (`app.css`) until hovered; edit windows show them plainly.
 - **Habits:** belong to a campaign, `per_week` 1–7, with a day-by-day `habit_checks` table.
 - **Counters:** belong to a campaign.
@@ -88,6 +88,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 
 - **The spec comes first.** fastify-openapi-glue builds the routes and Ajv validation from `api/openapi.yaml`. Handlers in `src/app.ts` are keyed by `operationId`. To add an endpoint: spec → handler → service → tests.
 - Nullable fields use `type: [string, 'null']` (with a `format`), not `oneOf` with null, which breaks Ajv coercion.
+- **Derived rules live only on the server** (`src/rules.ts`, unit-tested in `test/rules.test.ts`). Tasks carry `effective_priority`, `effective_due`, `deferred_until` and `needs_action`; campaigns carry `dormant`, `needs_action`, `active_task_count` and `wakes_on`. Clients read these fields and never recompute them, so the Light Phone client gets the same answers.
 - **All business logic is in `src/service.ts`.** Follow its pattern for any write: `transaction()` → `assertVersion` → `diff` → `writeChanges` → `appendEvent` → `touchFront`.
 - **Events table:** append-only (triggers block UPDATE and DELETE). Each event has `seq`, `batch_id` and `source`, the client named by its bearer token. Clients poll `/events?after=seq` for live updates.
 - **IDs are ULIDs made by the client.** Repeating a create with the same id returns 200, not 201, so a retried create is harmless.
