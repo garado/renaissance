@@ -3,12 +3,14 @@
   import ToggleControl from '../components/ToggleControl.svelte'
   import SlipFronts from '../components/SlipFronts.svelte'
   import SlipTimeline from '../components/SlipTimeline.svelte'
+  import SlipCalendar from '../components/SlipCalendar.svelte'
   import { Choice } from '../lib/choice.svelte'
   import { slipstreamState } from '../lib/slipstream.svelte'
 
   const view = new Choice('view.slipstream', [
     { id: 'timeline', label: 'timeline' },
     { id: 'front', label: 'front' },
+    { id: 'calendar', label: 'calendar' },
   ])
 
   $effect(() => {
@@ -20,7 +22,9 @@
 
 <div class="bar">
   <ChoiceControl label="view" choice={view} />
-  <ToggleControl label="show" toggles={[slipstreamState.showNotes]} />
+  {#if view.current !== 'calendar'}
+    <ToggleControl label="show" toggles={[slipstreamState.showNotes]} />
+  {/if}
 </div>
 
 {#if slipstreamState.error}
@@ -34,6 +38,8 @@
   <p class="muted">loading…</p>
 {:else if view.current === 'front'}
   <SlipFronts />
+{:else if view.current === 'calendar'}
+  <SlipCalendar />
 {:else}
   <SlipTimeline />
 {/if}
