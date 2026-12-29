@@ -48,7 +48,7 @@
       logs = []
     }
     try {
-      const res = await call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 1) } } }))
+      const res = await call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 6) } } }))
       events = res.events
     } catch {
       events = []
@@ -100,7 +100,8 @@
     const consider = (due: string | null, scheduled: string | null) => {
       if (overdue && due && isPast(due, day)) return { label: dueText(due, today), late: true, order: `0${sortKey(due)}` }
       if (due && period(due)?.end === day) return { label: 'due', late: false, order: '1' }
-      if (scheduled === day) return { label: 'scheduled', late: false, order: '2' }
+      const sp = scheduled ? period(scheduled) : null
+      if (sp && (sp.precision === 'day' || sp.precision === 'week') && sp.start === day) return { label: 'scheduled', late: false, order: '2' }
       return null
     }
     for (const c of campaigns) {
@@ -155,9 +156,18 @@
   const resume = (r: Recent) => (r.taskId ? timerState.startTask(r.taskId) : timerState.startCampaign(r.campaignId))
 
   const todayItems = $derived(today ? itemsFor(today, true) : [])
-  const tomorrowItems = $derived(today ? itemsFor(addDays(today, 1), false) : [])
   const todayEvents = $derived(today ? eventsOn(today) : [])
-  const tomorrowEvents = $derived(today ? eventsOn(addDays(today, 1)) : [])
+  const weekName = (day: string, n: number) =>
+    n === 1 ? 'Tomorrow' : new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+  const week = $derived(
+    today
+      ? Array.from({ length: 6 }, (_, i) => {
+        const day = addDays(today, i + 1)
+        return { day, name: weekName(day, i + 1), items: itemsFor(day, false), events: eventsOn(day) }
+      }).filter((d) => d.items.length + d.events.length > 0)
+      : [],
+  )
+  const shownAbove = $derived(new Set([...todayItems, ...week.flatMap((d) => d.items)].map((i) => i.key)))
 
   async function tick(t: Task) {
     const status = t.status === 'done' ? 'todo' : 'done'
@@ -184,7 +194,6 @@
 
   type Column = 'week' | 'month' | 'quarter' | 'year' | 'later'
   const COLUMNS: { id: Column; label: string }[] = [
-    { id: 'week', label: 'next 7 days' },
     { id: 'month', label: 'next 30 days' },
     { id: 'quarter', label: 'next 3 months' },
     { id: 'year', label: 'next 12 months' },
@@ -211,7 +220,7 @@
     const place = (item: Item) => {
       const end = period(item.when)?.end
       if (!end) return
-      const col: Column = end <= ends.week ? 'week' : end <= ends.month ? 'month' : end <= ends.quarter ? 'quarter' : end <= ends.year ? 'year' : 'later'
+      const col: Column = end <= ends.month ? 'month' : end <= ends.quarter ? 'quarter' : end <= ends.year ? 'year' : 'later'
       if (col === 'later' && (item.low || end > ends.later)) return
       cols.get(col)!.push(item)
     }
@@ -296,9 +305,15 @@
   {@render dayList(todayItems, todayEvents, today)}
   </section>
 
-  <section aria-label="tomorrow">
-  <h2 class="label">tomorrow</h2>
-  {@render dayList(tomorrowItems, tomorrowEvents, addDays(today, 1))}
+  <section aria-label="this week">
+  <h2 class="label">this week</h2>
+  {#if week.length === 0}
+    <p class="muted empty">No tasks due.</p>
+  {/if}
+  {#each week as d (d.day)}
+    <h3 class="day-name">{d.name}</h3>
+    {@render dayList(d.items, d.events, d.day)}
+  {/each}
   </section>
   </div>
 
@@ -336,7 +351,7 @@
   {#if recent.length > 0}
     <section aria-label="recent">
     <h2 class="label">recent work logs</h2>
-    <ul class="today">
+    <ul class="today recent">
       {#each recent as r (r.key)}
         <li>
           <button class="mark" onclick={() => resume(r)} disabled={running(r) || timerState.busy} aria-label="time {r.name}" {@attach tip(running(r) ? 'running' : 'start timer')}>
@@ -355,7 +370,7 @@
   </div>
 
   <section aria-label="month">
-  <h2 class="label">{monthLabel}</h2>
+  <h2 class="label month-label">{monthLabel}</h2>
   <MonthHeatmap />
   </section>
   </div>
@@ -366,7 +381,7 @@
     {#each COLUMNS as col (col.id)}
       <section class="horizon" aria-label={col.label}>
         <h2 class="label" {@attach tip(col.id === 'later' ? 'excludes low priority items' : undefined)}>{col.label}</h2>
-        {#each timeline.get(col.id) ?? [] as item (item.key)}
+        {#each (timeline.get(col.id) ?? []).filter((i) => !shownAbove.has(i.key)) as item (item.key)}
           <button
             class="focus"
             style:--c={item.color}
@@ -389,11 +404,14 @@
 <style>
   .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 0.25rem; }
   .focus-title.ahead { font-size: 1.75rem; }
+  .month-label { padding-left: 0.75rem; padding-bottom: 0.3rem; }
+  .day-name { font-size: 0.75rem; font-weight: 400; color: var(--muted); margin: 0.6rem 0 0.2rem; }
+  .day-name:first-of-type { margin-top: 0; }
   .home { flex: 1; display: flex; flex-direction: column; }
   .ahead-block { margin-top: auto; min-height: 27rem; }
   .horizons {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.5rem;
   }
   @media (max-width: 60rem) {
@@ -411,7 +429,8 @@
   .empty { font-size: 0.85rem; }
   .now-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+    grid-template-columns: minmax(0, 30rem) minmax(0, 28rem) max-content;
+    justify-content: space-between;
     gap: 1.5rem 3rem;
     margin-bottom: 2rem;
   }
@@ -436,7 +455,8 @@
   .today .name:hover .title { color: var(--muted); }
   .today .name.event { border-left-color: var(--accent); }
   .today .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  .today .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .today .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; text-align: right; }
+  .today.recent { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .today .when.danger { color: var(--danger); }
   .today .done .title { text-decoration: line-through; color: var(--muted); }
   .today .done .mark { color: var(--fg); }
@@ -445,7 +465,7 @@
     margin: -0.5rem 0 0;
     padding: 0;
     display: grid;
-    grid-template-columns: minmax(0, max-content) max-content max-content;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
     align-items: center;
     gap: 0.4rem 1.5rem;
   }
