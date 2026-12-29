@@ -373,7 +373,7 @@ describe('views', () => {
     assert.ok(moved.position > b.position);
   });
 
-  test('slipstream: past events, scheduled tasks and campaign due dates in time order', async () => {
+  test('schedule: past events, scheduled tasks and campaign due dates in time order', async () => {
     const { req, clock, front, campaign, task } = await setup();
     clock.set('2026-12-20T18:00:00.000Z');
     const f = await front();
@@ -383,7 +383,7 @@ describe('views', () => {
     await task({ title: 'unscheduled' });
     await task({ title: 'done', scheduled_on: '2026-12-26', status: 'done' });
 
-    const s = (await req('GET', '/slipstream?from=2026-12-01&to=2027-01-31')).body;
+    const s = (await req('GET', '/schedule?from=2026-12-01&to=2027-01-31')).body;
     assert.equal(s.today, '2026-12-23');
     const summary = s.items.map((i: any) =>
       i.kind === 'event' ? `event:${i.event.entity_type}:${i.event.action}`
@@ -398,14 +398,14 @@ describe('views', () => {
     assert.equal(scheduled.front_id, f.id);
   });
 
-  test('slipstream filters by front and rejects from > to', async () => {
+  test('schedule filters by front and rejects from > to', async () => {
     const { req, front, campaign } = await setup();
     const a = await front('a');
     const b = await front('b');
     await campaign(b.id, { due_on: '2026-12-31' });
-    const s = (await req('GET', `/slipstream?front_id=${a.id}`)).body;
+    const s = (await req('GET', `/schedule?front_id=${a.id}`)).body;
     assert.deepEqual(s.items.map((i: any) => i.kind), ['event']);
-    assert.equal((await req('GET', '/slipstream?from=2027-01-02&to=2027-01-01')).status, 400);
+    assert.equal((await req('GET', '/schedule?from=2027-01-02&to=2027-01-01')).status, 400);
   });
 });
 
@@ -524,19 +524,19 @@ describe('client tokens', () => {
   });
 });
 
-describe('slipstream names', () => {
+describe('schedule names', () => {
   test('events carry the current name of their entity', async () => {
     const { req, task } = await setup();
     const t = await task({ title: 'Old title' });
     await req('PATCH', `/tasks/${t.id}`, { version: 1, title: 'New title', status: 'done' });
-    const s = (await req('GET', '/slipstream')).body;
+    const s = (await req('GET', '/schedule')).body;
     const names = s.items.filter((i: any) => i.kind === 'event').map((i: any) => i.entity_name);
     assert.deepEqual(names, ['New title', 'New title']);
   });
 });
 
 describe('work logs', () => {
-  test('logging work writes one event, touches the front, and shows in slipstream', async () => {
+  test('logging work writes one event, touches the front, and shows in schedule', async () => {
     const { req, clock, eventCount, lastEvent, front, campaign } = await setup();
     const f = await front();
     const c = await campaign(f.id);
@@ -550,7 +550,7 @@ describe('work logs', () => {
     assert.deepEqual([ev.entity_type, ev.action, ev.front_id, ev.campaign_id], ['work_log', 'created', f.id, c.id]);
     assert.equal((await req('GET', `/fronts/${f.id}`)).body.last_touched_at, '2026-12-23T19:00:00.000Z');
 
-    const s = (await req('GET', '/slipstream')).body;
+    const s = (await req('GET', '/schedule')).body;
     const log = s.items.find((i: any) => i.kind === 'work_log');
     assert.deepEqual([log.on, log.campaign_name, log.front_id, log.work_log.minutes], ['2026-12-23', 'World War I', f.id, 90]);
     const logEvent = s.items.find((i: any) => i.kind === 'event' && i.event.entity_type === 'work_log');
@@ -590,7 +590,7 @@ describe('work logs', () => {
     assert.ok(deleted.deleted_at);
     assert.equal((await lastEvent()).action, 'deleted');
     assert.deepEqual((await req('GET', '/work-logs')).body, []);
-    const kinds = (await req('GET', '/slipstream')).body.items.map((i: any) => i.kind);
+    const kinds = (await req('GET', '/schedule')).body.items.map((i: any) => i.kind);
     assert.ok(!kinds.includes('work_log'));
     assert.equal((await req('PATCH', `/work-logs/${w.id}`, { version: 1, note: 'stale' })).status, 409);
   });
@@ -681,7 +681,7 @@ describe('timer on a task', () => {
     const { stopped } = (await req('POST', '/timer/stop')).body;
     assert.equal(stopped.task_title, 'Read ch. 4');
     assert.equal((await req('GET', '/work-logs')).body[0].task_title, 'Read ch. 4');
-    const s = (await req('GET', '/slipstream')).body.items.find((i: any) => i.kind === 'work_log');
+    const s = (await req('GET', '/schedule')).body.items.find((i: any) => i.kind === 'work_log');
     assert.equal(s.work_log.task_title, 'Read ch. 4');
   });
 
@@ -721,7 +721,7 @@ describe('deleting', () => {
     assert.equal((await lastEvent()).action, 'deleted');
     assert.deepEqual((await req('GET', '/tasks')).body, []);
     assert.deepEqual((await req('GET', '/board?include_done=true')).body.campaigns[0].tasks, []);
-    const s = (await req('GET', '/slipstream')).body.items;
+    const s = (await req('GET', '/schedule')).body.items;
     assert.ok(!s.some((i: any) => i.kind === 'event' && i.event.entity_id === t.id), 'no events about it');
 
     const back = (await req('PATCH', `/tasks/${t.id}`, { version: del.version, deleted: false })).body;
@@ -894,12 +894,12 @@ describe('fuzzy dates', () => {
     assert.equal((await req('POST', '/tasks', { title: 'x', due_on: 'april' })).status, 400);
   });
 
-  test('slipstream puts fuzzy scheduled dates on their first day, fuzzy due on their last', async () => {
+  test('schedule puts fuzzy scheduled dates on their first day, fuzzy due on their last', async () => {
     const { req, front, campaign, task } = await setup();
     const f = await front();
     await task({ title: 'December thing', scheduled_on: '2026-12' });
     await campaign(f.id, { name: 'Year end', due_on: '2026-W52' });
-    const items = (await req('GET', '/slipstream?from=2026-11-25&to=2027-01-10')).body.items;
+    const items = (await req('GET', '/schedule?from=2026-11-25&to=2027-01-10')).body.items;
     assert.equal(items.find((i: any) => i.kind === 'scheduled_task').on, '2026-12-01');
     assert.equal(items.find((i: any) => i.kind === 'campaign_due').on, '2026-12-27');
   });

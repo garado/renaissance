@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
   import { addDays, formatDuration, localDateOf } from '../lib/dates'
-  import { pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
+  import { pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
   import WorkLogModal from './WorkLogModal.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
@@ -21,13 +21,13 @@
 
   const weeks = $derived.by(() => {
     const out: string[] = []
-    const { from, today } = slipstreamState
+    const { from, today } = scheduleState
     if (!from || !today) return out
     for (let w = weekOf(today); w >= weekOf(from); w = addDays(w, -7)) out.push(w)
     return out
   })
 
-  const byDay = $derived(pastEntries(slipstreamState.items, localDateOf, { notes: slipstreamState.showNotes.on }))
+  const byDay = $derived(pastEntries(scheduleState.items, localDateOf, { notes: scheduleState.showNotes.on }))
 
   const key = (week: string, frontId: string | null) => `${week}|${frontId ?? ''}`
 
@@ -38,10 +38,10 @@
       if (!out.has(k)) out.set(k, { minutes: 0, campaigns: [], finished: 0, entries: [] })
       return out.get(k)!
     }
-    for (const item of slipstreamState.items) {
+    for (const item of scheduleState.items) {
       if (item.kind !== 'work_log') continue
       const w = item.work_log
-      if (!slipstreamState.showNotes.on && w.minutes === null && !(w.started_at && !w.ended_at)) continue
+      if (!scheduleState.showNotes.on && w.minutes === null && !(w.started_at && !w.ended_at)) continue
       const c = cell(weekOf(item.on), item.front_id)
       if (!c.campaigns.includes(item.campaign_name)) c.campaigns.push(item.campaign_name)
     }
@@ -60,7 +60,7 @@
   const most = $derived(Math.max(1, ...[...cells.values()].map((c) => c.minutes)))
 
   const columns = $derived.by(() => {
-    const list = slipstreamState.fronts.map((f) => ({ id: f.id as string | null, name: f.name, color: f.color }))
+    const list = scheduleState.fronts.map((f) => ({ id: f.id as string | null, name: f.name, color: f.color }))
     if ([...cells.keys()].some((k) => k.endsWith('|'))) list.push({ id: null, name: 'no front', color: 'var(--border-strong)' })
     return list
   })
@@ -75,7 +75,7 @@
   })
 
   const logs = $derived(new Map<string, WorkLog>(
-    slipstreamState.items.flatMap((i) => (i.kind === 'work_log' ? [[`w:${i.work_log.id}`, i.work_log as WorkLog] as [string, WorkLog]] : [])),
+    scheduleState.items.flatMap((i) => (i.kind === 'work_log' ? [[`w:${i.work_log.id}`, i.work_log as WorkLog] as [string, WorkLog]] : [])),
   ))
 
   const short = (date: string, withMonth = true) =>
@@ -84,7 +84,7 @@
       .toLowerCase()
 
   function weekName(monday: string): string {
-    const current = weekOf(slipstreamState.today)
+    const current = weekOf(scheduleState.today)
     if (monday === current) return 'this week'
     if (monday === addDays(current, -7)) return 'last week'
     const sunday = addDays(monday, 6)
@@ -103,7 +103,7 @@
   $effect(() => {
     if (!sentinel) return
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) void slipstreamState.loadPast()
+      if (entries.some((e) => e.isIntersecting)) void scheduleState.loadPast()
     }, { rootMargin: '600px' })
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -120,7 +120,7 @@
   {/each}
 
   {#each weeks as week (week)}
-    <div class={['week', { current: week === weekOf(slipstreamState.today) }]}>{weekName(week)}</div>
+    <div class={['week', { current: week === weekOf(scheduleState.today) }]}>{weekName(week)}</div>
     {#each columns as col (col.id)}
       {#if cells.get(key(week, col.id))}
         <div class="cell">
@@ -164,11 +164,11 @@
 </div>
 
 <div class="more" bind:this={sentinel}>
-  {#if slipstreamState.loadingPast}loading older…{:else}<button class="muted" onclick={() => slipstreamState.loadPast()}>load older</button>{/if}
+  {#if scheduleState.loadingPast}loading older…{:else}<button class="muted" onclick={() => scheduleState.loadPast()}>load older</button>{/if}
 </div>
 
 {#if editing}
-  <WorkLogModal log={editing} onClose={() => (editing = null)} onSaved={() => slipstreamState.reload()} />
+  <WorkLogModal log={editing} onClose={() => (editing = null)} onSaved={() => scheduleState.reload()} />
 {/if}
 
 <style>

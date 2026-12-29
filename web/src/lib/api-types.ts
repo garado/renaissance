@@ -392,7 +392,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/slipstream": {
+    "/schedule": {
         parameters: {
             query?: never;
             header?: never;
@@ -404,7 +404,7 @@ export interface paths {
          *     Items have a `kind`; new kinds will be added over time, so clients should skip
          *     kinds they don't know.
          */
-        get: operations["getSlipstream"];
+        get: operations["getSchedule"];
         put?: never;
         post?: never;
         delete?: never;
@@ -963,8 +963,8 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        SlipstreamItem: components["schemas"]["SlipstreamEvent"] | components["schemas"]["SlipstreamScheduledTask"] | components["schemas"]["SlipstreamCampaignDue"] | components["schemas"]["SlipstreamWorkLog"];
-        SlipstreamEvent: {
+        ScheduleItem: components["schemas"]["ScheduleEvent"] | components["schemas"]["ScheduleTask"] | components["schemas"]["ScheduleCampaignDue"] | components["schemas"]["ScheduleWorkLog"];
+        ScheduleEvent: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -975,7 +975,7 @@ export interface components {
             entity_name: string;
             event: components["schemas"]["Event"];
         };
-        SlipstreamScheduledTask: {
+        ScheduleTask: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -985,7 +985,7 @@ export interface components {
             task: components["schemas"]["Task"];
             front_id: string | null;
         };
-        SlipstreamCampaignDue: {
+        ScheduleCampaignDue: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -994,7 +994,7 @@ export interface components {
             on: components["schemas"]["Date"];
             campaign: components["schemas"]["Campaign"];
         };
-        SlipstreamWorkLog: {
+        ScheduleWorkLog: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1992,7 +1992,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getSlipstream: {
+    getSchedule: {
         parameters: {
             query?: {
                 /** @description Start date (inclusive). Default 30 days ago. */
@@ -2007,7 +2007,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Slipstream */
+            /** @description Schedule */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2018,7 +2018,7 @@ export interface operations {
                         last_seq: number;
                         now: components["schemas"]["Timestamp"];
                         today: components["schemas"]["Date"];
-                        items: components["schemas"]["SlipstreamItem"][];
+                        items: components["schemas"]["ScheduleItem"][];
                     };
                 };
             };

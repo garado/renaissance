@@ -6,8 +6,8 @@ import { errorMessage } from './session.svelte'
 import { Toggle } from './toggle.svelte'
 
 type S = components['schemas']
-export type SlipItem = S['SlipstreamItem']
-export type SlipEvent = S['SlipstreamEvent']
+export type Item = S['ScheduleItem']
+export type EventItem = S['ScheduleEvent']
 
 const CHUNK_DAYS = 30
 
@@ -21,10 +21,10 @@ export interface Entry {
   minutes?: number | null
 }
 
-export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => string, opts: { notes?: boolean } = {}): Map<string, Entry[]> {
+export function pastEntries(items: Item[], dayOf: (timestamp: string) => string, opts: { notes?: boolean } = {}): Map<string, Entry[]> {
   const out = new Map<string, Entry[]>()
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
-  const lastStatus = new Map<string, { day: string; item: SlipEvent; status: string }>()
+  const lastStatus = new Map<string, { day: string; item: EventItem; status: string }>()
 
   for (const item of items) {
     if (item.kind === 'work_log') {
@@ -63,7 +63,7 @@ export function pastEntries(items: SlipItem[], dayOf: (timestamp: string) => str
   return out
 }
 
-export function futureEntries(items: SlipItem[], today: string): Map<string, Entry[]> {
+export function futureEntries(items: Item[], today: string): Map<string, Entry[]> {
   const out = new Map<string, Entry[]>()
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
   for (const item of items) {
@@ -76,9 +76,9 @@ export function futureEntries(items: SlipItem[], today: string): Map<string, Ent
   return out
 }
 
-class SlipstreamState {
-  readonly showNotes = new Toggle('show.slipstream.notes', 'notes')
-  items = $state<SlipItem[]>([])
+class ScheduleState {
+  readonly showNotes = new Toggle('show.schedule.notes', 'notes')
+  items = $state<Item[]>([])
   fronts = $state<Front[]>([])
   from = $state('')
   to = $state('')
@@ -159,7 +159,7 @@ class SlipstreamState {
   }
 
   #fetch(from: string, to: string) {
-    return call(api.GET('/slipstream', { params: { query: { from, to } } }))
+    return call(api.GET('/schedule', { params: { query: { from, to } } }))
   }
 
   #fail(err: unknown): void {
@@ -169,4 +169,4 @@ class SlipstreamState {
   }
 }
 
-export const slipstreamState = new SlipstreamState()
+export const scheduleState = new ScheduleState()

@@ -2,8 +2,8 @@
   import { tick } from 'svelte'
   import { addDays, clockTime, localDateOf } from '../lib/dates'
   import { centreOn, loadAtEdges } from '../lib/edge-scroll'
-  import { futureEntries, pastEntries, slipstreamState, type Entry } from '../lib/slipstream.svelte'
-  import SlipItem from './SlipItem.svelte'
+  import { futureEntries, pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
+  import ScheduleItem from './ScheduleItem.svelte'
 
   type Row =
     | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: string; month: string | null }
@@ -12,9 +12,9 @@
   let scroller = $state<HTMLElement>()
 
   const rows = $derived.by(() => {
-    const { from, to, today, items } = slipstreamState
+    const { from, to, today, items } = scheduleState
     if (!from || !to) return []
-    const past = pastEntries(items, localDateOf, { notes: slipstreamState.showNotes.on })
+    const past = pastEntries(items, localDateOf, { notes: scheduleState.showNotes.on })
     const future = futureEntries(items, today)
     const out: Row[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -38,13 +38,13 @@
   }
 
   function monthLabel(date: string): string | null {
-    if (!date.endsWith('-01') && date !== slipstreamState.from) return null
+    if (!date.endsWith('-01') && date !== scheduleState.from) return null
     return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
 
   let centred = false
   $effect(() => {
-    if (!slipstreamState.loaded || centred) return
+    if (!scheduleState.loaded || centred) return
     centred = true
     void tick().then(() => centreOn(scroller, scroller?.querySelector<HTMLElement>('[data-now]'), 'y'))
   })
@@ -53,16 +53,16 @@
 <div class="timeline" bind:this={scroller} onscroll={() => scroller && loadAtEdges(scroller, 'y')}>
   {#each rows as row (row.key)}
     {#if row.type === 'now'}
-      <div class="now" data-now>now <span class="muted">{slipstreamState.now ? clockTime(slipstreamState.now) : ''}</span></div>
+      <div class="now" data-now>now <span class="muted">{scheduleState.now ? clockTime(scheduleState.now) : ''}</span></div>
     {:else}
       {#if row.month}<div class="month label">{row.month}</div>{/if}
-      <section class={['day', { empty: row.items.length === 0, future: row.date > slipstreamState.today || row.part === 'future' }]}>
-        <span class={['date', { today: row.date === slipstreamState.today && row.part !== 'future' }]}>
-          {#if row.part === 'future'}later today{:else if row.date === slipstreamState.today}today{:else}{row.label}{/if}
+      <section class={['day', { empty: row.items.length === 0, future: row.date > scheduleState.today || row.part === 'future' }]}>
+        <span class={['date', { today: row.date === scheduleState.today && row.part !== 'future' }]}>
+          {#if row.part === 'future'}later today{:else if row.date === scheduleState.today}today{:else}{row.label}{/if}
         </span>
         <div class="items">
           {#each row.items as entry (entry.key)}
-            <SlipItem {entry} />
+            <ScheduleItem {entry} />
           {/each}
         </div>
       </section>

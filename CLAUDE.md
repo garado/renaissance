@@ -20,7 +20,7 @@ Use these words in code, the UI and replies:
 | campaign | project |
 | task | task (a campaign's subtask) |
 | inbox | tasks with no campaign |
-| Slipstream | timeline |
+| schedule | timeline (views: timeline / front / calendar) |
 | work log | "I worked on X on day Y", optional duration, note, and amount toward a counter |
 | habit | something a campaign does N days a week, ticked per day |
 | counter | something a campaign counts toward a target: an amount ("books") or time (minutes of its logs) |
@@ -131,7 +131,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - The `/` separator is used between choices.
 - **Section headers** (fronts lanes, board columns) are a `label (n)` row with a `+` on the right. No "+ add …" rows at the bottom.
 - **Expand/collapse chevrons go to the right of their label.** Children get only a vertical guide line, inset at the ends.
-- **Header:** `fronts campaigns slipstream logs / log work` on the left; timer, search and settings icons on the right.
+- **Header:** `fronts campaigns schedule logs / log work` on the left; timer, search and settings icons on the right.
 - **Edit windows have two columns.** The right one is `view a (n) / b (n) / …` with a `+`. It scrolls on its own, sized by the left column.
 
 ## Checking UI changes

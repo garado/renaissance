@@ -6,7 +6,7 @@
   import Home from './views/Home.svelte'
   import Fronts from './views/Fronts.svelte'
   import Logs from './views/Logs.svelte'
-  import Slipstream from './views/Slipstream.svelte'
+  import Schedule from './views/Schedule.svelte'
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
   import Tooltip from './components/Tooltip.svelte'
@@ -14,7 +14,7 @@
   import TimerBadge from './components/TimerBadge.svelte'
   import { timerState } from './lib/timer.svelte'
   import { frontsState } from './lib/fronts.svelte'
-  import { slipstreamState } from './lib/slipstream.svelte'
+  import { scheduleState } from './lib/schedule.svelte'
   import { workLogsState } from './lib/worklogs.svelte'
   import Palette, { type Command, type Picked } from './components/Palette.svelte'
   import CampaignModal from './components/CampaignModal.svelte'
@@ -30,11 +30,16 @@
   import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon'
   import Settings from './views/Settings.svelte'
 
-  const routes = ['fronts', 'campaigns', 'slipstream', 'logs'] as const
+  const routes = ['fronts', 'campaigns', 'schedule', 'logs'] as const
   type Route = (typeof routes)[number] | 'home' | 'settings'
 
   const parse = (): Route => {
     const r = location.hash.replace(/^#\/?/, '')
+    // old name
+    if (r === 'slipstream') {
+      history.replaceState(null, '', '#/schedule')
+      return 'schedule'
+    }
     return [...routes, 'settings'].includes(r) ? (r as Route) : 'home'
   }
 
@@ -75,7 +80,7 @@
   })
 
   function afterLog() {
-    if (slipstreamState.loaded) void slipstreamState.reload()
+    if (scheduleState.loaded) void scheduleState.reload()
     if (frontsState.loaded) void frontsState.load()
     if (workLogsState.loaded) void workLogsState.reload()
   }
@@ -145,8 +150,8 @@
         <Campaigns />
       {:else if route === 'fronts'}
         <Fronts />
-      {:else if route === 'slipstream'}
-        <Slipstream />
+      {:else if route === 'schedule'}
+        <Schedule />
       {:else if route === 'logs'}
         <Logs />
       {:else}

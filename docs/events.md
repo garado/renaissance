@@ -28,4 +28,4 @@ A PATCH that changes nothing writes no event and doesn't change the version.
 
 ## Not in this table
 
-Activity from outside this system (for example from the data aggregator) will get its own table. `events` stays an exact record of changes made here. Slipstream reads from both.
+Activity from outside this system (for example from the data aggregator) will get its own table. `events` stays an exact record of changes made here. The schedule reads from both.

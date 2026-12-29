@@ -87,7 +87,7 @@ export async function buildApp(opts: AppOptions) {
       service.updateTask((req.params as Id).id, req.body as Body<'updateTask'>, ctx(req)),
 
     getBoard: async (req: Req) => service.board(req.query as Query<'getBoard'>),
-    getSlipstream: async (req: Req) => service.slipstream(req.query as Query<'getSlipstream'>),
+    getSchedule: async (req: Req) => service.schedule(req.query as Query<'getSchedule'>),
     listEvents: async (req: Req) => service.listEvents(req.query as Query<'listEvents'>),
     getTimer: async () => ({ running: service.getTimer(), resumable: service.resumable() }),
     resumeTimer: async (req: Req) => service.resumeTimer(ctx(req)),

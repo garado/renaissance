@@ -631,9 +631,9 @@ paths:
                               items: { $ref: '#/components/schemas/Task' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
-  /slipstream:
+  /schedule:
     get:
-      operationId: getSlipstream
+      operationId: getSchedule
       tags: [views]
       description: |
         Past events, plus scheduled tasks and campaign due dates in one time-ordered list, split at `now`.
@@ -653,7 +653,7 @@ paths:
           schema: { $ref: '#/components/schemas/Ulid' }
       responses:
         '200':
-          description: Slipstream
+          description: Schedule
           content:
             application/json:
               schema:
@@ -667,7 +667,7 @@ paths:
                   today: { $ref: '#/components/schemas/Date' }
                   items:
                     type: array
-                    items: { $ref: '#/components/schemas/SlipstreamItem' }
+                    items: { $ref: '#/components/schemas/ScheduleItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
@@ -1489,20 +1489,20 @@ components:
           type: object
           additionalProperties: true
 
-    SlipstreamItem:
+    ScheduleItem:
       oneOf:
-        - $ref: '#/components/schemas/SlipstreamEvent'
-        - $ref: '#/components/schemas/SlipstreamScheduledTask'
-        - $ref: '#/components/schemas/SlipstreamCampaignDue'
-        - $ref: '#/components/schemas/SlipstreamWorkLog'
+        - $ref: '#/components/schemas/ScheduleEvent'
+        - $ref: '#/components/schemas/ScheduleTask'
+        - $ref: '#/components/schemas/ScheduleCampaignDue'
+        - $ref: '#/components/schemas/ScheduleWorkLog'
       discriminator:
         propertyName: kind
         mapping:
-          event: '#/components/schemas/SlipstreamEvent'
-          scheduled_task: '#/components/schemas/SlipstreamScheduledTask'
-          campaign_due: '#/components/schemas/SlipstreamCampaignDue'
-          work_log: '#/components/schemas/SlipstreamWorkLog'
-    SlipstreamEvent:
+          event: '#/components/schemas/ScheduleEvent'
+          scheduled_task: '#/components/schemas/ScheduleTask'
+          campaign_due: '#/components/schemas/ScheduleCampaignDue'
+          work_log: '#/components/schemas/ScheduleWorkLog'
+    ScheduleEvent:
       type: object
       required: [kind, at, event, entity_name]
       properties:
@@ -1512,7 +1512,7 @@ components:
           description: Current title or name of the entity (events only store what changed).
           type: string
         event: { $ref: '#/components/schemas/Event' }
-    SlipstreamScheduledTask:
+    ScheduleTask:
       type: object
       required: [kind, on, task, front_id]
       properties:
@@ -1522,14 +1522,14 @@ components:
         front_id:
           type: [string, 'null']
           pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
-    SlipstreamCampaignDue:
+    ScheduleCampaignDue:
       type: object
       required: [kind, on, campaign]
       properties:
         kind: { type: string, const: campaign_due }
         'on': { $ref: '#/components/schemas/Date' }
         campaign: { $ref: '#/components/schemas/Campaign' }
-    SlipstreamWorkLog:
+    ScheduleWorkLog:
       type: object
       required: [kind, on, work_log, campaign_name, front_id]
       properties:

@@ -15,7 +15,7 @@ export type Event = S['Event'];
 export type WorkLog = S['WorkLog'];
 export type CampaignGroup = S['CampaignGroup'];
 export type Timer = NonNullable<S['Timer']>;
-export type SlipstreamItem = S['SlipstreamItem'];
+export type ScheduleItem = S['ScheduleItem'];
 export type Settings = S['Settings'];
 export type Client = S['Client'];
 export type Habit = S['Habit'];
@@ -1078,7 +1078,7 @@ export class Service {
     };
   }
 
-  slipstream(q: Query<'getSlipstream'> = {}) {
+  schedule(q: Query<'getSchedule'> = {}) {
     const today = this.today();
     const from = q.from ?? addDays(today, -30);
     const to = q.to ?? addDays(today, 30);
@@ -1089,7 +1089,7 @@ export class Service {
     const front = q.front_id ? 'AND front_id = ?' : '';
     const frontArgs = q.front_id ? [q.front_id] : [];
 
-    type Keyed = { key: string; item: SlipstreamItem };
+    type Keyed = { key: string; item: ScheduleItem };
     const items: Keyed[] = [];
 
     const events = this.queryEvents(

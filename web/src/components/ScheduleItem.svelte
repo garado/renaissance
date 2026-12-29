@@ -4,11 +4,11 @@
   import ClockIcon from 'phosphor-svelte/lib/ClockIcon'
   import FlagIcon from 'phosphor-svelte/lib/FlagIcon'
   import SealCheckIcon from 'phosphor-svelte/lib/SealCheckIcon'
-  import { slipstreamState, type Entry } from '../lib/slipstream.svelte'
+  import { scheduleState, type Entry } from '../lib/schedule.svelte'
 
   let { entry }: { entry: Entry } = $props()
 
-  const color = $derived(slipstreamState.front(entry.frontId)?.color ?? 'var(--border-strong)')
+  const color = $derived(scheduleState.front(entry.frontId)?.color ?? 'var(--border-strong)')
 </script>
 
 <div class={['item', { faded: entry.faded }]} style:--c={color}>

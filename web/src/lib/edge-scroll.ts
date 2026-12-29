@@ -1,23 +1,23 @@
 import { tick } from 'svelte'
-import { slipstreamState } from './slipstream.svelte'
+import { scheduleState } from './schedule.svelte'
 
 const EDGE_PX = 600
 
 export type Axis = 'x' | 'y'
 
 export async function loadAtEdges(el: HTMLElement, axis: Axis, opts: { future?: boolean } = {}): Promise<void> {
-  if (!slipstreamState.loaded) return
+  if (!scheduleState.loaded) return
   const pos = axis === 'y' ? el.scrollTop : el.scrollLeft
   const size = axis === 'y' ? el.scrollHeight : el.scrollWidth
   const visible = axis === 'y' ? el.clientHeight : el.clientWidth
-  if (pos < EDGE_PX && !slipstreamState.loadingPast) {
+  if (pos < EDGE_PX && !scheduleState.loadingPast) {
     const fromEnd = size - pos
-    await slipstreamState.loadPast()
+    await scheduleState.loadPast()
     await tick()
     if (axis === 'y') el.scrollTop = el.scrollHeight - fromEnd
     else el.scrollLeft = el.scrollWidth - fromEnd
   } else if (opts.future !== false && pos + visible > size - EDGE_PX) {
-    await slipstreamState.loadFuture()
+    await scheduleState.loadFuture()
   }
 }
 
