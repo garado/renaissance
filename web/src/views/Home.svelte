@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api, call, type Campaign, type Front, type Task } from '../lib/api'
+  import { api, call, type Campaign, type Task } from '../lib/api'
+  import { store } from '../lib/store.svelte'
   import { addDays, clockTime, dueText, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
   import { compactDate, period, sortKey } from '../lib/fuzzy'
@@ -20,9 +21,9 @@
   import { daysOf, type CalendarEvent } from '../lib/calendar-events.svelte'
 
   let today = $state('')
-  let fronts = $state<Front[]>([])
-  let campaigns = $state<Campaign[]>([])
-  let tasks = $state<Task[]>([])
+  const fronts = $derived(store.fronts)
+  const campaigns = $derived(store.campaigns)
+  const tasks = $derived(store.tasks)
   let events = $state<CalendarEvent[]>([])
   let logs = $state<WorkLog[]>([])
   let loaded = $state(false)
@@ -32,11 +33,9 @@
     try {
       const health = await call(api.GET('/health'))
       today = health.today
-      ;[fronts, campaigns, tasks] = await Promise.all([
-        call(api.GET('/fronts')),
-        call(api.GET('/campaigns')),
-        call(api.GET('/tasks')),
-      ])
+      if (store.loaded) await store.sync()
+      else await store.load()
+      if (store.error) throw new Error(store.error)
       loaded = true
       error = null
     } catch (err) {
@@ -173,7 +172,8 @@
     const status = t.status === 'done' ? 'todo' : 'done'
     try {
       const updated = await call(api.PATCH('/tasks/{id}', { params: { path: { id: t.id } }, body: { version: t.version, status } }))
-      tasks = tasks.map((x) => (x.id === t.id ? updated : x))
+      store.putTask(updated)
+      void store.sync()
       tickedHere = new Set(tickedHere).add(t.id)
       error = null
     } catch (err) {
@@ -186,9 +186,9 @@
   const habitDays = lastDays(habitToday)
 
   function replaceHabit(h: Habit) {
-    campaigns = campaigns.map((c) =>
-      c.id === h.campaign_id ? { ...c, habits: c.habits.map((x) => (x.id === h.id ? h : x)) } : c,
-    )
+    const c = store.campaign(h.campaign_id)
+    if (c) store.putCampaign({ ...c, habits: c.habits.map((x) => (x.id === h.id ? h : x)) })
+    void store.sync()
     error = null
   }
 

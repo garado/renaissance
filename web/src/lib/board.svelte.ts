@@ -1,6 +1,6 @@
 import { api, call, type Board, type Campaign, type Front, type Task, type TaskPatch } from './api'
 import type { CampaignEditor } from './campaign-editor'
-import { Live } from './live'
+import { store } from './store.svelte'
 import { Toggle } from './toggle.svelte'
 import { groupsState } from './groups.svelte'
 import { positionAt } from './positions'
@@ -11,26 +11,43 @@ export type ColumnId = string | null
 
 type Changes = Omit<TaskPatch, 'version'>
 
+const byPosition = (a: { position: number; created_at: string }, b: { position: number; created_at: string }) =>
+  a.position - b.position || a.created_at.localeCompare(b.created_at)
+
 class BoardState implements CampaignEditor {
-  board = $state<Board | null>(null)
-  fronts = $state<Front[]>([])
-  campaigns = $state<Campaign[]>([])
-  readonly showDone = new Toggle('filter.campaigns.done', 'done', { onChange: () => void this.load() })
+  readonly showDone = new Toggle('filter.campaigns.done', 'done')
   get includeDone(): boolean {
     return this.showDone.on
   }
+  get fronts(): Front[] {
+    return store.fronts
+  }
+  get campaigns(): Campaign[] {
+    return store.campaigns
+  }
+  // the active campaigns with their shown tasks, derived from the shared store
+  board = $derived.by((): Board | null => {
+    if (!store.loaded) return null
+    const shown = (t: Task) => t.status !== 'dropped' && (t.status !== 'done' || this.includeDone)
+    return {
+      last_seq: store.seq,
+      inbox: store.tasks.filter((t) => t.campaign_id === null && shown(t)).sort(byPosition),
+      campaigns: store.campaigns
+        .filter((c) => c.status === 'active')
+        .sort(byPosition)
+        .map((c) => ({ ...c, tasks: store.tasks.filter((t) => t.campaign_id === c.id && shown(t)).sort(byPosition) })),
+    }
+  })
   error = $state<string | null>(null)
 
   dragging = $state<Task | null>(null)
   dropColumn = $state<ColumnId | undefined>(undefined)
   dropIndex = $state(0)
 
-  #loading = false
-  #reloadQueued = false
-  readonly live = new Live(() => this.load(), () => this.dragging !== null || this.#loading || !this.board)
+  readonly live = { start: () => store.start(), stop: () => {} }
 
   front(id: string | null | undefined): Front | undefined {
-    return this.fronts.find((f) => f.id === id)
+    return store.front(id)
   }
 
   frontName(id: string | null | undefined): string {
@@ -44,37 +61,15 @@ class BoardState implements CampaignEditor {
   }
 
   async load(): Promise<void> {
-    if (this.#loading) {
-      this.#reloadQueued = true
-      return
-    }
-    this.#loading = true
-    try {
-      const [board, fronts, campaigns] = await Promise.all([
-        call(api.GET('/board', { params: { query: { include_done: this.includeDone } } })),
-        call(api.GET('/fronts')),
-        call(api.GET('/campaigns')),
-        groupsState.load(),
-      ])
-      this.board = board
-      this.fronts = fronts
-      this.campaigns = campaigns
-      this.live.seq = board.last_seq
-    } catch (err) {
-      this.#fail(err)
-    } finally {
-      this.#loading = false
-    }
-    if (this.#reloadQueued) {
-      this.#reloadQueued = false
-      await this.load()
-    }
+    await Promise.all([store.loaded ? store.sync() : store.load(), groupsState.load()])
+    if (store.error) this.#fail(new Error(store.error))
   }
 
   async createTask(column: ColumnId, title: string): Promise<boolean> {
     try {
       const task = await call(api.POST('/tasks', { body: { id: ulid(), title, campaign_id: column } }))
-      this.#put(task)
+      store.putTask(task)
+      void store.sync()
       this.error = null
       return true
     } catch (err) {
@@ -84,7 +79,7 @@ class BoardState implements CampaignEditor {
   }
 
   findCampaign(id: string): Campaign | undefined {
-    return this.campaigns.find((c) => c.id === id)
+    return store.campaign(id)
   }
 
   async updateCampaign(
@@ -96,19 +91,19 @@ class BoardState implements CampaignEditor {
         params: { path: { id: campaign.id } },
         body: { version: campaign.version, ...changes },
       }))
+      store.putCampaign(updated)
       this.error = null
-      await this.load()
+      void store.sync()
       return updated
     } catch (err) {
       if (isConflict(err)) this.error = 'That campaign changed somewhere else. Showing the latest version.'
       else this.#fail(err)
-      await this.load()
+      await store.load()
     }
   }
 
   findTask(id: string): Task | undefined {
-    if (!this.board) return undefined
-    return [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)].flat().find((t) => t.id === id)
+    return store.task(id)
   }
 
   async updateTask(task: Task, changes: Changes): Promise<Task | undefined> {
@@ -117,9 +112,9 @@ class BoardState implements CampaignEditor {
         params: { path: { id: task.id } },
         body: { version: task.version, ...changes },
       }))
-      this.#put(updated)
+      store.putTask(updated)
       this.error = null
-      for (const id of new Set([task.campaign_id, updated.campaign_id])) if (id) void this.#refreshCampaign(id)
+      void store.sync()
       return updated
     } catch (err) {
       if (isConflict(err)) {
@@ -127,7 +122,7 @@ class BoardState implements CampaignEditor {
       } else {
         this.#fail(err)
       }
-      await this.load()
+      await store.load()
     }
   }
 
@@ -142,40 +137,13 @@ class BoardState implements CampaignEditor {
     const changes: Changes = { position }
     if (task.campaign_id !== column) changes.campaign_id = column
     if (position === task.position && changes.campaign_id === undefined) return
-    this.#put({ ...task, ...changes } as Task)
+    store.putTask({ ...task, ...changes } as Task)
     await this.updateTask(task, changes)
-  }
-
-  async #refreshCampaign(id: string): Promise<void> {
-    try {
-      const fresh = await call(api.GET('/campaigns/{id}', { params: { path: { id } } }))
-      const at = this.board?.campaigns.findIndex((c) => c.id === id) ?? -1
-      if (this.board && at !== -1) this.board.campaigns[at] = { ...fresh, tasks: this.board.campaigns[at].tasks }
-    } catch {
-      // the next full load catches up
-    }
-  }
-
-  #put(task: Task): void {
-    if (!this.board) return
-    for (const list of [this.board.inbox, ...this.board.campaigns.map((c) => c.tasks)]) {
-      const i = list.findIndex((t) => t.id === task.id)
-      if (i !== -1) list.splice(i, 1)
-    }
-    const hidden = task.deleted_at !== null || task.status === 'dropped' || (task.status === 'done' && !this.includeDone)
-    if (hidden) return
-    const list = task.campaign_id === null
-      ? this.board.inbox
-      : this.board.campaigns.find((c) => c.id === task.campaign_id)?.tasks
-    if (!list) return
-    const at = list.findIndex((t) => t.position > task.position)
-    list.splice(at === -1 ? list.length : at, 0, task)
   }
 
   #fail(err: unknown): void {
     const message = errorMessage(err)
-    if (message === null) this.live.stop()
-    else this.error = message
+    if (message !== null) this.error = message
   }
 }
 

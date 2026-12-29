@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getToken, setToken } from './lib/api'
+  import { store } from './lib/store.svelte'
   import { session } from './lib/session.svelte'
   import { currentTheme, setTheme } from './lib/theme'
   import Campaigns from './views/Campaigns.svelte'
@@ -137,7 +138,12 @@
     if (!hasToken) return
     void timerState.load()
     timerState.live.start()
-    return () => timerState.live.stop()
+    void store.load()
+    store.start()
+    return () => {
+      timerState.live.stop()
+      store.stop()
+    }
   })
 
   $effect(() => {

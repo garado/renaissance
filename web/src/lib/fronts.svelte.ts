@@ -1,6 +1,6 @@
 import type { components } from './api-types'
 import { api, call, type Campaign, type Front } from './api'
-import { Live } from './live'
+import { store } from './store.svelte'
 import { groupsState } from './groups.svelte'
 import { Toggle } from './toggle.svelte'
 import { positionAt } from './positions'
@@ -28,25 +28,29 @@ class FrontsState {
   laneShown(status: Lane): boolean {
     return status === 'active' || this.showLane[status].on
   }
-  fronts = $state<Front[]>([])
-  campaigns = $state<Campaign[]>([])
-  loaded = $state(false)
+  get fronts(): Front[] {
+    return store.fronts
+  }
+  get campaigns(): Campaign[] {
+    return store.campaigns
+  }
+  get loaded(): boolean {
+    return store.loaded
+  }
   error = $state<string | null>(null)
 
   dragging = $state<Campaign | null>(null)
   dropLane = $state<string | undefined>(undefined)
   dropIndex = $state(0)
 
-  #loading = false
-  #reloadQueued = false
-  readonly live = new Live(() => this.load(), () => this.dragging !== null || this.#loading)
+  readonly live = { start: () => store.start(), stop: () => {} }
 
   front(id: string | null | undefined): Front | undefined {
-    return this.fronts.find((f) => f.id === id)
+    return store.front(id)
   }
 
   findCampaign(id: string): Campaign | undefined {
-    return this.campaigns.find((c) => c.id === id)
+    return store.campaign(id)
   }
 
   lane(frontId: string, status: Lane): Campaign[] {
@@ -57,39 +61,16 @@ class FrontsState {
   }
 
   async load(): Promise<void> {
-    if (this.#loading) {
-      this.#reloadQueued = true
-      return
-    }
-    this.#loading = true
-    try {
-      // sync first so nothing in between is missed
-      await this.live.sync()
-      const [fronts, campaigns] = await Promise.all([
-        call(api.GET('/fronts')),
-        call(api.GET('/campaigns')),
-        groupsState.load(),
-      ])
-      this.fronts = fronts
-      this.campaigns = campaigns
-      this.loaded = true
-    } catch (err) {
-      this.#fail(err)
-    } finally {
-      this.#loading = false
-    }
-    if (this.#reloadQueued) {
-      this.#reloadQueued = false
-      await this.load()
-    }
+    await Promise.all([store.loaded ? store.sync() : store.load(), groupsState.load()])
+    if (store.error) this.#fail(new Error(store.error))
   }
 
   async createCampaign(frontId: string, status: Lane, name: string): Promise<boolean> {
     try {
       const campaign = await call(api.POST('/campaigns', { body: { id: ulid(), front_id: frontId, status, name } }))
-      this.campaigns.push(campaign)
+      store.putCampaign(campaign)
       this.error = null
-      void this.#refreshFronts()
+      void store.sync()
       return true
     } catch (err) {
       this.#fail(err)
@@ -103,14 +84,14 @@ class FrontsState {
         params: { path: { id: campaign.id } },
         body: { version: campaign.version, ...changes },
       }))
-      this.#putCampaign(updated)
+      store.putCampaign(updated)
       this.error = null
-      void this.#refreshFronts()
+      void store.sync()
       return updated
     } catch (err) {
       if (isConflict(err)) this.error = 'That campaign changed somewhere else. Showing the latest version.'
       else this.#fail(err)
-      await this.load()
+      await store.load()
     }
   }
 
@@ -124,7 +105,7 @@ class FrontsState {
     if (status !== campaign.status) changes.status = status
     if (frontId !== campaign.front_id) changes.front_id = frontId
     if (Object.keys(changes).length === 0) return
-    this.#putCampaign({ ...campaign, ...changes } as Campaign)
+    store.putCampaign({ ...campaign, ...changes } as Campaign)
     await this.updateCampaign(campaign, changes)
   }
 
@@ -132,7 +113,7 @@ class FrontsState {
     const slug = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'front'
     try {
       const front = await call(api.POST('/fronts', { body: { id: ulid(), slug, name } }))
-      this.fronts = [...this.fronts, front]
+      store.putFront(front)
       this.error = null
       return true
     } catch (err) {
@@ -147,34 +128,19 @@ class FrontsState {
         params: { path: { id: front.id } },
         body: { version: front.version, ...changes },
       }))
-      const i = this.fronts.findIndex((f) => f.id === updated.id)
-      if (i !== -1) this.fronts[i] = updated
+      store.putFront(updated)
       this.error = null
       return updated
     } catch (err) {
       if (isConflict(err)) this.error = 'That front changed somewhere else. Showing the latest version.'
       else this.#fail(err)
-      await this.load()
-    }
-  }
-
-  #putCampaign(campaign: Campaign): void {
-    const i = this.campaigns.findIndex((c) => c.id === campaign.id)
-    if (i === -1) this.campaigns.push(campaign)
-    else this.campaigns[i] = campaign
-  }
-
-  async #refreshFronts(): Promise<void> {
-    try {
-      this.fronts = await call(api.GET('/fronts'))
-    } catch {
+      await store.load()
     }
   }
 
   #fail(err: unknown): void {
     const message = errorMessage(err)
-    if (message === null) this.live.stop()
-    else this.error = message
+    if (message !== null) this.error = message
   }
 }
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import { store } from '../lib/store.svelte'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
-  import { api, call, type Campaign, type Front, type Task } from '../lib/api'
+  import type { Campaign, Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { Choice, usePageView } from '../lib/choice.svelte'
   import { Collapsed } from '../lib/collapsed.svelte'
@@ -9,7 +10,6 @@
   import { modals } from '../lib/modals.svelte'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { priorityRank, type Priority } from '../lib/priority'
-  import { errorMessage } from '../lib/session.svelte'
   import { SheetSort, type SortKey } from '../lib/sheet.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
   import DateCell from '../components/DateCell.svelte'
@@ -19,35 +19,14 @@
   const view = new Choice('view.review', [{ id: 'action', label: 'needs action' }])
   usePageView(view)
 
-  let fronts = $state<Front[]>([])
-  let campaigns = $state<Campaign[]>([])
-  let tasks = $state<Task[]>([])
-  let loaded = $state(false)
+  const fronts = $derived(store.fronts)
+  const campaigns = $derived(store.campaigns)
+  const tasks = $derived(store.tasks)
+  const loaded = $derived(store.loaded)
   let error = $state<string | null>(null)
 
-  async function load() {
-    try {
-      ;[fronts, campaigns, tasks] = await Promise.all([
-        call(api.GET('/fronts')),
-        call(api.GET('/campaigns')),
-        call(api.GET('/tasks')),
-      ])
-      loaded = true
-      error = null
-    } catch (err) {
-      error = errorMessage(err)
-    }
-  }
-
   $effect(() => {
-    void load()
-  })
-
-  let wasOpen = false
-  $effect(() => {
-    const open = modals.current !== null
-    if (wasOpen && !open) void load()
-    wasOpen = open
+    void (store.loaded ? store.sync() : store.load()).then(() => (error = store.error))
   })
 
   type Dated = { priority: Priority | null; scheduled_on: string | null; due_on: string | null }
@@ -83,14 +62,12 @@
 
   async function setTask(t: Task, changes: Partial<Dated> & { priority_inherit?: boolean }) {
     const updated = await boardState.updateTask(t, changes)
-    if (updated) tasks = tasks.map((x) => (x.id === updated.id ? updated : x))
-    else error = boardState.error
+    if (!updated) error = boardState.error
   }
 
   async function setCampaign(c: Campaign, changes: Partial<Dated>) {
     const updated = await boardState.updateCampaign(c, changes)
-    if (updated) campaigns = campaigns.map((x) => (x.id === updated.id ? updated : x))
-    else error = boardState.error
+    if (!updated) error = boardState.error
   }
 
   const allKeys = $derived([...groups.fronts.map((g) => g.front.id), 'inbox'])

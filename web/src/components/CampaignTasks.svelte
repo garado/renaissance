@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import { store } from '../lib/store.svelte'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
@@ -9,10 +10,9 @@
   import { dueText, isPast, shortDate } from '../lib/dates'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
-  import { api, call, type Task } from '../lib/api'
+  import type { Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { byStatusDuePriorityName } from '../lib/priority'
-  import { errorMessage } from '../lib/session.svelte'
 
   let { campaignId, onOpen, version = 0, adding = $bindable(false), count = $bindable() }: {
     count?: number
@@ -22,29 +22,19 @@
     version?: number
   } = $props()
 
-  let tasks = $state<Task[] | null>(null)
+  const tasks = $derived(store.loaded ? store.tasks.filter((t) => t.campaign_id === campaignId && t.status !== 'dropped') : null)
   let error = $state<string | null>(null)
   let draft = $state('')
 
-  async function load() {
-    try {
-      const all = await call(api.GET('/tasks', { params: { query: { campaign_id: campaignId } } }))
-      tasks = all.filter((t) => t.status !== 'dropped')
-    } catch (err) {
-      error = errorMessage(err)
-    }
-  }
-
   $effect(() => {
     void version
-    void load()
+    void (store.loaded ? store.sync() : store.load())
   })
 
   const next = { todo: 'started', started: 'done', done: 'todo', dropped: 'todo' } as const
 
   async function cycle(t: Task) {
-    if (await boardState.updateTask(t, { status: next[t.status] })) await load()
-    else error = boardState.error
+    if (!(await boardState.updateTask(t, { status: next[t.status] }))) error = boardState.error
   }
 
   async function add(e: KeyboardEvent) {
@@ -53,8 +43,7 @@
     const text = draft.trim()
     if (!text) return
     draft = ''
-    if (await boardState.createTask(campaignId, text)) await load()
-    else {
+    if (!(await boardState.createTask(campaignId, text))) {
       draft = text
       error = boardState.error
     }

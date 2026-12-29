@@ -1,6 +1,6 @@
-import { api, call, type Campaign, type Front, type Task } from './api'
+import type { Campaign, Front, Task } from './api'
 import { period } from './fuzzy'
-import { errorMessage } from './session.svelte'
+import { store } from './store.svelte'
 
 export type DatedItem = {
   key: string
@@ -22,11 +22,21 @@ function dayOf(value: string | null, due: boolean): string | null {
 }
 
 class CalendarItems {
-  fronts = $state<Front[]>([])
-  campaigns = $state<Campaign[]>([])
-  tasks = $state<Task[]>([])
-  loaded = $state(false)
-  error = $state<string | null>(null)
+  get fronts(): Front[] {
+    return store.fronts
+  }
+  get campaigns(): Campaign[] {
+    return store.campaigns
+  }
+  get tasks(): Task[] {
+    return store.tasks
+  }
+  get loaded(): boolean {
+    return store.loaded
+  }
+  get error(): string | null {
+    return store.error
+  }
 
   byDay = $derived.by(() => {
     const map = new Map<string, DatedItem[]>()
@@ -55,21 +65,11 @@ class CalendarItems {
   })
 
   async load(): Promise<void> {
-    try {
-      ;[this.fronts, this.campaigns, this.tasks] = await Promise.all([
-        call(api.GET('/fronts')),
-        call(api.GET('/campaigns')),
-        call(api.GET('/tasks')),
-      ])
-      this.loaded = true
-      this.error = null
-    } catch (err) {
-      this.error = errorMessage(err)
-    }
+    await (store.loaded ? store.sync() : store.load())
   }
 
   reload(): void {
-    if (this.loaded) void this.load()
+    void store.sync()
   }
 }
 

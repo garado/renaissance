@@ -110,6 +110,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - Use attachments (`{@attach}`), not `use:` actions.
   - Use `class={[...]}` arrays/objects, not `class:` directives.
   - No `{@const}`: use `$derived` instead.
+- **Data:** fronts, campaigns and tasks live in one store, `lib/store.svelte.ts`. It loads once at sign-in, then polls `/events` and refetches just the changed entities (a full reload past 40 changes). Views derive from it; `boardState` and `frontsState` are thin views over it. After a write, `store.putTask`/`putCampaign`/`putFront` the response and call `store.sync()`. Don't fetch `/tasks`, `/campaigns` or `/fronts` in a page.
 - **API calls:** `call(api.GET(...))` from `lib/api.ts` (openapi-fetch). It throws `ApiFailure`. Show errors with `errorMessage()` and check for 409 with `isConflict()` (`lib/session.svelte.ts`).
 - **Every edit window autosaves** (`lib/autosave.svelte.ts`: `Autosave` + `watchChanges`). There is no save button. Esc or closing flushes the save. Never add a window that can lose typed text.
 - Deletes offer undo through `undoState.offer(message, undo)`, then `refreshAll()`.
