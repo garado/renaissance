@@ -5,6 +5,9 @@
   import { compactDate, period, sortKey } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
   import { modals } from '../lib/modals.svelte'
+  import { lastDays, weekCount, weekday, weekTarget, type Habit } from '../lib/habits'
+  import { today as localToday } from '../lib/dates'
+  import HabitDays from '../components/HabitDays.svelte'
 
   let today = $state('')
   let fronts = $state<Front[]>([])
@@ -45,6 +48,32 @@
   const campaign = (id: string | null | undefined) => campaigns.find((c) => c.id === id)
   const isOpen = (t: Task) => t.status === 'todo' || t.status === 'started'
   const isLive = (c: Campaign) => c.status !== 'done' && c.status !== 'dropped'
+
+  // active habits of live campaigns, by front then campaign order
+  type HabitItem = { habit: Habit; campaign: Campaign; color: string }
+  const habits = $derived.by(() => {
+    const frontRank = new Map(fronts.map((f, i) => [f.id, i]))
+    return campaigns
+      .filter(isLive)
+      .map((c, i) => ({ c, i, rank: frontRank.get(c.front_id) ?? Infinity }))
+      .sort((a, b) => a.rank - b.rank || a.i - b.i)
+      .flatMap(({ c }) =>
+        c.habits
+          .filter((h) => h.status === 'active')
+          .map((h): HabitItem => ({ habit: h, campaign: c, color: front(c.front_id)?.color ?? 'var(--border-strong)' })),
+      )
+  })
+
+  // same days as HabitDays, which uses the browser's date
+  const habitToday = localToday()
+  const habitDays = lastDays(habitToday)
+
+  function replaceHabit(h: Habit) {
+    campaigns = campaigns.map((c) =>
+      c.id === h.campaign_id ? { ...c, habits: c.habits.map((x) => (x.id === h.id ? h : x)) } : c,
+    )
+    error = null
+  }
 
   type Column = 'week' | 'month' | 'quarter' | 'year' | 'later'
   const COLUMNS: { id: Column; label: string }[] = [
@@ -112,6 +141,31 @@
 {#if !loaded && !error}
   <p class="muted">loading…</p>
 {:else if loaded}
+  {#if habits.length > 0}
+    <h1 class="focus-title">Habits</h1>
+    <ul class="habits">
+      <li class="head" aria-hidden="true">
+        <span></span>
+        <span class="days">{#each habitDays as d (d)}<span class={['dow', { now: d === habitToday }]}>{weekday(d).slice(0, 1).toUpperCase()}</span>{/each}</span>
+        <span></span>
+      </li>
+      {#each habits as item (item.habit.id)}
+        <li class="habit" style:--c={item.color}>
+          <button
+            class="name"
+            onclick={() => modals.show({ kind: 'habit', habit: item.habit })}
+          >
+            <span class="title">{item.habit.name}</span>
+            <span class="sub">{item.campaign.name}</span>
+          </button>
+            <HabitDays habit={item.habit} onChange={replaceHabit} onError={(m) => (error = m)} />
+            <span class={['count', { met: weekCount(item.habit, today) >= weekTarget(item.habit, today) }]}>
+              {weekCount(item.habit, today)}/{weekTarget(item.habit, today)}
+            </span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   <h1 class="focus-title">Current focus</h1>
   <div class="horizons">
     {#each COLUMNS as col (col.id)}
@@ -136,7 +190,7 @@
 {/if}
 
 <style>
-  .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 1rem; }
+  .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 0.25rem; }
   .horizons {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -155,4 +209,23 @@
   .focus .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .focus .when.danger { color: var(--danger); }
   .empty { font-size: 0.85rem; }
+  .habits {
+    list-style: none;
+    margin: 0 0 2rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content max-content;
+    align-items: center;
+    gap: 0.4rem 1.5rem;
+  }
+  .habits li { display: contents; }
+  .habit .name { display: flex; flex-direction: column; text-align: left; overflow-wrap: anywhere; line-height: 1.3; padding-left: 0.5rem; border-left: 2px solid var(--c); }
+  .habit .name:hover .title { color: var(--muted); }
+  .habit .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  /* rows are two lines tall now, so pull the letters down onto the first row's boxes */
+  .head .days { display: inline-flex; gap: 0.3rem; margin-bottom: -0.75rem; }
+  .dow { width: 0.9rem; text-align: center; font-size: 0.7rem; color: var(--muted); }
+  .dow.now { color: var(--fg); }
+  .count { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2em; text-align: right; }
+  .count.met { color: var(--fg); }
 </style>

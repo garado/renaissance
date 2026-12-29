@@ -111,6 +111,14 @@ export async function buildApp(opts: AppOptions) {
       const { id, day } = req.params as { id: string; day: string };
       return service.uncheckHabit(id, day, ctx(req));
     },
+    skipHabit: async (req: Req) => {
+      const { id, day } = req.params as { id: string; day: string };
+      return service.skipHabit(id, day, ctx(req));
+    },
+    unskipHabit: async (req: Req) => {
+      const { id, day } = req.params as { id: string; day: string };
+      return service.unskipHabit(id, day, ctx(req));
+    },
 
     getSettings: async () => service.getSettings(),
     updateSettings: async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>),

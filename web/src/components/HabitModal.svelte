@@ -5,7 +5,7 @@
   import { errorMessage, isConflict } from '../lib/session.svelte'
   import { addDays, shortDate, today } from '../lib/dates'
   import { tip } from '../lib/tooltip.svelte'
-  import { mondayOf, weekCount, type Habit } from '../lib/habits'
+  import { mondayOf, weekCount, weekTarget, type Habit } from '../lib/habits'
   import { refreshAll } from '../lib/refresh'
   import { undoState } from '../lib/undo.svelte'
   import Modal from './Modal.svelte'
@@ -34,7 +34,7 @@
     Array.from({ length: 8 }, (_, i) => {
       const monday = addDays(mondayOf(now), (i - 7) * 7)
       const sunday = addDays(monday, 6)
-      return { monday, done: base.checks.filter((d) => d >= monday && d <= sunday).length }
+      return { monday, done: base.checks.filter((d) => d >= monday && d <= sunday).length, target: weekTarget(base, monday) }
     }),
   )
 
@@ -116,7 +116,7 @@
     <span class="label">last 7 days</span>
     <span class="line">
       <HabitDays habit={base} onChange={(h) => (base = h)} onError={(m) => (error = m)} />
-      <span class="muted small">{weekCount(base, now)}/{base.per_week} this week</span>
+      <span class="muted small">{weekCount(base, now)}/{weekTarget(base, now)} this week</span>
     </span>
   </div>
 
@@ -124,8 +124,8 @@
     <span class="label">8 weeks</span>
     <span class="weeks">
       {#each weeks as w (w.monday)}
-        <span class={['week', { met: w.done >= base.per_week }]} {@attach tip(`week of ${shortDate(w.monday)}: ${w.done}/${base.per_week}`)}>
-          <span class="bar" style:height="{Math.min(1, w.done / base.per_week) * 100}%"></span>
+        <span class={['week', { met: w.done >= w.target }]} {@attach tip(`week of ${shortDate(w.monday)}: ${w.done}/${w.target}`)}>
+          <span class="bar" style:height="{w.target === 0 ? 100 : Math.min(1, w.done / w.target) * 100}%"></span>
         </span>
       {/each}
     </span>

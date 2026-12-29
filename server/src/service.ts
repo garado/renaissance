@@ -651,9 +651,7 @@ export class Service {
     return transaction(this.db, () => {
       const habit = this.liveHabit(id);
       if (day > this.today()) throw badRequest(`day: ${day} is in the future`);
-      const result = this.db.prepare('INSERT OR IGNORE INTO habit_checks (habit_id, day, created_at) VALUES (?, ?, ?)')
-        .run(id, day, this.now());
-      if (result.changes === 1) {
+      if (this.markDay(id, day, 0)) {
         const frontId = this.frontOfCampaign(habit.campaign_id as string);
         this.appendEvent(ctx, 'habit', id, 'updated', frontId, habit.campaign_id as string, { checked: day });
         this.touchFront(frontId);
@@ -663,12 +661,42 @@ export class Service {
   }
 
   uncheckHabit(id: string, day: string, ctx: WriteCtx): Habit {
+    return this.clearDay(id, day, 0, { unchecked: day }, ctx);
+  }
+
+  // a skipped day is neither done nor missed; it lowers that week's target by one
+  skipHabit(id: string, day: string, ctx: WriteCtx): Habit {
     return transaction(this.db, () => {
       const habit = this.liveHabit(id);
-      const result = this.db.prepare('DELETE FROM habit_checks WHERE habit_id = ? AND day = ?').run(id, day);
+      if (this.markDay(id, day, 1)) {
+        this.appendEvent(ctx, 'habit', id, 'updated', this.frontOfCampaign(habit.campaign_id as string),
+          habit.campaign_id as string, { skipped: day });
+      }
+      return this.getHabit(id);
+    });
+  }
+
+  unskipHabit(id: string, day: string, ctx: WriteCtx): Habit {
+    return this.clearDay(id, day, 1, { unskipped: day }, ctx);
+  }
+
+  // sets the day to done (0) or skipped (1), replacing the other; true if anything changed
+  private markDay(id: string, day: string, skipped: 0 | 1): boolean {
+    return this.db.prepare(
+      `INSERT INTO habit_checks (habit_id, day, created_at, skipped) VALUES (?, ?, ?, ?)
+       ON CONFLICT (habit_id, day) DO UPDATE SET skipped = excluded.skipped, created_at = excluded.created_at
+       WHERE skipped != excluded.skipped`,
+    ).run(id, day, this.now(), skipped).changes === 1;
+  }
+
+  private clearDay(id: string, day: string, skipped: 0 | 1, data: Record<string, string>, ctx: WriteCtx): Habit {
+    return transaction(this.db, () => {
+      const habit = this.liveHabit(id);
+      const result = this.db.prepare('DELETE FROM habit_checks WHERE habit_id = ? AND day = ? AND skipped = ?')
+        .run(id, day, skipped);
       if (result.changes === 1) {
         this.appendEvent(ctx, 'habit', id, 'updated', this.frontOfCampaign(habit.campaign_id as string),
-          habit.campaign_id as string, { unchecked: day });
+          habit.campaign_id as string, data);
       }
       return this.getHabit(id);
     });
@@ -685,13 +713,20 @@ export class Service {
     const since = addDays(this.today(), -55);
     const checks = groupBy(
       this.all(
-        `SELECT habit_id, day FROM habit_checks WHERE day >= ? AND habit_id IN (${rows.map(() => '?').join(', ')})
+        `SELECT habit_id, day, skipped FROM habit_checks WHERE day >= ? AND habit_id IN (${rows.map(() => '?').join(', ')})
          ORDER BY day DESC`,
         since, ...rows.map((r) => r.id),
       ),
       (r) => r.habit_id as string,
     );
-    return rows.map((r) => ({ ...(r as Omit<Habit, 'checks'>), checks: (checks.get(r.id as string) ?? []).map((c) => c.day as string) }));
+    return rows.map((r) => {
+      const days = checks.get(r.id as string) ?? [];
+      return {
+        ...(r as Omit<Habit, 'checks' | 'skips'>),
+        checks: days.filter((c) => c.skipped === 0).map((c) => c.day as string),
+        skips: days.filter((c) => c.skipped === 1).map((c) => c.day as string),
+      };
+    });
   }
 
   listCounters(q: Query<'listCounters'> = {}): Counter[] {

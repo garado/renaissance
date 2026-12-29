@@ -204,7 +204,29 @@ export interface paths {
         /** @description Marks the habit done on that day (not in the future). Repeating is harmless. */
         put: operations["checkHabit"];
         post?: never;
+        /** @description Clears a done day. A skipped day is left alone. */
         delete: operations["uncheckHabit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/habits/{id}/skips/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Marks the day skipped (neither done nor missed), replacing a check. Each skip lowers that week's target by one. */
+        put: operations["skipHabit"];
+        post?: never;
+        /** @description Clears a skipped day. A done day is left alone. */
+        delete: operations["unskipHabit"];
         options?: never;
         head?: never;
         patch?: never;
@@ -600,6 +622,8 @@ export interface components {
             position: number;
             /** @description Days it was done in the last 8 weeks, newest first. */
             checks: components["schemas"]["Date"][];
+            /** @description Days it was skipped in the last 8 weeks, newest first. */
+            skips: components["schemas"]["Date"][];
             version: components["schemas"]["Version"];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -1651,6 +1675,41 @@ export interface operations {
         };
     };
     uncheckHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HabitOk"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    skipHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                day: components["schemas"]["Date"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HabitOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unskipHabit: {
         parameters: {
             query?: never;
             header?: never;

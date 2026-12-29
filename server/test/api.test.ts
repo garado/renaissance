@@ -1085,6 +1085,25 @@ describe('habits', () => {
     assert.deepEqual(unchecked.checks, ['2026-12-23']);
   });
 
+  test('skipping replaces a check and the other way round; each delete clears only its own kind', async () => {
+    const { req, clock, front, campaign } = await setup();
+    const c = await campaign((await front()).id, { kind: 'ongoing' });
+    const h = (await req('POST', '/habits', { campaign_id: c.id, name: 'Run', per_week: 3 })).body;
+    clock.advance(5);
+    await req('PUT', `/habits/${h.id}/checks/2026-12-22`);
+    const skipped = (await req('PUT', `/habits/${h.id}/skips/2026-12-22`)).body;
+    assert.deepEqual(skipped.checks, []);
+    assert.deepEqual(skipped.skips, ['2026-12-22']);
+    assert.equal((await req('PUT', `/habits/${h.id}/skips/2026-12-22`)).status, 200);
+    assert.deepEqual((await req('DELETE', `/habits/${h.id}/checks/2026-12-22`)).body.skips, ['2026-12-22']);
+    const done = (await req('PUT', `/habits/${h.id}/checks/2026-12-22`)).body;
+    assert.deepEqual([done.checks, done.skips], [['2026-12-22'], []]);
+    assert.deepEqual((await req('DELETE', `/habits/${h.id}/skips/2026-12-22`)).body.checks, ['2026-12-22']);
+    await req('PUT', `/habits/${h.id}/skips/2026-12-23`);
+    const cleared = (await req('DELETE', `/habits/${h.id}/skips/2026-12-23`)).body;
+    assert.deepEqual(cleared.skips, []);
+  });
+
   test('active habits count on the campaign; deleting the campaign takes them, restoring brings them back', async () => {
     const { req, front, campaign } = await setup();
     const c = await campaign((await front()).id, { kind: 'ongoing' });

@@ -2,7 +2,7 @@
   import { api, call } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
   import { today } from '../lib/dates'
-  import { targetLabel, weekCount, type Habit } from '../lib/habits'
+  import { targetLabel, weekCount, weekTarget, type Habit } from '../lib/habits'
   import { ulid } from '../lib/ulid'
   import HabitDays from './HabitDays.svelte'
 
@@ -76,7 +76,7 @@
             {#if h.status === 'paused'}
               <span class="muted">paused</span>
             {:else}
-              <span class="muted count">{weekCount(h, now)}/{h.per_week} this week</span>
+              <span class="muted count">{weekCount(h, now)}/{weekTarget(h, now)} this week</span>
             {/if}
             <HabitDays habit={h} onChange={replace} onError={(m) => (error = m)} />
           </span>
