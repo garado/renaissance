@@ -57,7 +57,7 @@
   const allCollapsed = $derived(groupKeys.every((k) => sheetCollapsed.has(k)))
   const toggleAll = () => sheetCollapsed.set(allCollapsed ? [] : groupKeys)
   usePageKeys({
-    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir) },
+    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')) },
     toggleAll: () => { if (view.current === 'sheets') toggleAll() },
   })
 

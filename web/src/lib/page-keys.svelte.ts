@@ -24,7 +24,7 @@ export function jumpRows(dir: 1 | -1, box: HTMLElement | null = null): void {
   if (rows.length === 0) return
   const origin = box ? box.getBoundingClientRect().top - box.scrollTop : -window.scrollY
   const tops = rows.map((r) => r.getBoundingClientRect().top - origin)
-  const margin = box ? 0 : 16
+  const margin = box ? (box.querySelector<HTMLElement>('thead')?.offsetHeight ?? 0) : 16
   const at = (box ? box.scrollTop : window.scrollY) + margin
   let index: number
   if (heading && heading.box === box && performance.now() < heading.until) index = heading.index + dir

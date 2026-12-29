@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { SheetSort } from '../lib/sheet.svelte'
+  import { fillHeight } from '../lib/fill-height'
 
   let { columns, sort, minWidth = '48rem', children }: {
     columns: string[]
@@ -10,7 +11,7 @@
   } = $props()
 </script>
 
-<div class="scroll">
+<div class="scroll" data-sheet {@attach fillHeight()}>
   <table class="sheet" style:min-width={minWidth}>
     <thead>
       <tr>
@@ -29,8 +30,8 @@
 
 <style>
   .scroll {
-    overflow-x: auto;
-    padding-bottom: 1.5rem;
+    overflow: auto;
+    padding-bottom: 0.5rem;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
@@ -41,6 +42,10 @@
   }
 
   th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
     text-align: left;
     font-weight: 400;
     font-size: 0.8rem;

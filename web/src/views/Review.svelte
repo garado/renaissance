@@ -105,7 +105,7 @@
   const allKeys = $derived([...groups.fronts.map((g) => g.front.id), 'inbox'])
   const allCollapsed = $derived(allKeys.every((k) => collapsed.has(k)))
   usePageKeys({
-    jump: (dir) => jumpRows(dir),
+    jump: (dir) => jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')),
     toggleAll: () => collapsed.set(allCollapsed ? [] : allKeys),
   })
 </script>

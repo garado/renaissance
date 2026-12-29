@@ -30,7 +30,7 @@
   const allCollapsed = $derived(frontsState.fronts.every((f) => frontSheetCollapsed.has(f.id)))
   const toggleAll = () => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))
   usePageKeys({
-    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir) },
+    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')) },
     toggleAll: () => { if (view.current === 'sheets') toggleAll() },
   })
 
