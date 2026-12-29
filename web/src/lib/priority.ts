@@ -20,3 +20,11 @@ export function byDueThenPriority<T extends { due_on: string | null; priority: P
   }
   return priorityRank(a.priority) - priorityRank(b.priority)
 }
+
+const STATUS_RANK: Record<string, number> = { started: 0, todo: 1, done: 2, dropped: 3 }
+
+export function byStatusDuePriorityName<T extends { status: string; title: string; due_on: string | null; priority: Priority | null }>(a: T, b: T): number {
+  return (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9)
+    || byDueThenPriority(a, b)
+    || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+}

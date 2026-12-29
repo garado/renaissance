@@ -12,6 +12,7 @@
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import { api, call, type Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
+  import { byStatusDuePriorityName } from '../lib/priority'
   import { errorMessage } from '../lib/session.svelte'
 
   let { campaignId, onOpen, version = 0, adding = $bindable(false), count = $bindable() }: {
@@ -62,8 +63,9 @@
 
   const now = today()
   let showLater = $state(false)
-  const current = $derived((tasks ?? []).filter((t) => !isDeferred(t, now)))
-  const later = $derived((tasks ?? []).filter((t) => isDeferred(t, now)))
+  const sorted = $derived([...(tasks ?? [])].sort(byStatusDuePriorityName))
+  const current = $derived(sorted.filter((t) => !isDeferred(t, now)))
+  const later = $derived(sorted.filter((t) => isDeferred(t, now)))
 
   $effect(() => {
     if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length

@@ -31,7 +31,11 @@
   const start = { ...task }
   let title = $state(start.title)
   let notes = $state(start.notes ?? '')
-  let checklist = $state(start.checklist.map((i) => ({ ...i })))
+  const bySubtask = (a: { text: string; done: boolean }, b: { text: string; done: boolean }) =>
+    Number(a.done) - Number(b.done) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' })
+  let checklist = $state(start.checklist.map((i) => ({ ...i })).sort(bySubtask))
+  // not while typing, so rows don't jump
+  const resort = () => checklist.sort(bySubtask)
   let newItem = $state('')
   let addingItem = $state(false)
   let editingItem = $state<number | null>(null)
@@ -76,7 +80,10 @@
     if (e.key !== 'Enter') return
     e.preventDefault()
     const text = newItem.trim()
-    if (text) checklist.push({ text, done: false })
+    if (text) {
+      checklist.push({ text, done: false })
+      resort()
+    }
     newItem = ''
   }
 
@@ -257,7 +264,7 @@
       <ul>
         {#each checklist as item, i (i)}
           <li>
-            <button type="button" class="tick" onclick={() => (item.done = !item.done)} aria-label={item.done ? 'Untick' : 'Tick'}>
+            <button type="button" class="tick" onclick={() => { item.done = !item.done; resort() }} aria-label={item.done ? 'Untick' : 'Tick'}>
               {#if item.done}<CheckCircleIcon size="1rem" weight="fill" />{:else}<CircleIcon size="1rem" weight="bold" />{/if}
             </button>
             {#if editingItem === i}
@@ -275,7 +282,7 @@
                     e.currentTarget.blur()
                   }
                 }}
-                onblur={() => (editingItem = null)}
+                onblur={() => { editingItem = null; resort() }}
               ></textarea>
             {:else}
               <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}>{item.text}</button>
