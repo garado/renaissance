@@ -1455,6 +1455,10 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        completed_on:
+          description: The day it was finished, for marking it done after the fact. Only with status done; not in the future.
+          type: string
+          format: date
         version: { $ref: '#/components/schemas/Version' }
         deleted:
           description: |
@@ -1593,6 +1597,10 @@ components:
         repeat: { $ref: '#/components/schemas/Repeat' }
         repeat_from: { $ref: '#/components/schemas/RepeatFrom' }
         position: { type: number }
+        completed_on:
+          description: The day it was finished, for ticking it off after the fact. Only with status done; not in the future.
+          type: string
+          format: date
 
     EntityType:
       type: string

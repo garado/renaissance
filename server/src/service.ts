@@ -320,6 +320,9 @@ export class Service {
       if ('status' in changes) {
         Object.assign(changes, campaignStatusStamps(current, patch.status!, this.now()));
       }
+      if (patch.completed_on !== undefined) {
+        this.backdateCompletion(changes, current, (patch.status ?? current.status) as string, patch.completed_on);
+      }
 
       const oldTags = this.tagsOf(id);
       const newTags = patch.tag_front_ids !== undefined || 'front_id' in changes
@@ -519,6 +522,9 @@ export class Service {
       if ('status' in changes) {
         Object.assign(changes, taskStatusStamps(current, patch.status!, this.now()));
       }
+      if (patch.completed_on !== undefined) {
+        this.backdateCompletion(changes, current, (patch.status ?? current.status) as string, patch.completed_on);
+      }
       let spawn: Row | null = null;
       let unspawn: string | null = null;
       if ('status' in changes && !del) {
@@ -527,7 +533,7 @@ export class Service {
         if (patch.status === 'done' && ('repeat' in changes ? changes.repeat[1] : current.repeat)) {
           // an edited copy kept from an earlier tick is still the next one
           if (!live) {
-            spawn = this.nextRepeat({ ...current, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v[1]])) });
+            spawn = this.nextRepeat({ ...current, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v[1]])) }, patch.completed_on);
             changes.repeat_next_id = [current.repeat_next_id, spawn.id];
           }
         } else if (current.status === 'done' && live && live.version === 1) {
@@ -554,10 +560,18 @@ export class Service {
     });
   }
 
+  // finished on an earlier day: midday local time that day, or now if it's today
+  private backdateCompletion(changes: Changes, current: Row, status: string, day: string): void {
+    if (status !== 'done') throw badRequest('completed_on: only for something done');
+    if (day > this.today()) throw badRequest(`completed_on: ${day} is in the future`);
+    const at = day === this.today() ? this.now() : iso(new Date(startOfLocalDay(day, this.timezone).getTime() + 12 * 3_600_000));
+    stamp(changes, current, 'completed_at', at);
+  }
+
   // the next copy of a repeating task, its dates moved on
-  private nextRepeat(task: Row): Row {
+  private nextRepeat(task: Row, doneOn?: string): Row {
     const { n, unit } = parseRepeat(task.repeat as string)!;
-    const today = this.today();
+    const today = doneOn ?? this.today();
     const anchor = (task.due_on ?? task.scheduled_on) as string | null;
     const dates: Record<'scheduled_on' | 'due_on', string | null> = { scheduled_on: task.scheduled_on as string | null, due_on: task.due_on as string | null };
     if (!anchor) {
@@ -1112,9 +1126,25 @@ export class Service {
     const events = this.queryEvents(
       `SELECT * FROM events WHERE at >= ? AND at < ? ${front} ORDER BY seq`, start, end, ...frontArgs,
     );
-    const names = this.entityNames(events);
-    const deleted = this.deletedIds(events);
-    for (const event of events) {
+    const finishing = (e: Event) => (e.entity_type === 'task' || e.entity_type === 'campaign')
+      && e.action === 'status_changed' && (e.data as { status?: [string, string] }).status?.[1] === 'done';
+    // finished things sit at completed_at, which can be backdated, not at the moment they were ticked
+    const finished: Event[] = [];
+    for (const [table, type] of [['tasks', 'task'], ['campaigns', 'campaign']] as const) {
+      for (const row of this.all(
+        `SELECT id, completed_at FROM ${table} WHERE deleted_at IS NULL AND status = 'done' AND completed_at >= ? AND completed_at < ?`, start, end,
+      )) {
+        const [last] = this.queryEvents(
+          `SELECT * FROM events WHERE entity_type = ? AND entity_id = ? AND action = 'status_changed' ORDER BY seq DESC LIMIT 1`, type, row.id,
+        );
+        if (!last || !finishing(last) || (q.front_id && last.front_id !== q.front_id)) continue;
+        finished.push({ ...last, at: row.completed_at as string });
+      }
+    }
+    const shown = [...events.filter((e) => !finishing(e)), ...finished];
+    const names = this.entityNames(shown);
+    const deleted = this.deletedIds(shown);
+    for (const event of shown) {
       if (deleted.has(event.entity_id)) continue
       const entity_name = names.get(event.entity_id) ?? '';
       items.push({ key: event.at, item: { kind: 'event', at: event.at, event, entity_name } });

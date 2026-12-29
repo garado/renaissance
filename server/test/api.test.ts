@@ -881,6 +881,39 @@ describe('work log on a task', () => {
   });
 });
 
+describe('finishing after the fact', () => {
+  test('completed_on backdates a finish to midday that day; future days and unfinished things are refused', async () => {
+    const { req, front, campaign, task } = await setup();
+    const t = await task();
+    assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: t.version, completed_on: '2026-12-20' })).status, 400);
+    assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done', completed_on: '2026-12-30' })).status, 400);
+    const done = (await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done', completed_on: '2026-12-20' })).body;
+    assert.equal(done.completed_at, '2026-12-20T20:00:00.000Z');
+    const moved = (await req('PATCH', `/tasks/${t.id}`, { version: done.version, completed_on: '2026-12-21' })).body;
+    assert.equal(moved.completed_at, '2026-12-21T20:00:00.000Z');
+    const c = await campaign((await front()).id);
+    const finished = (await req('PATCH', `/campaigns/${c.id}`, { version: c.version, status: 'done', completed_on: '2026-11-01' })).body;
+    assert.equal(finished.completed_at, '2026-11-01T19:00:00.000Z');
+  });
+
+  test('the schedule shows a finish on the day it was finished, not the day it was ticked', async () => {
+    const { req, task } = await setup();
+    const t = await task();
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done', completed_on: '2026-12-10' });
+    const items = (await req('GET', '/schedule?from=2026-12-01&to=2026-12-31')).body.items
+      .filter((i: any) => i.kind === 'event' && i.event.entity_id === t.id && i.event.action === 'status_changed');
+    assert.deepEqual(items.map((i: any) => i.at), ['2026-12-10T20:00:00.000Z']);
+  });
+
+  test('a task repeating from done counts from the day it was finished', async () => {
+    const { req, task } = await setup();
+    const t = await task({ due_on: '2026-12-18', repeat: '1w', repeat_from: 'done' });
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done', completed_on: '2026-12-20' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id);
+    assert.equal(next.due_on, '2026-12-27');
+  });
+});
+
 describe('fuzzy dates', () => {
   test('a scheduled date wakes one period early, a week for days and weeks', () => {
     assert.deepEqual(['2027-04-15', '2027-W14', '2027-04', '2027-Q2', '2028'].map(wakeOn),

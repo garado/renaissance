@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
+  import { localDateOf, today } from '../lib/dates'
   import type { Campaign } from '../lib/api'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import type { CampaignEditor } from '../lib/campaign-editor'
@@ -46,6 +47,11 @@
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }
   let name = $state(start.name)
   let status = $state<CampaignStatus>(start.status)
+  // svelte-ignore state_referenced_locally
+  let doneOn = $state(start.completed_at ? localDateOf(start.completed_at) : '')
+  // svelte-ignore state_referenced_locally
+  let savedDoneOn = doneOn
+  const todayDate = today()
   let kind = $state<Campaign['kind']>(start.kind)
   let priority = $state<Priority | null>(start.priority ?? null)
   let frontId = $state(start.front_id)
@@ -114,6 +120,7 @@
     for (const [k, v] of Object.entries(current()) as [keyof Fields, unknown][]) {
       if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
     }
+    if (status === 'done' && doneOn && doneOn !== savedDoneOn) changes.completed_on = doneOn
     if (Object.keys(changes).length === 0) return undefined
     let updated = await editor.updateCampaign(base, changes)
     if (!updated) {
@@ -125,7 +132,9 @@
     }
     if (!updated) return editor.error ?? 'Could not save.'
     base = updated
-    saved = { ...saved, ...changes } as Fields
+    const { completed_on: _, ...kept } = changes
+    saved = { ...saved, ...kept } as Fields
+    doneOn = savedDoneOn = updated.completed_at ? localDateOf(updated.completed_at) : ''
     return null
   }
 
@@ -153,7 +162,7 @@
     modals.show(open, { kind: 'campaign', campaign: base })
   }
   watchChanges(
-    () => JSON.stringify([name, kind, scheduledOn, status, priority, frontId, groupId, tags, dueOn, description]),
+    () => JSON.stringify([name, kind, scheduledOn, status, doneOn, priority, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
   )
 </script>
@@ -182,6 +191,12 @@
       {/each}
     </div>
   </div>
+  {#if status === 'done'}
+    <label class="row">
+      <span class="label">done on</span>
+      <input type="date" bind:value={doneOn} max={todayDate} aria-label="Done on" />
+    </label>
+  {/if}
 
   <div class="row">
     <span class="label">priority</span>

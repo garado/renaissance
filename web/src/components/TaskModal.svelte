@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
@@ -49,6 +50,11 @@
     el.focus()
   }
   let status = $state<TaskStatus>(start.status)
+  // svelte-ignore state_referenced_locally
+  let doneOn = $state(start.completed_at ? localDateOf(start.completed_at) : '')
+  // svelte-ignore state_referenced_locally
+  let savedDoneOn = doneOn
+  const todayDate = today()
   let priority = $state<Priority | null>(start.priority ?? null)
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
@@ -87,7 +93,7 @@
     newItem = ''
   }
 
-  type Changes = Omit<TaskPatch, 'version' | 'deleted'>
+  type Changes = Omit<TaskPatch, 'version' | 'deleted' | 'completed_on'>
 
   function current(): Required<Changes> {
     return {
@@ -120,18 +126,21 @@
     for (const [k, v] of Object.entries(now) as [keyof Changes, unknown][]) {
       if (JSON.stringify(v) !== JSON.stringify(saved[k])) (changes as Record<string, unknown>)[k] = v
     }
-    if (Object.keys(changes).length === 0) return undefined
-    let updated = await boardState.updateTask(base, changes)
+    const body: Omit<TaskPatch, 'version' | 'deleted'> = { ...changes }
+    if (status === 'done' && doneOn && doneOn !== savedDoneOn) body.completed_on = doneOn
+    if (Object.keys(body).length === 0) return undefined
+    let updated = await boardState.updateTask(base, body)
     if (!updated) {
       const latest = boardState.findTask(task.id)
       if (latest && latest.version !== base.version) {
         base = latest
-        updated = await boardState.updateTask(base, changes)
+        updated = await boardState.updateTask(base, body)
       }
     }
     if (!updated) return boardState.error ?? 'Could not save.'
     base = updated
     saved = { ...saved, ...changes } as Required<Changes>
+    doneOn = savedDoneOn = updated.completed_at ? localDateOf(updated.completed_at) : ''
     return null
   }
 
@@ -159,7 +168,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, priority, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
+    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
     () => autosave.schedule(),
   )
 </script>
@@ -194,6 +203,12 @@
         {/each}
       </div>
     </div>
+    {#if status === 'done'}
+      <label class="row">
+        <span class="label">done on</span>
+        <input type="date" bind:value={doneOn} max={todayDate} aria-label="Done on" />
+      </label>
+    {/if}
 
     <div class="row">
       <span class="label">priority</span>

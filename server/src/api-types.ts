@@ -914,6 +914,11 @@ export interface components {
             position?: number;
         };
         CampaignPatch: {
+            /**
+             * Format: date
+             * @description The day it was finished, for marking it done after the fact. Only with status done; not in the future.
+             */
+            completed_on?: string;
             version: components["schemas"]["Version"];
             /**
              * @description true deletes (hidden everywhere; a campaign takes its tasks and work logs
@@ -1020,6 +1025,11 @@ export interface components {
             repeat?: components["schemas"]["Repeat"];
             repeat_from?: components["schemas"]["RepeatFrom"];
             position?: number;
+            /**
+             * Format: date
+             * @description The day it was finished, for ticking it off after the fact. Only with status done; not in the future.
+             */
+            completed_on?: string;
         };
         /** @enum {string} */
         EntityType: "front" | "campaign" | "campaign_group" | "task" | "work_log" | "habit" | "counter";
