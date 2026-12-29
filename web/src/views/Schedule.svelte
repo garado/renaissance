@@ -4,6 +4,7 @@
   import ScheduleFronts from '../components/ScheduleFronts.svelte'
   import ScheduleTimeline from '../components/ScheduleTimeline.svelte'
   import ScheduleCalendar from '../components/ScheduleCalendar.svelte'
+  import { calendarZoom } from '../lib/calendar.svelte'
   import { Choice } from '../lib/choice.svelte'
   import { scheduleState } from '../lib/schedule.svelte'
 
@@ -22,7 +23,9 @@
 
 <div class="bar">
   <ChoiceControl label="view" choice={view} />
-  {#if view.current !== 'calendar'}
+  {#if view.current === 'calendar'}
+    <ChoiceControl label="zoom" choice={calendarZoom} />
+  {:else}
     <ToggleControl label="show" toggles={[scheduleState.showNotes]} />
   {/if}
 </div>
