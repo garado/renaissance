@@ -6,6 +6,8 @@
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
   import { calendar, calendarZoom, monthName } from '../lib/calendar.svelte'
   import { tip } from '../lib/tooltip.svelte'
+  import { calendarEvents } from '../lib/calendar-events.svelte'
+  import { calendarItems } from '../lib/calendar-items.svelte'
 
   const now = today()
   const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
@@ -32,6 +34,18 @@
   )
 
   let focus = $state(Number(calendar.focus.slice(0, 4)))
+
+  $effect(() => {
+    if (!calendarItems.loaded) void calendarItems.load()
+  })
+  let loadTimer: ReturnType<typeof setTimeout> | undefined
+  $effect(() => {
+    const y = focus
+    clearTimeout(loadTimer)
+    loadTimer = setTimeout(() => void calendarEvents.load(`${y - 1}-01-01`, `${y + 1}-12-31`), 150)
+    return () => clearTimeout(loadTimer)
+  })
+  const busy = (d: string) => calendarEvents.byDay.has(d) || calendarItems.byDay.has(d)
   let dir = $state(1)
   let todayVisible = $state(true)
 
@@ -92,7 +106,7 @@
           <span class={['name', { current: month.ym === now.slice(0, 7) }]}>{cap(monthName(month.ym, { month: 'short' }))}</span>
           <span class="days">
             {#each month.cells as d, i (i)}
-              <span class={['d', { now: d === now }]}>{d ? Number(d.slice(8)) : ''}</span>
+              <span class={['d', { now: d === now, busy: d !== null && busy(d) }]}>{d ? Number(d.slice(8)) : ''}</span>
             {/each}
           </span>
         </button>
@@ -134,5 +148,6 @@
   .month:hover .name { color: var(--muted); }
   .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.1rem; }
   .d { font-size: 0.65rem; line-height: 1.5; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .d.busy { color: var(--fg); font-weight: 600; }
   .d.now { background: var(--fg); color: var(--bg); }
 </style>

@@ -7,11 +7,30 @@
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
   import { calendar, monthName, weekIndex, weekStart } from '../lib/calendar.svelte'
   import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
+  import { calendarItems, type DatedItem } from '../lib/calendar-items.svelte'
   import { modals } from '../lib/modals.svelte'
   import { tip } from '../lib/tooltip.svelte'
 
-  const SHOWN = 3
+  const SHOWN = 4
   const title = (ym: string) => monthName(ym).replace(/^./, (c) => c.toUpperCase())
+
+  $effect(() => {
+    if (!calendarItems.loaded) void calendarItems.load()
+  })
+
+  type Entry = { key: string; event?: CalendarEvent; item?: DatedItem }
+  const entriesOf = (d: string): Entry[] => {
+    const events = calendarEvents.byDay.get(d) ?? []
+    const items = calendarItems.byDay.get(d) ?? []
+    return [
+      ...events.filter((e) => e.all_day).map((e) => ({ key: e.id, event: e })),
+      ...items.map((i) => ({ key: i.key, item: i })),
+      ...events.filter((e) => !e.all_day).map((e) => ({ key: e.id, event: e })),
+    ]
+  }
+  const itemTip = (i: DatedItem) => `${i.sub} · ${i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
+  const openItem = (i: DatedItem) =>
+    i.task ? modals.show({ kind: 'task', task: i.task }) : i.campaign && modals.show({ kind: 'campaign', campaign: i.campaign })
 
   let loadTimer: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
@@ -25,10 +44,6 @@
   const startsOn = (e: CalendarEvent, d: string) => (e.all_day ? e.start : localDateOf(e.start)) === d
   const eventTip = (e: CalendarEvent) =>
     e.all_day ? e.title : `${clockTime(e.start)} – ${clockTime(e.end)} ${e.title}`
-  const dayEvents = (d: string) => {
-    const list = calendarEvents.byDay.get(d) ?? []
-    return list.length > SHOWN ? list.slice(0, SHOWN - 1) : list
-  }
   const open = (e: CalendarEvent) => modals.show({ kind: 'calendar-event', event: e })
   const add = (d: string) => modals.show({ kind: 'calendar-event', event: null, day: d })
 
@@ -44,6 +59,14 @@
       const start = weekStart(i)
       return { i, start, week: isoWeekOf(start).week, days: Array.from({ length: 7 }, (_, d) => addDays(start, d)) }
     }),
+  )
+
+  const cells = $derived(
+    new Map(weeks.flatMap((w) => w.days).map((d) => {
+      const all = entriesOf(d)
+      const shown = all.length > SHOWN ? all.slice(0, SHOWN - 1) : all
+      return [d, { shown, extra: all.length - shown.length }]
+    })),
   )
 
   let focus = $state(calendar.focus.slice(0, 7))
@@ -106,13 +129,22 @@
             <span class="num">{Number(d.slice(8))}</span>
             {#if calendarEvents.configured}<button class="add" onclick={() => add(d)} aria-label="new event" {@attach tip('new event')}>+</button>{/if}
           </span>
-          {#each dayEvents(d) as e (e.id)}
-            <button class={['ev', { allday: e.all_day }]} onclick={() => open(e)} {@attach tip(eventTip(e))}>
-              {#if !e.all_day && startsOn(e, d)}<span class="t">{clockTime(e.start)}</span>{/if}{e.title || '-'}
-            </button>
+          {#each cells.get(d)?.shown ?? [] as entry (entry.key)}
+            {#if entry.event}
+              <button class={['ev', { allday: entry.event.all_day }]} onclick={() => open(entry.event!)} {@attach tip(eventTip(entry.event))}>
+                {#if !entry.event.all_day && startsOn(entry.event, d)}<span class="t">{clockTime(entry.event.start)}</span>{/if}{entry.event.title || '-'}
+              </button>
+            {:else if entry.item}
+              <button
+                class={['ev', 'item', { done: entry.item.done, late: entry.item.due && !entry.item.done && d < now }]}
+                style:--c={entry.item.color}
+                onclick={() => openItem(entry.item!)}
+                {@attach tip(itemTip(entry.item))}
+              >{#if entry.item.due}<span class="t">due</span>{/if}{entry.item.title}</button>
+            {/if}
           {/each}
-          {#if (calendarEvents.byDay.get(d)?.length ?? 0) > SHOWN}
-            <span class="more">+{(calendarEvents.byDay.get(d)?.length ?? 0) - (SHOWN - 1)} more</span>
+          {#if cells.get(d)?.extra}
+            <span class="more">+{cells.get(d)?.extra} more</span>
           {/if}
         </div>
       {/each}
@@ -177,6 +209,9 @@
   .ev.allday { background: var(--bg-raised); }
   .ev:hover { color: var(--muted); }
   .ev .t { color: var(--muted); margin-right: 0.3rem; font-variant-numeric: tabular-nums; }
+  .ev.item { border-left: 2px solid var(--c); padding-left: 0.3rem; }
+  .ev.item.done { color: var(--muted); text-decoration: line-through; }
+  .ev.item.late .t { color: var(--danger); }
   .more { font-size: 0.7rem; color: var(--muted); padding: 0 0.2rem; }
   .cal-error { font-size: 0.8rem; color: var(--danger); margin-left: auto; }
   .num { font-size: 0.85rem; font-variant-numeric: tabular-nums; transition: color 0.3s ease; }
