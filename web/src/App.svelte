@@ -127,7 +127,7 @@
   <TokenGate onSubmit={signIn} rejected={session.unauthorized} />
 {:else}
   <div class="page">
-    <header>
+    <header class={{ quiet: route !== 'home' }}>
       <a class="title" href="#/home">Renaissance</a>
       <nav>
         {#each routes as r (r)}
@@ -137,9 +137,10 @@
         <button class="log" onclick={() => (loggingWork = true)}>log work</button>
       </nav>
       <div class="tools">
-        <TimerBadge />
         <button onclick={() => (searching = true)} {@attach tip('search (ctrl+K or /)')} aria-label="Search" class="search"><MagnifyingGlassIcon size="1rem" /></button>
         <a href="#/settings" class={['icon', { active: route === 'settings' }]} aria-label="Settings" {@attach tip('settings')}><GearSixIcon size="1rem" /></a>
+        <!-- last, so it sits on the right edge when the icons are faded out -->
+        <TimerBadge />
       </div>
     </header>
 
@@ -235,7 +236,12 @@
   .tools button, .tools a { color: var(--muted); text-decoration: none; }
   .tools button:hover, .tools a:hover, .tools a.active { color: var(--fg); }
   .tools .search, .tools .icon { display: inline-flex; align-self: center; }
-  .tools .search, .tools .icon { position: relative; top: -2px; }
+
+  /* off home, only the title and the timer show until the header is hovered */
+  nav, .tools .search, .tools .icon { transition: opacity 0.1s ease; }
+  @media (hover: hover) {
+    header.quiet:not(:hover, :has(:focus-visible)) :is(nav, .search, .icon) { opacity: 0; }
+  }
 
   main {
     flex: 1;

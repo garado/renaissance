@@ -28,7 +28,7 @@
 
 :root {
   --page-pad-x: 3rem;
-  --page-pad-y: 2.75rem;
+  --page-pad-y: 1.25rem;
   --font: 'Akkurat', 'akkurat', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'Akkurat Mono', 'akkurat mono', ui-monospace, monospace;
 }
@@ -94,5 +94,5 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .active { text-decoration: underline; text-underline-offset: 0.25em; }
 
 @media (max-width: 48rem) {
-  :root { --page-pad-x: 1.25rem; --page-pad-y: 1.5rem; }
+  :root { --page-pad-x: 1.25rem; --page-pad-y: 1rem; }
 }

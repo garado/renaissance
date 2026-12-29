@@ -131,7 +131,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - The `/` separator is used between choices.
 - **Section headers** (fronts lanes, board columns) are a `label (n)` row with a `+` on the right. No "+ add …" rows at the bottom.
 - **Expand/collapse chevrons go to the right of their label.** Children get only a vertical guide line, inset at the ends.
-- **Header:** `fronts campaigns schedule logs / log work` on the left; timer, search and settings icons on the right.
+- **Header:** `fronts campaigns schedule logs / log work` on the left; search and settings icons, then the timer, on the right. Off Home, only the title and timer show until the header is hovered.
 - **Edit windows have two columns.** The right one is `view a (n) / b (n) / …` with a `+`. It scrolls on its own, sized by the left column.
 
 ## Checking UI changes

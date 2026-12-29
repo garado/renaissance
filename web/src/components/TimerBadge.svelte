@@ -49,7 +49,7 @@
   }
   .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
   .stop { line-height: 1; }
-  .square { display: inline-block; width: 0.6rem; height: 0.6rem; background: currentColor; vertical-align: middle; position: relative; top: -0.15em; }
+  .square { display: inline-block; width: 0.6rem; height: 0.6rem; background: currentColor; vertical-align: middle; position: relative; top: calc(-0.08em - 1px); }
   .error { color: var(--danger); font-size: 0.85rem; }
   .resume { display: inline-flex; align-self: center; color: var(--muted); position: relative; top: 2px; }
   .resume:hover { color: var(--fg); }
