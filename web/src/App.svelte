@@ -139,7 +139,6 @@
       <div class="tools">
         <button onclick={() => (searching = true)} {@attach tip('search (ctrl+K or /)')} aria-label="Search" class="search"><MagnifyingGlassIcon size="1rem" /></button>
         <a href="#/settings" class={['icon', { active: route === 'settings' }]} aria-label="Settings" {@attach tip('settings')}><GearSixIcon size="1rem" /></a>
-        <!-- last, so it sits on the right edge when the icons are faded out -->
         <TimerBadge />
       </div>
     </header>
@@ -237,7 +236,6 @@
   .tools button:hover, .tools a:hover, .tools a.active { color: var(--fg); }
   .tools .search, .tools .icon { display: inline-flex; align-self: center; }
 
-  /* off home, only the title and the timer show until the header is hovered */
   nav, .tools .search, .tools .icon { transition: opacity 0.1s ease; }
   @media (hover: hover) {
     header.quiet:not(:hover, :has(:focus-visible)) :is(nav, .search, .icon) { opacity: 0; }

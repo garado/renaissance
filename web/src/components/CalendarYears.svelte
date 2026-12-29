@@ -13,7 +13,6 @@
   const rows = new InfiniteRows(Number(calendar.focus.slice(0, 4)), 10)
   let scroller = $state<HTMLDivElement>()
 
-  // 42 cells per month (6 weeks, monday first), blanks as null
   function cells(y: number, m: number): (string | null)[] {
     const ym = `${y}-${String(m).padStart(2, '0')}`
     const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7

@@ -25,7 +25,6 @@
   let dir = $state(1)
   let todayVisible = $state(true)
 
-  // the month in focus: thursday of the week a third of the way down
   function measure() {
     const el = scroller
     if (!el) return
@@ -50,7 +49,6 @@
   $effect(() => {
     if (!scroller) return
     void tick().then(() => {
-      // this month opens on today's week, second row; other months on their first week
       toRow(focus === now.slice(0, 7) ? nowRow - 1 : weekIndex(`${focus}-01`), 'instant')
       measure()
     })
@@ -87,7 +85,6 @@
 
 <style>
   .nav { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.25rem; }
-  /* stack old and new titles in one cell while they cross */
   .title { display: grid; overflow: hidden; }
   .title h1 { grid-area: 1 / 1; font-size: 2rem; font-weight: 400; margin: 0; white-space: nowrap; }
   .today { color: var(--muted); }
@@ -100,7 +97,6 @@
     overflow-y: auto;
     overflow-anchor: none;
     border-top: 1px solid var(--border);
-    /* settle on the week holding a month's 1st, just under the sticky day row */
     scroll-snap-type: y proximity;
     scroll-padding-top: var(--head-h);
   }

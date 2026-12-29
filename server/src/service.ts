@@ -664,7 +664,6 @@ export class Service {
     return this.clearDay(id, day, 0, { unchecked: day }, ctx);
   }
 
-  // a skipped day is neither done nor missed; it lowers that week's target by one
   skipHabit(id: string, day: string, ctx: WriteCtx): Habit {
     return transaction(this.db, () => {
       const habit = this.liveHabit(id);
@@ -680,7 +679,6 @@ export class Service {
     return this.clearDay(id, day, 1, { unskipped: day }, ctx);
   }
 
-  // sets the day to done (0) or skipped (1), replacing the other; true if anything changed
   private markDay(id: string, day: string, skipped: 0 | 1): boolean {
     return this.db.prepare(
       `INSERT INTO habit_checks (habit_id, day, created_at, skipped) VALUES (?, ?, ?, ?)

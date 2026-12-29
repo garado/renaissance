@@ -8,6 +8,10 @@
   import { lastDays, weekCount, weekday, weekTarget, type Habit } from '../lib/habits'
   import { today as localToday } from '../lib/dates'
   import HabitDays from '../components/HabitDays.svelte'
+  import { isConflict } from '../lib/session.svelte'
+  import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
+  import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
+  import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
 
   let today = $state('')
   let fronts = $state<Front[]>([])
@@ -49,7 +53,6 @@
   const isOpen = (t: Task) => t.status === 'todo' || t.status === 'started'
   const isLive = (c: Campaign) => c.status !== 'done' && c.status !== 'dropped'
 
-  // active habits of live campaigns, by front then campaign order
   type HabitItem = { habit: Habit; campaign: Campaign; color: string }
   const habits = $derived.by(() => {
     const frontRank = new Map(fronts.map((f, i) => [f.id, i]))
@@ -64,7 +67,59 @@
       )
   })
 
-  // same days as HabitDays, which uses the browser's date
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+
+  type TodayItem = {
+    key: string; name: string; sub: string; color: string; order: string
+    label: string; late: boolean; task?: Task; run: () => void
+  }
+  let tickedHere = $state(new Set<string>())
+
+  const todayItems = $derived.by(() => {
+    if (!today) return []
+    const out: TodayItem[] = []
+    const consider = (due: string | null, scheduled: string | null) => {
+      if (due && isPast(due, today)) return { label: dueText(due, today), late: true, order: `0${sortKey(due)}` }
+      if (due && period(due)?.end === today) return { label: 'due today', late: false, order: '1' }
+      if (scheduled === today) return { label: 'scheduled', late: false, order: '2' }
+      return null
+    }
+    for (const c of campaigns) {
+      if (!isLive(c)) continue
+      const hit = consider(c.due_on, c.scheduled_on)
+      if (!hit) continue
+      out.push({
+        key: c.id, name: c.name, sub: front(c.front_id)?.name ?? '', color: front(c.front_id)?.color ?? 'var(--border-strong)',
+        ...hit, run: () => modals.show({ kind: 'campaign', campaign: c }),
+      })
+    }
+    for (const t of tasks) {
+      if (!isOpen(t) && !tickedHere.has(t.id)) continue
+      const hit = consider(t.due_on, t.scheduled_on)
+      if (!hit) continue
+      const c = campaign(t.campaign_id)
+      out.push({
+        key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
+        ...hit, task: t, run: () => modals.show({ kind: 'task', task: t }),
+      })
+    }
+    return out.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name))
+  })
+
+  async function tick(t: Task) {
+    const status = t.status === 'done' ? 'todo' : 'done'
+    try {
+      const updated = await call(api.PATCH('/tasks/{id}', { params: { path: { id: t.id } }, body: { version: t.version, status } }))
+      tasks = tasks.map((x) => (x.id === t.id ? updated : x))
+      tickedHere = new Set(tickedHere).add(t.id)
+      error = null
+    } catch (err) {
+      error = isConflict(err) ? 'That task changed somewhere else. Showing the latest version.' : errorMessage(err)
+      await load()
+    }
+  }
+
   const habitToday = localToday()
   const habitDays = lastDays(habitToday)
 
@@ -141,8 +196,44 @@
 {#if !loaded && !error}
   <p class="muted">loading…</p>
 {:else if loaded}
-  {#if habits.length > 0}
-    <h1 class="focus-title">Habits</h1>
+  <h1 class="focus-title">{greeting}</h1>
+  <div class="now-row">
+  <section aria-label="today">
+  <h2 class="label">today</h2>
+  {#if todayItems.length === 0}
+    <p class="muted empty">No tasks due.</p>
+  {:else}
+    <ul class="today">
+      {#each todayItems as item (item.key)}
+        <li class={{ done: item.task?.status === 'done' }}>
+          {#if item.task}
+            <button
+              class="mark"
+              onclick={() => tick(item.task!)}
+              aria-label="{item.name}: {item.task.status === 'done' ? 'done' : 'mark done'}"
+              {@attach tip(item.task.status === 'done' ? 'undo' : 'mark done')}
+            >
+              {#if item.task.status === 'done'}<CheckCircleIcon size="1.05rem" weight="fill" />{:else if item.task.status === 'started'}<CircleHalfIcon size="1.05rem" weight="bold" />{:else}<CircleIcon size="1.05rem" weight="bold" />{/if}
+            </button>
+          {:else}
+            <span class="mark"></span>
+          {/if}
+          <button class="name" style:--c={item.color} onclick={item.run}>
+            <span class="title">{item.name}</span>
+            <span class="sub">{item.sub}</span>
+          </button>
+          <span class={['when', { danger: item.late }]}>{item.label}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  </section>
+
+  <section aria-label="habits">
+  <h2 class="label">habits</h2>
+  {#if habits.length === 0}
+    <p class="muted empty">-</p>
+  {:else}
     <ul class="habits">
       <li class="head" aria-hidden="true">
         <span></span>
@@ -166,7 +257,10 @@
       {/each}
     </ul>
   {/if}
-  <h1 class="focus-title">Current focus</h1>
+  </section>
+  </div>
+
+  <h1 class="focus-title">Looking ahead</h1>
   <div class="horizons">
     {#each COLUMNS as col (col.id)}
       <section class="horizon" aria-label={col.label}>
@@ -209,9 +303,38 @@
   .focus .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .focus .when.danger { color: var(--danger); }
   .empty { font-size: 0.85rem; }
+  .now-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 3rem;
+    margin-bottom: 2rem;
+  }
+  @media (max-width: 60rem) {
+    .now-row { grid-template-columns: minmax(0, 1fr); }
+  }
+  .now-row section { min-width: 0; }
+  .today {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) max-content;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+  }
+  .today li { display: contents; }
+  .today .mark { display: inline-flex; color: var(--muted); width: 1.05rem; }
+  .today .mark:hover { color: var(--fg); }
+  .today .name { display: flex; flex-direction: column; text-align: left; overflow-wrap: anywhere; line-height: 1.3; padding-left: 0.5rem; border-left: 2px solid var(--c); margin-right: 0.75rem; }
+  .today .name:hover .title { color: var(--muted); }
+  .today .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .today .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .today .when.danger { color: var(--danger); }
+  .today .done .title { text-decoration: line-through; color: var(--muted); }
+  .today .done .mark { color: var(--fg); }
   .habits {
     list-style: none;
-    margin: 0 0 2rem;
+    margin: 0;
     padding: 0;
     display: grid;
     grid-template-columns: minmax(0, max-content) max-content max-content;

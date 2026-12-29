@@ -20,7 +20,6 @@ export function weekCount(h: Habit, today: string): number {
   return h.checks.filter((d) => d >= monday && d <= today).length
 }
 
-/** per_week, less one for each day skipped in the week holding `day` */
 export function weekTarget(h: Habit, day: string): number {
   const monday = mondayOf(day)
   const sunday = addDays(monday, 6)

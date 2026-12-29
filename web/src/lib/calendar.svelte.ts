@@ -6,8 +6,6 @@ export const calendarZoom = new Choice('zoom.calendar', [
   { id: 'year', label: 'year' },
 ])
 
-// first day of the month in focus, shared so zooming keeps your place;
-// origin is where a click in the year view asked to zoom into (css transform-origin)
 export const calendar = $state<{ focus: string; origin: string | null }>({ focus: `${today().slice(0, 7)}-01`, origin: null })
 
 const EPOCH = '2000-01-03' // a monday

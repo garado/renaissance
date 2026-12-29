@@ -4,11 +4,9 @@
   import CalendarMonths from './CalendarMonths.svelte'
   import CalendarYears from './CalendarYears.svelte'
 
-  // the year view sits "above" the month view: it is big when the month view is shown, and the month view is small when the year view is
   const YEAR_SCALE = 1.06
   const MONTH_SCALE = 0.94
 
-  // where the focused month sits in the year view, roughly: its column, and its half-year row near the top
   function guessOrigin(): string {
     const m = Number(calendar.focus.slice(5, 7)) - 1
     const cols = matchMedia('(max-width: 60rem)').matches ? 4 : 6
@@ -20,7 +18,6 @@
   let origin = $state('50% 30%')
   let current = $state(calendarZoom.current)
 
-  // pick the origin before the views swap so both sides of the swap use it
   $effect.pre(() => {
     const next = calendarZoom.current
     if (next === current) return
@@ -29,7 +26,6 @@
     current = next
   })
 
-  // scales from `scale` to 1 on the way in, and from 1 to `scale` on the way out, fading with it
   function zoom(_node: Element, { scale }: { scale: number }) {
     return {
       duration: 220,
@@ -52,7 +48,6 @@
 </div>
 
 <style>
-  /* old and new views share one cell while they cross */
   .frame { display: grid; overflow: hidden; }
   .zoom { grid-area: 1 / 1; min-width: 0; }
 </style>
