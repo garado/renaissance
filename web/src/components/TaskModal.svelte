@@ -17,7 +17,7 @@
   import RepeatInput from './RepeatInput.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
-  import { Choice } from '../lib/choice.svelte'
+  import { Choice, useModalView } from '../lib/choice.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
@@ -25,6 +25,7 @@
     { id: 'checklist', label: 'subtasks' },
     { id: 'logs', label: 'logs' },
   ])
+  useModalView(sideView)
 
   // svelte-ignore state_referenced_locally
   const start = { ...task }

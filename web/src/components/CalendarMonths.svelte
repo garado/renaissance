@@ -231,5 +231,6 @@
   .day.past .num { color: var(--muted); }
   .day.out { background: var(--bg-sunken); }
   .day.out .num { color: var(--muted); }
-  .day.now .num { background: var(--fg); color: var(--bg); padding: 0 0.3rem; }
+  .day.now { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .day.now .num { color: var(--fg); }
 </style>

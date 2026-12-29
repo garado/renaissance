@@ -5,6 +5,7 @@
   import { addDays, formatDuration } from '../lib/dates'
   import { amountText } from '../lib/counters'
   import { workLogsState, type WorkLog } from '../lib/worklogs.svelte'
+  import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
 
   let editing = $state<WorkLog | null>(null)
   let sentinel = $state<HTMLElement>()
@@ -59,6 +60,8 @@
     observer.observe(sentinel)
     return () => observer.disconnect()
   })
+
+  usePageKeys({ jump: (dir) => jumpRows(dir) })
 </script>
 
 <div class="bar muted">
@@ -84,7 +87,7 @@
 
   <div class="days">
     {#each days as day (day.date)}
-      <section>
+      <section data-jump>
         <header>
           <span class={{ today: day.date === workLogsState.today }}>{dayName(day.date)}</span>
           <span class="muted num">{day.minutes ? time(day.minutes) : ''}</span>
@@ -101,12 +104,14 @@
                 onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), (editing = log))}
               >
                 <span class="main">
+                  <span class="head">
                   <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="duration">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
                     <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
                   {:else if log.task_title}
                     <span class="sub">{campaign?.name ?? ''}</span>
                   {/if}
+                  </span>
                   {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
@@ -178,8 +183,9 @@
     flex-direction: column;
     min-width: 0;
   }
-  .name { overflow-wrap: anywhere; padding-left: 0.6rem; border-left: 2px solid var(--c); font-weight: 700; }
-  .sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; padding-left: var(--inset); }
+  .head { display: flex; flex-direction: column; padding-left: 0.6rem; border-left: 2px solid var(--c); }
+  .name { overflow-wrap: anywhere; font-weight: 700; }
+  .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; margin-top: -0.1rem; color: var(--muted); overflow-wrap: anywhere; }
   .note { padding-left: var(--inset); font-size: 0.9rem; }
   .duration { color: var(--muted); margin-left: 0.3em; font-weight: 400; }
   .running { color: var(--danger); }

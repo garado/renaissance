@@ -9,7 +9,7 @@
   import Select from './Select.svelte'
   import FuzzyDateInput from './FuzzyDateInput.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
-  import { Choice } from '../lib/choice.svelte'
+  import { Choice, useModalView } from '../lib/choice.svelte'
   import { groupsState } from '../lib/groups.svelte'
   import { errorMessage } from '../lib/session.svelte'
   import Modal from './Modal.svelte'
@@ -40,6 +40,7 @@
     { id: 'counters', label: 'counters' },
     { id: 'logs', label: 'logs' },
   ])
+  useModalView(sideView)
 
   // svelte-ignore state_referenced_locally
   const start = { ...campaign, tag_front_ids: [...campaign.tag_front_ids] }

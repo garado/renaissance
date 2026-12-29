@@ -26,7 +26,7 @@
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
-  import { pageView } from './lib/choice.svelte'
+  import { modalView, pageView } from './lib/choice.svelte'
   import { stepBoard } from './lib/board-keys'
   import { pageKeys } from './lib/page-keys.svelte'
   import { calendarStep, calendarZoom } from './lib/calendar.svelte'
@@ -82,18 +82,25 @@
       const jump = e.shiftKey && (e.key === 'J' || e.key === 'K') ? (e.key === 'J' ? 1 : -1) : 0
       const toggleAll = e.shiftKey && e.key === 'E' && pageKeys.toggleAll !== null
       const zoomKey = e.key === 'z' && calendarStep.fn !== null
-      const todayKey = e.key === 't' && calendarStep.today !== null
+      const todayKey = e.key === 't' && (calendarStep.today ?? pageKeys.today) !== null
       if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !toggleAll && !todayKey) return
       const t = e.target as HTMLElement
       const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)
-      if (typing || document.querySelector('dialog[open]') || searching) return
+      if (typing || searching) return
+      if (document.querySelector('dialog[open]')) {
+        if (viewKey && modalView.choice) {
+          e.preventDefault()
+          modalView.choice.cycle(e.shiftKey ? -1 : 1)
+        }
+        return
+      }
       e.preventDefault()
       if (page) location.hash = `#/${page}`
       else if (step) stepBoard(step)
       else if (jump) (calendarStep.fn ?? pageKeys.jump)?.(jump)
       else if (toggleAll) pageKeys.toggleAll?.()
       else if (zoomKey) calendarZoom.cycle(1)
-      else if (todayKey) calendarStep.today?.()
+      else if (todayKey) (calendarStep.today ?? pageKeys.today)?.()
       else if (viewKey) pageView.choice?.cycle(e.shiftKey ? -1 : 1)
       else searching = true
     }

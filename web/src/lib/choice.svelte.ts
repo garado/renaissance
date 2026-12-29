@@ -35,6 +35,18 @@ export class Choice<O extends ChoiceOption = ChoiceOption> {
 // the open page's view choice, cycled with v
 export const pageView: { choice: Choice | null } = { choice: null }
 
+// the open edit window's side view
+export const modalView: { choice: Choice | null } = { choice: null }
+
+export function useModalView(choice: Choice): void {
+  $effect(() => {
+    modalView.choice = choice
+    return () => {
+      if (modalView.choice === choice) modalView.choice = null
+    }
+  })
+}
+
 export function usePageView(choice: Choice): void {
   $effect(() => {
     pageView.choice = choice
