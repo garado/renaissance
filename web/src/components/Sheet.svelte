@@ -78,7 +78,7 @@
   .sheet :global(button.title:hover) { color: var(--muted); }
 
   .sheet :global(tr.child td.name), .sheet :global(tr.add td) { padding-left: 1.1rem; }
-  /* tree guides: a vertical line down each level of children, inset at the first and last child */
+  /* tree guides: the parent's line runs past all its rows, nested ones included, inset at its first and last row */
   .sheet :global(tr.child td.name), .sheet :global(tr.sub td.name) {
     --guide: linear-gradient(var(--border-strong), var(--border-strong));
     --t: 0rem;
@@ -86,15 +86,18 @@
     background: var(--guide) no-repeat 0.35rem var(--t) / 1px calc(100% - var(--t) - var(--b));
   }
   .sheet :global(tr.head + tr.child td.name), .sheet :global(tr.head + tr.sub td.name) { --t: 0.35rem; }
-  .sheet :global(tr.child:not(.nested):not(:has(~ tr.child:not(.nested), ~ tr.sub)) td.name),
-  .sheet :global(tr.sub:not(:has(~ tr.sub, ~ tr.child:not(.nested))) td.name) { --b: 0.35rem; }
-  /* campaigns in a group get a second line; the first only carries on if another group follows */
-  .sheet :global(tr.child.nested td.name) { background: var(--guide) no-repeat 1.45rem var(--t) / 1px calc(100% - var(--t) - var(--b)); }
-  .sheet :global(tr.sub + tr.child.nested td.name) { --t: 0.35rem; }
-  .sheet :global(tr.child.nested:not(:has(+ tr.child.nested)) td.name) { --b: 0.35rem; }
-  .sheet :global(tr.child.nested:has(~ tr.sub) td.name) {
-    background: var(--guide) no-repeat 0.35rem 0 / 1px 100%, var(--guide) no-repeat 1.45rem var(--t) / 1px calc(100% - var(--t) - var(--b));
+  .sheet :global(tr.child:not(:has(~ tr.child, ~ tr.sub)) td.name),
+  .sheet :global(tr.sub:not(:has(~ tr.child, ~ tr.sub)) td.name) { --b: 0.35rem; }
+  /* nested rows add their own line, inset at the ends of their run */
+  .sheet :global(tr.child.nested td.name) {
+    --t2: 0rem;
+    --b2: 0rem;
+    background:
+      var(--guide) no-repeat 0.35rem var(--t) / 1px calc(100% - var(--t) - var(--b)),
+      var(--guide) no-repeat 1.45rem var(--t2) / 1px calc(100% - var(--t2) - var(--b2));
   }
+  .sheet :global(tr.sub + tr.child.nested td.name) { --t2: 0.35rem; }
+  .sheet :global(tr.child.nested:not(:has(+ tr.child.nested)) td.name) { --b2: 0.35rem; }
 
   .sheet :global(tr.child.done .title) { color: var(--muted); text-decoration: line-through; }
 
