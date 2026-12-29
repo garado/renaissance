@@ -105,7 +105,9 @@
       }
       e.preventDefault()
       if (page) location.hash = `#/${page}`
+      else if (step && calendarStep.fn && calendarZoom.current === 'day') calendarStep.fn(step)
       else if (step) stepBoard(step)
+      else if (jump && calendarZoom.current === 'day' && calendarStep.fn) return
       else if (jump) (calendarStep.fn ?? pageKeys.jump)?.(jump)
       else if (toggleAll) pageKeys.toggleAll?.()
       else if (zoomKey) calendarZoom.cycle(1)
