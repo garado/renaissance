@@ -21,9 +21,33 @@ Use these words in code, the UI and replies:
 | task | task (a campaign's subtask) |
 | inbox | tasks with no campaign |
 | Slipstream | timeline |
-| work log | "I worked on X on day Y", optional duration and note |
+| work log | "I worked on X on day Y", optional duration, note, and amount toward a counter |
+| habit | something a campaign does N days a week, ticked per day |
+| counter | something a campaign counts toward a target: an amount ("books") or time (minutes of its logs) |
 
 Show front names bare ("Intellectual", not "The intellectual front"). Fronts are always active: there is no active/paused distinction in the UI.
+
+### What exists
+
+- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. They are "resting" (BellSimpleZ icon) when they have no open tasks and no active habits.
+- **Groups:** campaign groups inside a front.
+- **Tasks:**
+  - `checklist`, shown in the UI as "subtasks"
+  - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
+- **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
+- **Habits:** belong to a campaign, `per_week` 1–7, with a day-by-day `habit_checks` table.
+- **Counters:** belong to a campaign.
+  - `measure` is `count`, where logs add an `amount` by naming `counter_id`, or `time`, which adds up the minutes of all the campaign's logs.
+  - `period` is `total`, `week`, `month`, `year`, or `rolling` with `window_days`.
+- **Timer:** starts a work log. `/timer/resume` restarts the last stopped log.
+- **Settings page** (`#/settings`):
+  - token and sign out
+  - clients: create, rotate, revoke
+  - backups
+  - theme and timezone
+- **Backups:** `VACUUM INTO` a local temp file, then an async copy to `backup_dir` (often a network share), so requests don't stall. A nightly check runs only when `buildApp({ backups: true })` (`main.ts`).
+- **Home:** only the "Current focus" row of rolling columns (next 7 days … next 5 years).
+- **The `claude` client** exists for bulk data entry through the API. Get a token with `npm run client:token -- claude` (this replaces its old token), use it, then delete it.
 
 ## Layout
 
@@ -68,6 +92,8 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 - **Migrations:** `server/migrations/NNN_name.sql`, applied in order at startup. Never edit an applied migration; add a new one.
   - The user's dev server watches `migrations/` and `../api`. Saving a migration file there restarts it, which applies the migration to the user's real database at once.
   - So write a new migration in the scratchpad first and test it on a copy of `server/data/renaissance.db`. Move it into `migrations/` only after that.
+  - Write the server code first, then copy the migration in, then copy the spec in. A spec operation with no handler crashes the dev server, and code that uses a missing column fails until its migration runs.
+  - **CHECK constraints can't be altered.** A new entity type means rebuilding `events` (copy `014_habits.sql`). A table that other tables reference (e.g. `counters`) is rebuilt with `PRAGMA defer_foreign_keys = ON` and a temp copy (see `016_counter_time.sql`). Test this with rows that point at it.
 - TypeScript is pinned to 5, because openapi-typescript needs the TS 5 JS API.
 - `server/seed/fronts.local.json` holds the user's real fronts and is gitignored.
 
@@ -87,6 +113,9 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 - **Tooltips:** use the `tip(text)` attachment (`lib/tooltip.svelte.ts`), never the native `title` tooltip.
 - **Icons:** phosphor-svelte, imported one at a time: `import X from 'phosphor-svelte/lib/XIcon'`.
 - **CSS:** class names show up readable in the browser as `svelte-<Component>-<hash>` (set in `svelte.config.js`).
+- **Edit windows:** go through the `modals` host (`lib/modals.svelte.ts`, rendered by `App.svelte`). Only one is open at a time, and Esc goes back through history. Use `modals.show({ kind, … }, from)`.
+- **`Modal.svelte` styles `form :global(.row)`.** Never call your own element `.row` inside a window (this broke the logs list).
+- **Global sheet styles** live in `Sheet.svelte`, including the tree guide lines. `CampaignSheet.svelte` has a style block of its own.
 
 ### UI style
 
@@ -94,7 +123,16 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 - Tokens live in `web/src/app.css`. The base font size is 18px, and text selection is `#ebe2c5`.
 - Colour comes only from the front palette (`lib/palette.ts`).
 - Keep spacing tight: the user often asks to remove empty space. No dead gaps between headers and content.
-- Lowercase UI labels ("+ add task", "view board / list", "sort a-z").
+- Lowercase UI labels ("view board / sheets", "sort a-z").
+- **Conventions the user asked for:**
+  - Placeholders are a plain `-`, never an em dash.
+  - Sort direction is shown as `(asc)`/`(desc)` text.
+  - Counts are written `name (n)`.
+  - The `/` separator is used between choices.
+- **Section headers** (fronts lanes, board columns) are a `label (n)` row with a `+` on the right. No "+ add …" rows at the bottom.
+- **Expand/collapse chevrons go to the right of their label.** Children get only a vertical guide line, inset at the ends.
+- **Header:** `fronts campaigns slipstream logs / log work` on the left; timer, search and settings icons on the right.
+- **Edit windows have two columns.** The right one is `view a (n) / b (n) / …` with a `+`. It scrolls on its own, sized by the left column.
 
 ## Checking UI changes
 
@@ -108,8 +146,14 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 
 - Edit Svelte files with the Edit tool. Shell one-liners break: zsh mangles backticks, and `#` clashes with `{#if}`.
 - The system has no Python and no jq. Use node or perl, written as script files in the scratchpad.
+- **Perl substitutions break on Svelte code:**
+  - Unbalanced braces in a `s{}{}` replacement break it, and so does a `~` delimiter when the text has non-ASCII characters.
+  - Perl silently interpolates `${x}` (it ate `${c.name}` twice).
+  - Prefer the Edit tool. When a script is unavoidable, check the result with `grep -F`.
 
 ## Replies to the user
 
 - Keep them short: what changed, how it works, what was not tested, and the changed files.
 - When the user asks for an opinion, give one recommendation, not a survey.
+- Terse and plain, no pitch tone. Code comments only where needed: short and lowercase.
+- Untried ideas the user may want next: quick capture (`n` → inbox), undated active work on Home, ticking from Home, a weekly review page, and the Light Phone client.
