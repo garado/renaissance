@@ -824,7 +824,7 @@ export class Service {
   }
 
   // a log counts toward a live counter of its own campaign, with an amount; an amount needs a counter
-  private assertCounting(campaignId: string, counterId: string | null, amount: number | null): void {
+  private assertCounting(campaignId: string | null, counterId: string | null, amount: number | null): void {
     if (counterId === null) {
       if (amount !== null) throw badRequest('amount: give a counter_id to count toward');
       return;
@@ -915,27 +915,30 @@ export class Service {
       if (input.id && this.row('work_logs', input.id)) {
         return { entity: this.getWorkLog(input.id), created: false };
       }
-      this.assertExists('campaigns', input.campaign_id, 'campaign_id');
+      const campaignId = input.campaign_id ?? null;
+      if (campaignId) this.assertExists('campaigns', campaignId, 'campaign_id');
       const taskId = input.task_id ?? null;
       if (taskId) {
         const task = this.row('tasks', taskId);
         if (!task || task.deleted_at !== null) throw badRequest(`task_id: ${taskId} does not exist`);
-        if (task.campaign_id !== input.campaign_id) throw badRequest('task_id: that task is in another campaign');
+        if (task.campaign_id !== campaignId) throw badRequest('task_id: that task is in another campaign');
       }
       const workedOn = input.worked_on ?? this.today();
       this.assertNotFuture(workedOn);
-      this.assertCounting(input.campaign_id, input.counter_id ?? null, input.amount ?? null);
+      if (!campaignId && input.minutes) throw badRequest('minutes: journal entries have no duration');
+      if (!campaignId && !input.note?.trim()) throw badRequest('note: journal entries need one');
+      this.assertCounting(campaignId, input.counter_id ?? null, input.amount ?? null);
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
         `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, counter_id, amount, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, input.campaign_id, taskId, workedOn, input.minutes ?? null, input.note ?? null,
+        id, campaignId, taskId, workedOn, input.minutes ?? null, input.note ?? null,
         input.counter_id ?? null, input.amount ?? null, now, now,
       );
       const entity = this.getWorkLog(id);
-      const frontId = this.frontOfCampaign(input.campaign_id);
-      this.appendEvent(ctx, 'work_log', id, 'created', frontId, input.campaign_id, entity);
+      const frontId = this.frontOfCampaign(campaignId);
+      this.appendEvent(ctx, 'work_log', id, 'created', frontId, campaignId, entity);
       this.touchFront(frontId);
       return { entity, created: true };
     });
@@ -946,14 +949,17 @@ export class Service {
       const current = this.row('work_logs', id);
       if (!current) throw notFound('Work log', id);
       this.assertVersion(patch.version, current, () => this.getWorkLog(id));
-      if (patch.campaign_id !== undefined) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
+      if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
       if (patch.worked_on !== undefined) this.assertNotFuture(patch.worked_on);
 
       if (patch.campaign_id !== undefined || patch.counter_id !== undefined || patch.amount !== undefined) {
         const pick = <K extends 'campaign_id' | 'counter_id' | 'amount'>(k: K) => (patch[k] !== undefined ? patch[k] : current[k]);
-        this.assertCounting(pick('campaign_id') as string, pick('counter_id') as string | null, pick('amount') as number | null);
+        this.assertCounting(pick('campaign_id') as string | null, pick('counter_id') as string | null, pick('amount') as number | null);
       }
       const changes = diff(current, patch, WORK_LOG_FIELDS);
+      const after = { ...current, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v[1]])) };
+      if (!after.campaign_id && after.minutes) throw badRequest('minutes: journal entries have no duration');
+      if (!after.campaign_id && !(after.note as string | null)?.trim()) throw badRequest('note: journal entries need one');
       const deleting = patch.deleted === true && current.deleted_at === null;
       const restoring = patch.deleted === false && current.deleted_at !== null;
       if (deleting) changes.deleted_at = [null, this.now()];
@@ -961,7 +967,7 @@ export class Service {
       if (Object.keys(changes).length === 0) return this.getWorkLog(id);
 
       this.writeChanges('work_logs', id, patch.version, changes);
-      const campaignId = (patch.campaign_id ?? current.campaign_id) as string;
+      const campaignId = (patch.campaign_id !== undefined ? patch.campaign_id : current.campaign_id) as string | null;
       this.appendEvent(ctx, 'work_log', id, deleting ? 'deleted' : 'updated',
         this.frontOfCampaign(campaignId), campaignId, changes);
       return this.getWorkLog(id);
@@ -1181,9 +1187,9 @@ export class Service {
 
     const logs = this.all(
       `SELECT w.*, t.title AS task_title, n.name AS counter_name, c.name AS _campaign_name, c.front_id AS _front_id
-       FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
+       FROM work_logs w LEFT JOIN campaigns c ON c.id = w.campaign_id LEFT JOIN tasks t ON t.id = w.task_id
        LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL
-       WHERE w.deleted_at IS NULL AND c.deleted_at IS NULL AND w.worked_on BETWEEN ? AND ?
+       WHERE w.deleted_at IS NULL AND (c.id IS NULL OR c.deleted_at IS NULL) AND w.worked_on BETWEEN ? AND ?
        ${q.front_id ? 'AND c.front_id = ?' : ''}
        ORDER BY w.worked_on, w.created_at`,
       from, to, ...frontArgs,
@@ -1194,7 +1200,7 @@ export class Service {
         key: dayKey(on),
         item: {
           kind: 'work_log', on, work_log: log as WorkLog,
-          campaign_name: _campaign_name as string, front_id: (_front_id as string) ?? null,
+          campaign_name: (_campaign_name as string | null) ?? null, front_id: (_front_id as string) ?? null,
         },
       });
     }
@@ -1418,7 +1424,7 @@ export class Service {
          UNION ALL SELECT id, name FROM campaigns WHERE id IN (${marks})
          UNION ALL SELECT id, name FROM fronts WHERE id IN (${marks})
          UNION ALL SELECT id, name FROM campaign_groups WHERE id IN (${marks})
-         UNION ALL SELECT w.id, c.name FROM work_logs w JOIN campaigns c ON c.id = w.campaign_id WHERE w.id IN (${marks})`,
+         UNION ALL SELECT w.id, COALESCE(c.name, 'journal') FROM work_logs w LEFT JOIN campaigns c ON c.id = w.campaign_id WHERE w.id IN (${marks})`,
         ...chunk, ...chunk, ...chunk, ...chunk, ...chunk,
       )) names.set(r.id as string, r.name as string);
     }

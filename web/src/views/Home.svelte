@@ -132,12 +132,12 @@
   const recent = $derived.by(() => {
     const seen = new Set<string>()
     const out: Recent[] = []
-    const timed = logs.filter((l) => l.started_at).sort((a, b) => (b.ended_at ?? b.started_at!).localeCompare(a.ended_at ?? a.started_at!))
+    const timed = logs.filter((l) => l.started_at && l.campaign_id).sort((a, b) => (b.ended_at ?? b.started_at!).localeCompare(a.ended_at ?? a.started_at!))
     for (const l of timed) {
-      const key = l.task_id ?? l.campaign_id
+      const key = (l.task_id ?? l.campaign_id)!
       if (seen.has(key)) continue
       seen.add(key)
-      const c = campaign(l.campaign_id)
+      const c = campaign(l.campaign_id!)
       if (!c || !isLive(c)) continue
       const task = l.task_id ? tasks.find((x) => x.id === l.task_id) : null
       if (l.task_id && (!task || !isOpen(task))) continue

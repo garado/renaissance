@@ -22,6 +22,7 @@ Use these words in code, the UI and replies:
 | inbox | tasks with no campaign |
 | schedule | timeline (views: timeline / front / calendar) |
 | work log | "I worked on X on day Y", optional duration, note, and amount toward a counter |
+| journal entry | a work log with no campaign: a day and a note (required), no duration |
 | habit | something a campaign does N days a week, ticked per day |
 | counter | something a campaign counts toward a target: an amount ("books") or time (minutes of its logs) |
 

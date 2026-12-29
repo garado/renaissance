@@ -21,7 +21,7 @@ class WorkLogsState {
   #loading = false
   readonly live = new Live(() => this.reload(), () => this.#loading || this.loadingOlder)
 
-  campaign(id: string): Campaign | undefined {
+  campaign(id: string | null): Campaign | undefined {
     return this.campaigns.find((c) => c.id === id)
   }
 

@@ -14,7 +14,8 @@
 
   type WorkLog = components['schemas']['WorkLog']
 
-  let { log = null, campaign = '', taskId = null, taskTitle = null, counter = null, onClose, onSaved }: {
+  let { log = null, campaign = '', taskId = null, taskTitle = null, counter = null, journal: startJournal = false, onClose, onSaved }: {
+    journal?: boolean
     counter?: string | null
     log?: WorkLog | null
     campaign?: string
@@ -31,6 +32,8 @@
   let campaigns = $state<Campaign[]>([])
   // svelte-ignore state_referenced_locally
   let campaignId = $state(start?.campaign_id ?? campaign)
+  // svelte-ignore state_referenced_locally
+  let journal = $state(start ? start.campaign_id === null : startJournal)
   // svelte-ignore state_referenced_locally
   const task = start ? { id: start.task_id, title: start.task_title } : { id: taskId, title: taskTitle }
   // svelte-ignore state_referenced_locally
@@ -77,7 +80,7 @@
     return Number.isFinite(n) && n !== 0 ? n : undefined
   })
 
-  type Fields = { campaign_id: string; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null }
+  type Fields = { campaign_id: string | null; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null }
 
   // svelte-ignore state_referenced_locally
   let saved: Fields | null = start
@@ -89,13 +92,16 @@
 
   async function persist(): Promise<string | null | undefined> {
     if (deleted) return undefined
-    if (!campaignId) return base ? 'Pick a campaign.' : undefined
-    if (minutes === undefined) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
+    if (journal && !note.trim()) return base ? 'needs a note' : undefined
+    if (!journal && !campaignId) return base ? 'Pick a campaign.' : undefined
+    if (minutes === undefined && !journal) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
     if (amount === undefined) return 'Amount must be a number other than 0.'
-    const now: Fields = { campaign_id: campaignId, worked_on: workedOn, minutes, note: note.trim() || null, counter_id: counting, amount }
+    const now: Fields = journal
+      ? { campaign_id: null, worked_on: workedOn, minutes: null, note: note.trim() || null, counter_id: null, amount: null }
+      : { campaign_id: campaignId, worked_on: workedOn, minutes: minutes ?? null, note: note.trim() || null, counter_id: counting, amount }
     try {
       if (!base) {
-        base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown ? task.id : null } }))
+        base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown && !journal ? task.id : null } }))
         saved = now
         onSaved?.()
         return null
@@ -122,7 +128,7 @@
   }
 
   const autosave = new Autosave(persist)
-  watchChanges(() => JSON.stringify([campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
+  watchChanges(() => JSON.stringify([journal, campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
 
   async function resume() {
     await autosave.flush()
@@ -156,8 +162,8 @@
   }
 </script>
 
-<Modal label={start ? 'Edit work log' : 'Log work'} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
-  <h2 class="title">{start ? 'edit work log' : 'log work'}</h2>
+<Modal wide label={start ? "Edit work log" : "Log work"} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
+  <h2 class="title">{journal ? 'journal' : start ? 'edit work log' : 'log work'}</h2>
 
   {#if base && !timerState.running && timerState.resumable?.id === base.id}
     <div class="row">
@@ -167,10 +173,19 @@
   {/if}
 
   <div class="row">
+    <span class="label">type</span>
+    <div class="options">
+      <button type="button" class={{ active: !journal }} onclick={() => (journal = false)}>campaign</button>
+      <button type="button" class={{ active: journal }} onclick={() => (journal = true)}>journal</button>
+    </div>
+  </div>
+  {#if !journal}
+  <div class="row">
     <span class="label">campaign</span>
     <CampaignPicker campaigns={options} {fronts} bind:value={campaignId} />
   </div>
-  {#if taskShown}
+  {/if}
+  {#if taskShown && !journal}
     <div class="row">
       <span class="label">task</span>
       <span>{task.title ?? ''}</span>
@@ -182,7 +197,7 @@
     <input type="date" bind:value={workedOn} max={now} />
   </label>
 
-  {#if counters.length > 0}
+  {#if counters.length > 0 && !journal}
     <div class="row">
       <span class="label">counts</span>
       <div class="counts">
@@ -199,14 +214,16 @@
     </div>
   {/if}
 
+  {#if !journal}
   <label class="row">
     <span class="label">duration</span>
     <input class={['duration', { invalid: minutes === undefined }]} bind:value={duration} placeholder="optional, e.g. 1h 30m" />
   </label>
+  {/if}
 
   <label class="stack">
     <span class="label">note</span>
-    <textarea bind:value={note} rows="3" placeholder="optional"></textarea>
+    <textarea bind:value={note} rows="12" placeholder={journal ? '-' : 'optional'}></textarea>
   </label>
 </Modal>
 

@@ -1099,13 +1099,15 @@ export interface components {
             kind: "work_log";
             on: components["schemas"]["Date"];
             work_log: components["schemas"]["WorkLog"];
-            campaign_name: string;
+            /** @description null for a journal entry. */
+            campaign_name: string | null;
             front_id: string | null;
         };
-        /** @description Time spent on a campaign on a given day, added by hand (also after the fact). */
+        /** @description Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry. */
         WorkLog: {
             id: components["schemas"]["Ulid"];
-            campaign_id: components["schemas"]["Ulid"];
+            /** @description null for a journal entry. */
+            campaign_id: string | null;
             worked_on: components["schemas"]["Date"];
             minutes: number | null;
             /** @description The task this was for, when timed on a task. */
@@ -1137,7 +1139,8 @@ export interface components {
         };
         WorkLogCreate: {
             id?: components["schemas"]["Ulid"];
-            campaign_id: components["schemas"]["Ulid"];
+            /** @description Leave out or null for a journal entry. */
+            campaign_id?: string | null;
             /** @description A task of that campaign, for a log about one task. */
             task_id?: string | null;
             /** @description Defaults to today. Can't be in the future. */
@@ -1151,7 +1154,7 @@ export interface components {
         };
         WorkLogPatch: {
             version: components["schemas"]["Version"];
-            campaign_id?: components["schemas"]["Ulid"];
+            campaign_id?: string | null;
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;
             note?: string | null;

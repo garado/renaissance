@@ -54,6 +54,7 @@
   let hasToken = $state(Boolean(getToken()))
   let theme = $state(currentTheme())
   let loggingWork = $state(false)
+  let journaling = $state(false)
 
   let searching = $state(false)
 
@@ -62,6 +63,7 @@
     ...routes.map((r) => ({ label: `go to ${r}`, run: () => (location.hash = `#/${r}`) })),
     { label: 'go to settings', run: () => (location.hash = '#/settings') },
     { label: 'log work', run: () => (loggingWork = true) },
+    { label: 'write in the journal', run: () => (journaling = true) },
     ...(timerState.running ? [{ label: `stop timer (${timerState.label})`, run: () => void timerState.stop() }] : []),
     { label: `switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, run: toggleTheme },
   ])
@@ -201,6 +203,9 @@
 
   {#if loggingWork}
     <WorkLogModal onClose={() => (loggingWork = false)} onSaved={afterLog} />
+  {/if}
+  {#if journaling}
+    <WorkLogModal journal onClose={() => (journaling = false)} onSaved={afterLog} />
   {/if}
   {#if timerState.justStopped}
     <WorkLogModal log={timerState.justStopped} onClose={() => (timerState.justStopped = null)} onSaved={afterLog} />

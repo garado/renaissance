@@ -34,8 +34,8 @@ export function pastEntries(items: Item[], dayOf: (timestamp: string) => string,
       const sub = running
         ? 'running'
         : [w.minutes ? formatDuration(w.minutes) : '', w.note ?? ''].filter(Boolean).join(' · ') || 'worked on'
-      const title = w.task_title ?? item.campaign_name
-      const line = w.task_title ? [item.campaign_name, sub].join(' · ') : sub
+      const title = w.task_title ?? item.campaign_name ?? 'journal'
+      const line = w.task_title ? [item.campaign_name ?? '', sub].filter(Boolean).join(' · ') : sub
       push(item.on, { key: `w:${w.id}`, icon: 'work', title, sub: line, frontId: item.front_id, faded: false, minutes: w.minutes })
     } else if (item.kind === 'event' && item.event.action === 'status_changed') {
       const e = item.event

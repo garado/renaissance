@@ -6,6 +6,11 @@
   import { amountText } from '../lib/counters'
   import { workLogsState, type WorkLog } from '../lib/worklogs.svelte'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
+  import ToggleControl from '../components/ToggleControl.svelte'
+  import { Toggle } from '../lib/toggle.svelte'
+
+  const showCampaign = new Toggle('show.logs.campaign', 'campaign', { initial: true })
+  const showJournal = new Toggle('show.logs.journal', 'journal', { initial: true })
 
   let editing = $state<WorkLog | null>(null)
   let sentinel = $state<HTMLElement>()
@@ -15,6 +20,7 @@
   const days = $derived.by(() => {
     const out: { date: string; logs: Row[]; minutes: number }[] = []
     for (const log of workLogsState.logs) {
+      if (!(log.campaign_id === null ? showJournal.on : showCampaign.on)) continue
       let day = out.at(-1)
       if (day?.date !== log.worked_on) out.push((day = { date: log.worked_on, logs: [], minutes: 0 }))
       const campaign = workLogsState.campaign(log.campaign_id)
@@ -64,10 +70,11 @@
   usePageKeys({ jump: (dir) => jumpRows(dir) })
 </script>
 
-<div class="bar muted">
-  {#if workLogsState.loaded}
-    <span>this week <span class="num">{time(thisWeek)}</span></span>
-    <span>last 30 days <span class="num">{time(last30)}</span></span>
+<div class="bar">
+  <ToggleControl label="show" toggles={[showCampaign, showJournal]} />
+  {#if workLogsState.loaded && showCampaign.on}
+    <span class="muted">this week <span class="num">{time(thisWeek)}</span></span>
+    <span class="muted">last 30 days <span class="num">{time(last30)}</span></span>
   {/if}
 </div>
 
@@ -82,7 +89,7 @@
   <p class="muted">loading…</p>
 {:else if workLogsState.loaded}
   {#if days.length === 0}
-    <p class="muted">No work logged in the last 30 days. Use <span class="plain">+ log work</span> at the top.</p>
+    <p class="muted">Nothing in the last 30 days.</p>
   {/if}
 
   <div class="days">
@@ -104,6 +111,7 @@
                 onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), (editing = log))}
               >
                 <span class="main">
+                  {#if log.campaign_id}
                   <span class="head">
                   <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="duration">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
@@ -112,7 +120,8 @@
                     <span class="sub">{campaign?.name ?? ''}</span>
                   {/if}
                   </span>
-                  {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
+                  {/if}
+                  {#if log.note}<div class={['note', { journal: !log.campaign_id }]}><Markdown text={log.note} /></div>{/if}
                 </span>
                 <span class="front">{front?.name ?? ''}</span>
               </div>
@@ -135,6 +144,8 @@
 <style>
   .bar {
     display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
     gap: 2rem;
     margin-bottom: 1.25rem;
   }
@@ -146,7 +157,6 @@
     display: flex;
     gap: 0.75rem;
   }
-  .plain { color: var(--fg); }
 
   .days {
     display: flex;
@@ -187,6 +197,7 @@
   .name { overflow-wrap: anywhere; font-weight: 700; }
   .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; margin-top: -0.1rem; color: var(--muted); overflow-wrap: anywhere; }
   .note { padding-left: var(--inset); font-size: 0.9rem; }
+  .note.journal { padding-left: 0; }
   .duration { color: var(--muted); margin-left: 0.3em; font-weight: 400; }
   .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }

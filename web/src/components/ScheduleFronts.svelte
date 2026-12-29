@@ -43,7 +43,8 @@
       const w = item.work_log
       if (!scheduleState.showNotes.on && w.minutes === null && !(w.started_at && !w.ended_at)) continue
       const c = cell(weekOf(item.on), item.front_id)
-      if (!c.campaigns.includes(item.campaign_name)) c.campaigns.push(item.campaign_name)
+      const name = item.campaign_name ?? 'journal'
+      if (!c.campaigns.includes(name)) c.campaigns.push(name)
     }
     const dates = [...byDay.keys()].sort().reverse()
     for (const date of dates) {

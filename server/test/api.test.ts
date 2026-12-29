@@ -881,6 +881,26 @@ describe('work log on a task', () => {
   });
 });
 
+describe('journal entries', () => {
+  test('a work log without a campaign is a journal entry; it can be moved onto a campaign and back', async () => {
+    const { req, front, campaign } = await setup();
+    const made = await req('POST', '/work-logs', { note: 'quiet day, read a lot' });
+    assert.equal(made.status, 201);
+    assert.equal(made.body.campaign_id, null);
+    const c = await campaign((await front()).id);
+    const moved = (await req('PATCH', `/work-logs/${made.body.id}`, { version: made.body.version, campaign_id: c.id })).body;
+    assert.equal(moved.campaign_id, c.id);
+    assert.equal((await req('PATCH', `/work-logs/${made.body.id}`, { version: moved.version, campaign_id: null, minutes: 30 })).status, 400);
+    const back = (await req('PATCH', `/work-logs/${made.body.id}`, { version: moved.version, campaign_id: null })).body;
+    assert.equal(back.campaign_id, null);
+    assert.equal((await req('POST', '/work-logs', { note: 'x', minutes: 20 })).status, 400);
+    assert.equal((await req('POST', '/work-logs', {})).status, 400);
+    assert.equal((await req('PATCH', `/work-logs/${made.body.id}`, { version: back.version, note: null })).status, 400);
+    const items = (await req('GET', '/schedule')).body.items.filter((i: any) => i.kind === 'work_log');
+    assert.deepEqual(items.map((i: any) => [i.work_log.id, i.campaign_name, i.front_id]), [[made.body.id, null, null]]);
+  });
+});
+
 describe('finishing after the fact', () => {
   test('completed_on backdates a finish to midday that day; future days and unfinished things are refused', async () => {
     const { req, front, campaign, task } = await setup();
