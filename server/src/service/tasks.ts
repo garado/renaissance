@@ -1,9 +1,9 @@
 import { transaction } from '../db.ts';
-import { notFound } from '../errors.ts';
+import { notFound, badRequest } from '../errors.ts';
 import { addDays } from '../time.ts';
 import { ulid } from '../ulid.ts';
 import { deferredUntil, effectiveDue, effectivePriority, taskNeedsAction, type CampaignLike } from '../rules.ts';
-import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy } from '../fuzzy.ts';
+import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy, entryPeriod, firstScheduled, nextScheduled, normalizeSchedule, shiftEntry, stepEntry } from '../fuzzy.ts';
 import { type S, type Task, type Query, type WriteCtx, type Created, type Row, type Changes, TASK_FIELDS, OPEN_TASK, toTask, campaignLike, ticked, diff, actionFor, taskStatusStamps, assertDates } from './shared.ts';
 import { Campaigns } from './campaigns.ts';
 
@@ -54,16 +54,17 @@ export class Tasks extends Campaigns {
       const id = input.id ?? ulid();
       const now = this.now();
       const status = input.status ?? 'todo';
+      const schedule = scheduleFrom(input) ?? [];
       this.run(
         `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-           started_at, completed_at, created_at, updated_at, sensitive, priority_inherit)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, sensitive, priority_inherit, schedule)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
-        input.scheduled_on ?? null, input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
+        firstScheduled(schedule), input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
         status === 'done' ? now : null,
-        now, now, input.sensitive ? 1 : 0, input.priority_inherit ? 1 : 0,
+        now, now, input.sensitive ? 1 : 0, input.priority_inherit ? 1 : 0, JSON.stringify(schedule),
       );
       const entity = this.getTask(id);
       const frontId = this.frontOfCampaign(campaignId);
@@ -82,7 +83,9 @@ export class Tasks extends Campaigns {
       assertDates(patch);
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
 
-      const changes = diff(current, patch, TASK_FIELDS);
+      const schedule = scheduleFrom(patch);
+      const fields: Record<string, unknown> = schedule ? { ...patch, schedule, scheduled_on: firstScheduled(schedule) } : patch;
+      const changes = diff(current, fields, TASK_FIELDS);
       const del = this.deleteChange(current, patch.deleted, changes);
       const campaignId = (patch.campaign_id !== undefined ? patch.campaign_id : current.campaign_id) as string | null;
       if ('campaign_id' in changes && patch.position === undefined) {
@@ -140,7 +143,8 @@ export class Tasks extends Campaigns {
       }
     }
     const today = this.today();
-    return tasks.map((t) => {
+    return tasks.map((raw) => {
+      const t = raw.schedule.length ? { ...raw, scheduled_on: nextScheduled(raw.schedule, today) } : raw;
       const c = t.campaign_id ? campaigns.get(t.campaign_id) ?? null : null;
       return {
         ...t,
@@ -166,11 +170,25 @@ export class Tasks extends Campaigns {
         const p = dates[f] ? period(dates[f]!) : null;
         if (p) dates[f] = atPrecision(addDays(p.start, shift), p.precision);
       }
-    } else {
+    }
+    let steps = 0;
+    if (anchor && task.repeat_from !== 'done') {
       // skip periods already gone, so a late tick doesn't leave the next one overdue
       do {
         for (const f of ['scheduled_on', 'due_on'] as const) if (dates[f]) dates[f] = shiftFuzzy(dates[f]!, n, unit);
+        steps++;
       } while (period((dates.due_on ?? dates.scheduled_on)!)!.end < today);
+    }
+    const old = (task.schedule as string[] | undefined) ?? [];
+    let schedule: string[] = dates.scheduled_on ? [dates.scheduled_on] : [];
+    if (old.length && dates.scheduled_on && task.scheduled_on) {
+      if (steps > 0) {
+        // by the interval itself, so monthly and yearly repeats stay on their calendar days
+        schedule = old.map((v) => stepEntry(v, n, unit, steps));
+      } else {
+        const moved = daysBetween(entryPeriod(task.scheduled_on as string)!.start, entryPeriod(dates.scheduled_on)!.start);
+        schedule = old.map((v) => shiftEntry(v, moved));
+      }
     }
     return {
       id: ulid(),
@@ -184,6 +202,8 @@ export class Tasks extends Campaigns {
       repeat: task.repeat,
       repeat_from: task.repeat_from,
       ...dates,
+      scheduled_on: firstScheduled(schedule),
+      schedule,
     };
   }
 
@@ -192,10 +212,10 @@ export class Tasks extends Campaigns {
     const campaignId = t.campaign_id as string | null;
     this.run(
       `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-         created_at, updated_at, sensitive, priority_inherit)
-       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, sensitive, priority_inherit, schedule)
+       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       t.id, campaignId, t.title, t.notes, JSON.stringify(t.checklist), t.priority, t.scheduled_on, t.due_on, t.repeat, t.repeat_from,
-      this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0, t.priority_inherit ? 1 : 0,
+      this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0, t.priority_inherit ? 1 : 0, JSON.stringify(t.schedule ?? []),
     );
     this.appendEvent(ctx, 'task', t.id as string, 'created', this.frontOfCampaign(campaignId), campaignId, this.getTask(t.id as string));
   }
@@ -209,4 +229,15 @@ export class Tasks extends Campaigns {
     const campaignId = t.campaign_id as string | null;
     this.appendEvent(ctx, 'task', id, 'deleted', this.frontOfCampaign(campaignId), campaignId, changes);
   }
+}
+
+/** the schedule a write asks for: `schedule` as given, or `scheduled_on` as a one-entry list; null when neither is sent */
+function scheduleFrom(input: { schedule?: string[]; scheduled_on?: string | null }): string[] | null {
+  if (input.schedule !== undefined) {
+    const list = normalizeSchedule(input.schedule);
+    if (!list) throw badRequest('schedule: each entry is a date or a range like 2027-03-03..2027-03-07');
+    return list;
+  }
+  if (input.scheduled_on !== undefined) return input.scheduled_on ? [input.scheduled_on] : [];
+  return null;
 }

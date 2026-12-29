@@ -792,6 +792,8 @@ export interface components {
          *     Due means by the end of it; scheduled means sometime in it.
          */
         FuzzyDate: string | null;
+        /** @description A fuzzy date, or a range of days like 2027-03-03..2027-03-07. */
+        ScheduleEntry: string;
         /**
          * @description project has an end; ongoing never does (it can't be done) and rests when it has no open tasks.
          * @enum {string}
@@ -985,6 +987,8 @@ export interface components {
             deleted?: boolean;
         };
         Task: {
+            /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
+            schedule: components["schemas"]["ScheduleEntry"][];
             effective_priority: components["schemas"]["Priority"];
             /** @description Read-only. Its due date, else its campaign's when the campaign's tasks go by its dates. */
             effective_due: string | null;
@@ -1026,6 +1030,8 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         TaskCreate: {
+            /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
+            schedule?: components["schemas"]["ScheduleEntry"][];
             /** @description Follow the campaign's priority instead of its own. */
             priority_inherit?: boolean;
             /** @description Blurred in lists until revealed. */
@@ -1044,6 +1050,8 @@ export interface components {
             position?: number;
         };
         TaskPatch: {
+            /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
+            schedule?: components["schemas"]["ScheduleEntry"][];
             /** @description Follow the campaign's priority instead of its own. */
             priority_inherit?: boolean;
             /** @description Blurred in lists until revealed. */

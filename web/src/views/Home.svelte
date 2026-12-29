@@ -3,7 +3,7 @@
   import { store } from '../lib/store.svelte'
   import { addDays, clockTime, dueText, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
-  import { compactDate, period, sortKey } from '../lib/fuzzy'
+  import { compactDate, period, sortKey, entryDays } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
   import { modals } from '../lib/modals.svelte'
   import { lastDays, weekCount, weekday, weekTarget, type Habit } from '../lib/habits'
@@ -96,16 +96,15 @@
 
   function itemsFor(day: string, overdue: boolean): TodayItem[] {
     const out: TodayItem[] = []
-    const consider = (due: string | null, scheduled: string | null) => {
+    const consider = (due: string | null, scheduled: string[]) => {
       if (overdue && due && isPast(due, day)) return { label: dueText(due, today), late: true, order: `0${sortKey(due)}` }
       if (due && period(due)?.end === day) return { label: 'due', late: false, order: '1' }
-      const sp = scheduled ? period(scheduled) : null
-      if (sp && (sp.precision === 'day' || sp.precision === 'week') && sp.start === day) return { label: 'scheduled', late: false, order: '2' }
+      if (scheduled.some((e) => entryDays(e).includes(day))) return { label: 'scheduled', late: false, order: '2' }
       return null
     }
     for (const c of campaigns) {
       if (!isLive(c)) continue
-      const hit = consider(c.due_on, c.scheduled_on)
+      const hit = consider(c.due_on, c.scheduled_on ? [c.scheduled_on] : [])
       if (!hit) continue
       out.push({
         key: c.id, name: c.name, sub: front(c.front_id)?.name ?? '', color: front(c.front_id)?.color ?? 'var(--border-strong)',
@@ -114,7 +113,7 @@
     }
     for (const t of tasks) {
       if (!isOpen(t) && !tickedHere.has(t.id)) continue
-      const hit = consider(t.due_on, t.scheduled_on)
+      const hit = consider(t.due_on, t.schedule)
       if (!hit) continue
       const c = campaign(t.campaign_id)
       out.push({

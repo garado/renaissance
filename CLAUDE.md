@@ -36,6 +36,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - `checklist`, shown in the UI as "subtasks"
   - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
 - **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
+- **Task schedules:** a task's `schedule` is a list of fuzzy dates or day ranges (`2027-03-03..2027-03-07`, only valid here), sorted by start. `scheduled_on` is derived: the next entry not yet over (today while a range runs), so deferral, review and sorting work unchanged. Writing `scheduled_on` sets the schedule to that one date. A task shows on each scheduled day (a week on its first day, a range on every day): `entryDays` in `web/src/lib/fuzzy.ts`. Repeats move every entry by the same number of days. Campaigns keep a single `scheduled_on`.
 - **Priority inheritance:** a task with `priority_inherit` follows its campaign's priority; a campaign with `tasks_inherit_priority` hands its priority to tasks that have none of their own (a task's own priority wins). Read `effective_priority` wherever a task's priority matters. A campaign with `tasks_inherit_dates` lets its tasks go without dates: review doesn't ask for them, and they sort by `effective_due` (their own due, else the campaign's). Inherited dates are never shown as separate calendar/Home/schedule entries.
 - **Sensitive:** tasks, subtasks (`sensitive` on the checklist item) and work logs can be marked sensitive. Lists blur them with the global `.sensitive` class (`app.css`) until hovered; edit windows show them plainly.
 - **Habits:** belong to a campaign, `per_week` 1–7, with a day-by-day `habit_checks` table.
@@ -161,6 +162,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - Unbalanced braces in a `s{}{}` replacement break it, and so does a `~` delimiter when the text has non-ASCII characters.
   - Perl silently interpolates `${x}` (it ate `${c.name}` twice).
   - Prefer the Edit tool. When a script is unavoidable, check the result with `grep -F`.
+- **Node scripts:** never `str.replace(a, b)` with a string `b`. `$'`, `$&` and `` $` `` in `b` are special, so a regex pattern ending in `$'` pasted the rest of `openapi.yaml` into itself, twice. Use `str.split(a).join(b)` or `str.replace(a, () => b)`.
 
 ## Replies to the user
 

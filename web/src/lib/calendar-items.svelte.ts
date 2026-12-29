@@ -1,5 +1,5 @@
 import type { Campaign, Front, Task } from './api'
-import { period } from './fuzzy'
+import { entryDays, period } from './fuzzy'
 import { store } from './store.svelte'
 
 export type DatedItem = {
@@ -58,7 +58,7 @@ class CalendarItems {
       if (t.status === 'dropped') continue
       const c = campaign(t.campaign_id)
       const base = { title: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)', done: t.status === 'done', sensitive: t.sensitive, task: t }
-      put(dayOf(t.scheduled_on, false), { ...base, key: `ts:${t.id}`, due: false })
+      for (const e of t.schedule) for (const d of entryDays(e)) put(d, { ...base, key: `ts:${t.id}:${d}`, due: false })
       put(dayOf(t.due_on, true), { ...base, key: `td:${t.id}`, due: true })
     }
     return map

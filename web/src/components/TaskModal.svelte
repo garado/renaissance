@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import { entryLabel, entryPeriod, parseEntry } from '../lib/fuzzy'
   import Select from './Select.svelte'
   import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
@@ -62,7 +63,17 @@
   const parent = $derived(boardState.campaigns.find((c) => c.id === campaignId))
   const handedDown = $derived(!inherit && !priority && (parent?.tasks_inherit_priority ?? false))
   let campaignId = $state<string>(start.campaign_id ?? '')
-  let scheduledOn = $state(start.scheduled_on ?? '')
+  let schedule = $state<string[]>([...start.schedule])
+  let scheduleDraft = $state('')
+  let draftBad = $state(false)
+  const byStart = (a: string, b: string) => (entryPeriod(a)?.start ?? '').localeCompare(entryPeriod(b)?.start ?? '')
+  function addEntry() {
+    const v = parseEntry(scheduleDraft, today())
+    draftBad = v === undefined
+    if (!v) return
+    if (!schedule.includes(v)) schedule = [...schedule, v].sort(byStart)
+    scheduleDraft = ''
+  }
   let dueOn = $state(start.due_on ?? '')
   let repeat = $state<string | null>(start.repeat)
   let repeatFrom = $state<Task['repeat_from']>(start.repeat_from)
@@ -98,7 +109,7 @@
     newItem = ''
   }
 
-  type Changes = Omit<TaskPatch, 'version' | 'deleted' | 'completed_on'>
+  type Changes = Omit<TaskPatch, 'version' | 'deleted' | 'completed_on' | 'scheduled_on'>
 
   function current(): Required<Changes> {
     return {
@@ -110,7 +121,7 @@
       sensitive,
       priority_inherit: inherit,
       campaign_id: campaignId || null,
-      scheduled_on: scheduledOn || null,
+      schedule,
       due_on: dueOn || null,
       repeat,
       repeat_from: repeatFrom,
@@ -175,7 +186,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, inherit, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
+    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, inherit, campaignId, schedule, dueOn, repeat, repeatFrom]),
     () => autosave.schedule(),
   )
 </script>
@@ -250,7 +261,21 @@
     <div class="dates">
       <div class="row">
         <span class="label">scheduled</span>
-        <FuzzyDateInput value={scheduledOn || null} label="Scheduled" onChange={(v) => (scheduledOn = v ?? '')} />
+        <div class="schedule">
+          {#each schedule as entry (entry)}
+            <span class="entry">{entryLabel(entry)}<button type="button" class="x" onclick={() => (schedule = schedule.filter((e) => e !== entry))} aria-label="remove {entryLabel(entry)}">×</button></span>
+          {/each}
+          <input
+            class={['add-date', { invalid: draftBad }]}
+            bind:value={scheduleDraft}
+            placeholder={schedule.length ? '+' : '-'}
+            aria-label="Add a scheduled date"
+            oninput={() => (draftBad = false)}
+            onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEntry() } }}
+            onblur={addEntry}
+            {@attach tip('a date, or a range like mar 3 - mar 7')}
+          />
+        </div>
       </div>
       <div class="row">
         <span class="label">due</span>
@@ -395,4 +420,11 @@
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
+  .schedule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; min-width: 0; }
+  .entry { display: inline-flex; align-items: baseline; gap: 0.25rem; }
+  .x { color: var(--muted); }
+  .x:hover { color: var(--danger); }
+  .add-date { width: 9rem; padding: 0.1rem 0; border-bottom: 1px solid var(--border-strong); }
+  .add-date:focus { border-bottom-color: var(--fg); }
+  .add-date.invalid { border-bottom-color: var(--danger); }
 </style>

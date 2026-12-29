@@ -923,6 +923,41 @@ describe('priority inheritance', () => {
   });
 });
 
+describe('schedules', () => {
+  test('a task can be scheduled for several dates and ranges; scheduled_on is the next one', async () => {
+    const { req, task } = await setup();
+    const made = await task({ schedule: ['2027-01-10', '2026-12-20', '2026-12-27..2026-12-29', '2027-W06'] });
+    assert.deepEqual(made.schedule, ['2026-12-20', '2026-12-27..2026-12-29', '2027-01-10', '2027-W06']);
+    assert.equal(made.scheduled_on, '2026-12-27');
+    assert.equal((await req('POST', '/tasks', { title: 'x', schedule: ['2027-03-07..2027-03-03'] })).status, 400);
+    assert.equal((await req('POST', '/tasks', { title: 'x', schedule: ['soon'] })).status, 400);
+    const one = (await req('PATCH', `/tasks/${made.id}`, { version: made.version, scheduled_on: '2027-02' })).body;
+    assert.deepEqual([one.schedule, one.scheduled_on], [['2027-02'], '2027-02']);
+    const none = (await req('PATCH', `/tasks/${made.id}`, { version: one.version, schedule: [] })).body;
+    assert.deepEqual([none.schedule, none.scheduled_on], [[], null]);
+  });
+
+  test('the schedule view lists each entry on its first day; repeats move every entry', async () => {
+    const { req, task } = await setup();
+    const t = await task({ schedule: ['2026-12-24', '2026-12-26..2026-12-28'], due_on: '2026-12-28', repeat: '1w' });
+    const days = (await req('GET', '/schedule?from=2026-12-20&to=2027-01-10')).body.items
+      .filter((i: any) => i.kind === 'scheduled_task' && i.task.id === t.id).map((i: any) => i.on);
+    assert.deepEqual(days, ['2026-12-24', '2026-12-26']);
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id);
+    assert.deepEqual(next.schedule, ['2026-12-31', '2027-01-02..2027-01-04']);
+  });
+
+  test('monthly repeats keep every scheduled day on its calendar day', async () => {
+    const { req, clock, task } = await setup();
+    clock.set('2027-01-20T18:00:00.000Z');
+    const t = await task({ schedule: ['2027-01-31', '2027-02-15'], due_on: '2027-01-31', repeat: '1m' });
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id);
+    assert.deepEqual(next.schedule, ['2027-02-28', '2027-03-15']);
+  });
+});
+
 describe('sensitive', () => {
   test('tasks, subtasks and work logs can be marked sensitive; repeats keep it', async () => {
     const { req, task } = await setup();

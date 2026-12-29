@@ -2,8 +2,8 @@ import { transaction } from '../db.ts';
 import { notFound } from '../errors.ts';
 import { ulid } from '../ulid.ts';
 import { campaignNeedsAction, isLive } from '../rules.ts';
-import { wakeOn } from '../fuzzy.ts';
-import { type S, type Campaign, type Query, type WriteCtx, type Created, type Row, CAMPAIGN_FIELDS, OPEN_TASK, campaignLike, diff, actionFor, campaignStatusStamps, sameList, groupBy, assertKindStatus, assertDates, campaignRow, flag } from './shared.ts';
+import { wakeOn, nextScheduled } from '../fuzzy.ts';
+import { type S, type Campaign, type Query, type WriteCtx, type Created, type Row, CAMPAIGN_FIELDS, OPEN_TASK, campaignLike, diff, actionFor, campaignStatusStamps, sameList, groupBy, assertKindStatus, assertDates, campaignRow, flag, toTask } from './shared.ts';
 import { Counters } from './counters.ts';
 
 export class Campaigns extends Counters {
@@ -139,10 +139,11 @@ export class Campaigns extends Counters {
     );
     const open = new Map<string, { n: number; active: number; wakes: string | null }>();
     const today = this.today();
-    for (const t of this.all(`SELECT campaign_id, scheduled_on FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} AND campaign_id IS NOT NULL`)) {
+    for (const t of this.all(`SELECT * FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} AND campaign_id IS NOT NULL`)) {
       const c = open.get(t.campaign_id as string) ?? { n: 0, active: 0, wakes: null };
       c.n++;
-      const wakes = t.scheduled_on ? wakeOn(t.scheduled_on as string) : null;
+      const next = nextScheduled(toTask(t).schedule, today) ?? (t.scheduled_on as string | null);
+      const wakes = next ? wakeOn(next) : null;
       if (wakes && wakes > today) {
         if (!c.wakes || wakes < c.wakes) c.wakes = wakes;
       } else {

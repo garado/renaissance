@@ -133,3 +133,48 @@ export function compactDate(value: string, withYear = false): string {
   }
 }
 
+
+// schedule entries: a fuzzy date, or a range of days written "2027-03-03..2027-03-07"
+const RANGE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/
+
+export function entryPeriod(value: string): { start: string; end: string; range: boolean } | null {
+  const r = RANGE.exec(value)
+  if (!r) {
+    const p = period(value)
+    return p && { start: p.start, end: p.end, range: false }
+  }
+  if (!period(r[1]) || !period(r[2]) || r[2] < r[1]) return null
+  return { start: r[1], end: r[2], range: true }
+}
+
+/** the days an entry puts a task on: a day, a week's first day, or every day of a range */
+export function entryDays(value: string): string[] {
+  const p = entryPeriod(value)
+  if (!p) return []
+  if (p.range) {
+    const out: string[] = []
+    for (let d = p.start; d <= p.end && out.length < 62; d = iso(Date.parse(`${d}T00:00:00Z`) + DAY)) out.push(d)
+    return out
+  }
+  const precision = period(value)!.precision
+  return precision === 'day' || precision === 'week' ? [p.start] : []
+}
+
+export function entryLabel(value: string): string {
+  const r = RANGE.exec(value)
+  return r ? `${compactDate(r[1])} – ${compactDate(r[2])}` : compactDate(value)
+}
+
+/** a typed entry: anything parseFuzzy takes, or two days joined by "-", "to" or ".." */
+export function parseEntry(text: string, today: string): string | null | undefined {
+  const parts = text.split(/\s+-\s+|\s+to\s+|\.\./)
+  if (parts.length !== 2) return parseFuzzy(text, today)
+  let [a, b] = parts.map((p) => parseFuzzy(p, today))
+  // a past start with no year typed rolls to next year; pull it back if that put it after the end
+  if (a && b && a > b && !/\d{4}/.test(parts[0])) {
+    const back = `${Number(a.slice(0, 4)) - 1}${a.slice(4)}`
+    if (period(back) && back <= b) a = back
+  }
+  if (!a || !b || period(a)?.precision !== 'day' || period(b)?.precision !== 'day' || b < a) return undefined
+  return a === b ? a : `${a}..${b}`
+}

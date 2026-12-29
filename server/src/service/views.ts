@@ -1,6 +1,6 @@
 import { badRequest } from '../errors.ts';
 import { addDays, iso, startOfLocalDay } from '../time.ts';
-import { period } from '../fuzzy.ts';
+import { period, entryPeriod } from '../fuzzy.ts';
 import { type Event, type ScheduleItem, type Query, OPEN_TASK, toTask, toWorkLog, ticked, groupBy } from './shared.ts';
 import { Logs } from './logs.ts';
 
@@ -75,13 +75,15 @@ export class Views extends Logs {
        ORDER BY t.position`,
       ...frontArgs,
     );
-    for (const { _front_id, ...task } of scheduled) {
-      const on = period(task.scheduled_on as string)?.start;
-      if (!on || on < from || on > to) continue;
-      items.push({
-        key: dayKey(on),
-        item: { kind: 'scheduled_task', on, task: this.withRules([toTask(task)])[0], front_id: (_front_id as string) ?? null },
-      });
+    // one item per scheduled entry, on its first day
+    for (const { _front_id, ...row } of scheduled) {
+      const task = this.withRules([toTask(row)])[0];
+      const entries = task.schedule.length ? task.schedule : [row.scheduled_on as string];
+      for (const entry of entries) {
+        const on = entryPeriod(entry)?.start;
+        if (!on || on < from || on > to) continue;
+        items.push({ key: dayKey(on), item: { kind: 'scheduled_task', on, task, front_id: (_front_id as string) ?? null } });
+      }
     }
 
     const due = this.hydrateCampaigns(this.all(

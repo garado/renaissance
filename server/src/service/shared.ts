@@ -37,7 +37,7 @@ export type Changes = Record<string, [unknown, unknown]>;
 
 export const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 export const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position', 'tasks_inherit_priority', 'tasks_inherit_dates'] as const;
-export const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit'] as const;
+export const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit', 'schedule'] as const;
 export const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
 export const COUNTER_FIELDS = ['name', 'measure', 'target', 'period', 'window_days', 'position'] as const;
 export const GROUP_FIELDS = ['name', 'position'] as const;
@@ -54,7 +54,10 @@ export const FRONT_PALETTE = [
 export const flag = (v: unknown) => v === 1 || v === true;
 
 export function toTask(row: Row): Task {
-  return { ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: flag(row.sensitive), priority_inherit: flag(row.priority_inherit) };
+  return {
+    ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: flag(row.sensitive), priority_inherit: flag(row.priority_inherit),
+    schedule: row.schedule ? JSON.parse(row.schedule as string) : [],
+  };
 }
 
 export function campaignRow(row: Row): Row {

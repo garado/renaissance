@@ -103,3 +103,67 @@ export function wakeOn(scheduled: string): string | null {
   const [n, unit] = LEAD[p.precision];
   return addInterval(p.start, -n, unit);
 }
+
+// schedules: a task's list of fuzzy dates or day ranges ("2027-03-03..2027-03-07") it's planned to be worked on
+const RANGE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+
+export function entryPeriod(value: string): { start: string; end: string; range: boolean } | null {
+  const r = RANGE.exec(value);
+  if (!r) {
+    const p = period(value);
+    return p && { start: p.start, end: p.end, range: false };
+  }
+  const a = period(r[1]);
+  const b = period(r[2]);
+  if (!a || !b || a.precision !== 'day' || b.precision !== 'day' || b.start < a.start) return null;
+  return { start: a.start, end: b.start, range: true };
+}
+
+/** valid entries, without repeats, in start order; null when one isn't a date or range */
+export function normalizeSchedule(list: string[]): string[] | null {
+  const out = new Map<string, string>();
+  for (const v of list) {
+    const p = entryPeriod(v);
+    if (!p) return null;
+    out.set(v, p.start);
+  }
+  return [...out].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0])).map(([v]) => v);
+}
+
+/** a single fuzzy date for an entry: a range stands for its first day, or today while it runs */
+function asDate(value: string, today: string): string {
+  const p = entryPeriod(value)!;
+  if (!p.range) return value;
+  return p.start <= today && today <= p.end ? today : p.start;
+}
+
+/** the next entry not yet over (today while one runs); the last one once all are past */
+export function nextScheduled(schedule: string[], today: string): string | null {
+  if (schedule.length === 0) return null;
+  const next = schedule.find((v) => entryPeriod(v)!.end >= today) ?? schedule[schedule.length - 1];
+  return asDate(next, today);
+}
+
+/** the stored scheduled_on for a schedule: its first entry as a date */
+export const firstScheduled = (schedule: string[]): string | null => (schedule.length ? asDate(schedule[0], '') : null);
+
+/** moves an entry on by whole days, keeping its precision */
+export function shiftEntry(value: string, days: number): string {
+  const p = entryPeriod(value)!;
+  if (p.range) return `${addDays(p.start, days)}..${addDays(p.end, days)}`;
+  return atPrecision(addDays(p.start, days), period(value)!.precision);
+}
+
+function addDays(day: string, days: number): string {
+  return iso(Date.parse(`${day}T00:00:00Z`) + days * DAY);
+}
+
+/** moves an entry on by `steps` repeats of the interval; days go in one jump so the 31st doesn't creep */
+export function stepEntry(value: string, n: number, unit: Unit, steps: number): string {
+  const p = entryPeriod(value)!;
+  if (p.range) return `${addInterval(p.start, n * steps, unit)}..${addInterval(p.end, n * steps, unit)}`;
+  if (period(value)!.precision === 'day') return addInterval(value, n * steps, unit);
+  let v = value;
+  for (let i = 0; i < steps; i++) v = shiftFuzzy(v, n, unit);
+  return v;
+}
