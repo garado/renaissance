@@ -51,15 +51,19 @@ class CalendarItems {
     for (const c of this.campaigns) {
       if (c.status === 'dropped') continue
       const base = { title: c.name, sub: front(c.front_id)?.name ?? '', color: front(c.front_id)?.color ?? 'var(--border-strong)', done: c.status === 'done', campaign: c }
-      put(dayOf(c.scheduled_on, false), { ...base, key: `cs:${c.id}`, due: false })
-      put(dayOf(c.due_on, true), { ...base, key: `cd:${c.id}`, due: true })
+      // on a day that's both scheduled and due, only the due shows
+      const dueDay = dayOf(c.due_on, true)
+      const scheduledDay = dayOf(c.scheduled_on, false)
+      if (scheduledDay !== dueDay) put(scheduledDay, { ...base, key: `cs:${c.id}`, due: false })
+      put(dueDay, { ...base, key: `cd:${c.id}`, due: true })
     }
     for (const t of this.tasks) {
       if (t.status === 'dropped') continue
       const c = campaign(t.campaign_id)
       const base = { title: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)', done: t.status === 'done', sensitive: t.sensitive, task: t }
-      for (const e of t.schedule) for (const d of entryDays(e)) put(d, { ...base, key: `ts:${t.id}:${d}`, due: false })
-      put(dayOf(t.due_on, true), { ...base, key: `td:${t.id}`, due: true })
+      const dueDay = dayOf(t.due_on, true)
+      for (const e of t.schedule) for (const d of entryDays(e)) if (d !== dueDay) put(d, { ...base, key: `ts:${t.id}:${d}`, due: false })
+      put(dueDay, { ...base, key: `td:${t.id}`, due: true })
     }
     return map
   })

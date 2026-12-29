@@ -3,9 +3,11 @@
   import { calendar, calendarZoom } from '../lib/calendar.svelte'
   import CalendarMonths from './CalendarMonths.svelte'
   import CalendarYears from './CalendarYears.svelte'
+  import CalendarDay from './CalendarDay.svelte'
 
   const YEAR_SCALE = 1.06
   const MONTH_SCALE = 0.94
+  const DAY_SCALE = 0.9
 
   function guessOrigin(): string {
     const m = Number(calendar.focus.slice(5, 7)) - 1
@@ -37,9 +39,11 @@
 
 <div class="frame" data-zoom-frame>
   {#key current}
-    <div class="zoom" style:transform-origin={origin} transition:zoom={{ scale: current === 'year' ? YEAR_SCALE : MONTH_SCALE }}>
+    <div class="zoom" style:transform-origin={origin} transition:zoom={{ scale: current === 'year' ? YEAR_SCALE : current === 'day' ? DAY_SCALE : MONTH_SCALE }}>
       {#if current === 'year'}
         <CalendarYears />
+      {:else if current === 'day'}
+        <CalendarDay />
       {:else}
         <CalendarMonths />
       {/if}

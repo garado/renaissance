@@ -2,11 +2,12 @@ import { Choice } from './choice.svelte'
 import { addDays, today } from './dates'
 
 export const calendarZoom = new Choice('zoom.calendar', [
+  { id: 'day', label: 'day' },
   { id: 'month', label: 'month' },
   { id: 'year', label: 'year' },
-])
+], 'month')
 
-export const calendar = $state<{ focus: string; origin: string | null }>({ focus: `${today().slice(0, 7)}-01`, origin: null })
+export const calendar = $state<{ focus: string; day: string; origin: string | null }>({ focus: `${today().slice(0, 7)}-01`, day: today(), origin: null })
 
 const EPOCH = '2000-01-02' // a sunday
 
