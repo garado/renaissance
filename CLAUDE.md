@@ -48,7 +48,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - calendar (CalDAV url, user, password, status)
   - theme and timezone
 - **Backups:** `VACUUM INTO` a local temp file, then an async copy to `backup_dir` (often a network share), so requests don't stall. A nightly check runs only when `buildApp({ backups: true })` (`main.ts`).
-- **Home:** only the "Current focus" row of rolling columns (next 7 days … next 5 years).
+- **Home:** the date as title; a row of today (overdue/due/scheduled, tickable), habits (7-day grid) and a month heatmap (accent colour from settings, per device); then "Looking ahead" with rolling columns (next 7 days … next 5 years).
 - **The `claude` client** exists for bulk data entry through the API. Get a token with `npm run client:token -- claude` (this replaces its old token), use it, then delete it.
 
 ## Layout

@@ -8,6 +8,7 @@
   import { lastDays, weekCount, weekday, weekTarget, type Habit } from '../lib/habits'
   import { today as localToday } from '../lib/dates'
   import HabitDays from '../components/HabitDays.svelte'
+  import MonthHeatmap from '../components/MonthHeatmap.svelte'
   import { isConflict } from '../lib/session.svelte'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
@@ -67,8 +68,8 @@
       )
   })
 
-  const hour = new Date().getHours()
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const dateTitle = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).replace(/,/g, '')
+  const monthLabel = new Date().toLocaleDateString('en-US', { month: 'long' }).toLowerCase()
 
   type TodayItem = {
     key: string; name: string; sub: string; color: string; order: string
@@ -196,7 +197,7 @@
 {#if !loaded && !error}
   <p class="muted">loading…</p>
 {:else if loaded}
-  <h1 class="focus-title">{greeting}</h1>
+  <h1 class="focus-title">{dateTitle}</h1>
   <div class="now-row">
   <section aria-label="today">
   <h2 class="label">today</h2>
@@ -258,6 +259,11 @@
     </ul>
   {/if}
   </section>
+
+  <section aria-label="month">
+  <h2 class="label">{monthLabel}</h2>
+  <MonthHeatmap />
+  </section>
   </div>
 
   <h1 class="focus-title">Looking ahead</h1>
@@ -305,7 +311,7 @@
   .empty { font-size: 0.85rem; }
   .now-row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
     gap: 1.5rem 3rem;
     margin-bottom: 2rem;
   }

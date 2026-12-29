@@ -6,6 +6,8 @@
   import { calendarEvents } from '../lib/calendar-events.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import type { Theme } from '../lib/theme'
+  import { accent, setAccent } from '../lib/accent.svelte'
+  import { FRONT_PALETTE } from '../lib/palette'
 
   type Settings = components['schemas']['Settings']
   type Client = components['schemas']['Client']
@@ -377,6 +379,14 @@
         </div>
       </div>
       <div class="row">
+        <span class="key">accent</span>
+        <div class="swatches">
+          {#each FRONT_PALETTE as c (c)}
+            <button class={['swatch', { active: accent.color === c }]} style:--c={c} onclick={() => setAccent(c)} aria-label="accent {c}"></button>
+          {/each}
+        </div>
+      </div>
+      <div class="row">
         <span class="key">timezone</span>
         <input class={['field', 'wide', { invalid: fieldError.zone }]} bind:value={zone} list="zones" aria-label="Timezone" onblur={saveZone} onkeydown={enter} {@attach tip('decides what "today" is')} />
         <datalist id="zones">
@@ -417,6 +427,9 @@
   .reveal { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0; }
   .reveal p { margin: 0; }
   .options { display: flex; gap: 1rem; }
+  .swatches { display: flex; gap: 0.6rem; align-self: center; }
+  .swatch { width: 1.1rem; height: 1.1rem; border-radius: 50%; padding: 0; background: var(--c); }
+  .swatch.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--fg); }
   .options button { color: var(--muted); }
   .options button.active { color: var(--fg); text-decoration: underline; text-underline-offset: 0.3em; }
   @media (max-width: 40rem) {
