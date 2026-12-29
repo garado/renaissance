@@ -160,7 +160,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin-bottom: 0.35rem;
+    margin-bottom: -0.2rem;
   }
   .count { margin-left: 0.2rem; font-variant-numeric: tabular-nums; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; padding: 0 0.1rem; }

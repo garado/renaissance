@@ -202,7 +202,7 @@
 {/snippet}
 
 <style>
-  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 1rem 0 0.2rem; }
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 1.6rem 0 -0.3rem; }
   .sec:first-of-type { margin-top: 0.6rem; }
   .count { margin-left: 0.2rem; font-variant-numeric: tabular-nums; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; padding: 0 0.1rem; }
