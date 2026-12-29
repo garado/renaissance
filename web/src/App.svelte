@@ -26,6 +26,10 @@
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
+  import { pageView } from './lib/choice.svelte'
+  import { stepBoard } from './lib/board-keys'
+  import { pageKeys } from './lib/page-keys.svelte'
+  import { calendarStep, calendarZoom } from './lib/calendar.svelte'
   import { tip } from './lib/tooltip.svelte'
   import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon'
   import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon'
@@ -45,6 +49,8 @@
   }
 
   let route = $state<Route>(parse())
+  let flash = $state(false)
+  let flashTimer: ReturnType<typeof setTimeout> | undefined
   let hasToken = $state(Boolean(getToken()))
   let theme = $state(currentTheme())
   let loggingWork = $state(false)
@@ -69,12 +75,27 @@
         if (!document.querySelector('dialog[open]')) searching = true
         return
       }
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const page = ['home', ...routes][Number(e.key) - 1]
+      const viewKey = e.key === 'v' || e.key === 'V'
+      const step = e.shiftKey && (e.key === 'H' || e.key === 'L') ? (e.key === 'L' ? 1 : -1) : 0
+      const jump = e.shiftKey && (e.key === 'J' || e.key === 'K') ? (e.key === 'J' ? 1 : -1) : 0
+      const toggleAll = e.shiftKey && e.key === 'E' && pageKeys.toggleAll !== null
+      const zoomKey = e.key === 'z' && calendarStep.fn !== null
+      const todayKey = e.key === 't' && calendarStep.today !== null
+      if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !toggleAll && !todayKey) return
       const t = e.target as HTMLElement
       const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)
-      if (typing || document.querySelector('dialog[open]')) return
+      if (typing || document.querySelector('dialog[open]') || searching) return
       e.preventDefault()
-      searching = true
+      if (page) location.hash = `#/${page}`
+      else if (step) stepBoard(step)
+      else if (jump) (calendarStep.fn ?? pageKeys.jump)?.(jump)
+      else if (toggleAll) pageKeys.toggleAll?.()
+      else if (zoomKey) calendarZoom.cycle(1)
+      else if (todayKey) calendarStep.today?.()
+      else if (viewKey) pageView.choice?.cycle(e.shiftKey ? -1 : 1)
+      else searching = true
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -87,7 +108,12 @@
   }
 
   $effect(() => {
-    const onHash = () => (route = parse())
+    const onHash = () => {
+      route = parse()
+      flash = true
+      clearTimeout(flashTimer)
+      flashTimer = setTimeout(() => (flash = false), 500)
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   })
@@ -128,7 +154,7 @@
   <TokenGate onSubmit={signIn} rejected={session.unauthorized} />
 {:else}
   <div class="page">
-    <header class={{ quiet: route !== 'home' }}>
+    <header class={{ quiet: route !== 'home' && !flash }}>
       <a class="title" href="#/home">Renaissance</a>
       <nav>
         {#each routes as r (r)}

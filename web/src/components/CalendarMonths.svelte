@@ -5,10 +5,11 @@
   import { addDays, clockTime, localDateOf, today } from '../lib/dates'
   import { isoWeekOf } from '../lib/fuzzy'
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
-  import { calendar, monthName, weekIndex, weekStart } from '../lib/calendar.svelte'
+  import { calendar, monthName, useCalendarStep, weekIndex, weekStart } from '../lib/calendar.svelte'
   import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
   import { calendarItems, type DatedItem } from '../lib/calendar-items.svelte'
   import { modals } from '../lib/modals.svelte'
+  import { glide } from '../lib/scroll-anim'
   import { tip } from '../lib/tooltip.svelte'
 
   const SHOWN = 4
@@ -88,6 +89,18 @@
   const onScroll = perFrame(() => {
     measure()
     if (scroller) void rows.extend(scroller)
+  })
+
+  let heading: { ym: string; until: number } | null = null
+  useCalendarStep((dir) => {
+    const from = heading && performance.now() < heading.until ? heading.ym : focus
+    const [y, m] = from.split('-').map(Number)
+    const ym = new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 7)
+    heading = { ym, until: performance.now() + 300 }
+    if (scroller) glide(scroller, { top: rows.offset(scroller, weekIndex(`${ym}-01`)) })
+  }, () => {
+    heading = null
+    if (scroller) glide(scroller, { top: rows.offset(scroller, nowRow - 1) })
   })
 
   function toRow(i: number, behavior: ScrollBehavior) {

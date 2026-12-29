@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
+  import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { fillHeight } from '../lib/fill-height'
   import { frontsState } from '../lib/fronts.svelte'
   import { byOldest, byText, Sort } from '../lib/sort.svelte'
-  import { Choice } from '../lib/choice.svelte'
+  import { Choice, usePageView } from '../lib/choice.svelte'
   import CampaignModal from '../components/CampaignModal.svelte'
   import FrontBoard from '../components/FrontBoard.svelte'
   import FrontSheet from '../components/FrontSheet.svelte'
@@ -21,11 +22,17 @@
     { id: 'board', label: 'board' },
     { id: 'sheets', label: 'sheets' },
   ])
+  usePageView(view)
 
   const visible = $derived(
     sort.apply(frontsState.fronts),
   )
   const allCollapsed = $derived(frontsState.fronts.every((f) => frontSheetCollapsed.has(f.id)))
+  const toggleAll = () => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))
+  usePageKeys({
+    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir) },
+    toggleAll: () => { if (view.current === 'sheets') toggleAll() },
+  })
 
   let editingFront = $state<Front | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -56,7 +63,7 @@
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     <ToggleControl label="show" toggles={[frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showResting]} />
     {#if view.current === 'sheets'}
-      <button onclick={() => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
+      <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}
   </div>
   <div class="controls">
@@ -91,7 +98,7 @@
 {#if frontsState.loaded && view.current === 'sheets'}
   <FrontSheet fronts={frontsState.fronts} onEditFront={(f) => (editingFront = f)} onEditCampaign={(c) => (editingCampaign = c)} />
 {:else if frontsState.loaded}
-  <div class="fronts" {@attach fillHeight()}>
+  <div class="fronts" data-board {@attach fillHeight()}>
     {#each visible as front (front.id)}
       <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
     {/each}

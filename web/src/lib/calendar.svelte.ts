@@ -17,3 +17,17 @@ export const weekIndex = (day: string) =>
 
 export const monthName = (ym: string, opts: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) =>
   new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' }).toLowerCase()
+
+// the open calendar view's month/year stepper, for shift+j/k
+export const calendarStep: { fn: ((dir: 1 | -1) => void) | null; today: (() => void) | null } = { fn: null, today: null }
+
+export function useCalendarStep(fn: (dir: 1 | -1) => void, today: () => void): void {
+  $effect(() => {
+    calendarStep.fn = fn
+    calendarStep.today = today
+    return () => {
+      if (calendarStep.fn === fn) calendarStep.fn = null
+      if (calendarStep.today === today) calendarStep.today = null
+    }
+  })
+}

@@ -25,4 +25,21 @@ export class Choice<O extends ChoiceOption = ChoiceOption> {
     this.current = id
     save(this.#key, id)
   }
+
+  cycle(step: 1 | -1): void {
+    const i = this.options.findIndex((o) => o.id === this.current)
+    this.set(this.options[(i + step + this.options.length) % this.options.length].id)
+  }
+}
+
+// the open page's view choice, cycled with v
+export const pageView: { choice: Choice | null } = { choice: null }
+
+export function usePageView(choice: Choice): void {
+  $effect(() => {
+    pageView.choice = choice
+    return () => {
+      if (pageView.choice === choice) pageView.choice = null
+    }
+  })
 }

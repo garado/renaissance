@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
+  import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { fillHeight } from '../lib/fill-height'
   import { boardState } from '../lib/board.svelte'
   import CampaignSheet from '../components/CampaignSheet.svelte'
@@ -8,7 +9,7 @@
   import CampaignModal from '../components/CampaignModal.svelte'
   import TaskModal from '../components/TaskModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
-  import { Choice } from '../lib/choice.svelte'
+  import { Choice, usePageView } from '../lib/choice.svelte'
   import { Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
@@ -33,6 +34,7 @@
     { id: 'board', label: 'board' },
     { id: 'sheets', label: 'sheets' },
   ])
+  usePageView(view)
 
   const showEmpty = new Toggle('show.campaigns.empty', 'empty', { initial: true })
   const showResting = new Toggle('show.campaigns.resting', 'resting', { initial: true })
@@ -46,6 +48,11 @@
 
   const groupKeys = $derived([...filtered.map((c) => c.id), 'inbox'])
   const allCollapsed = $derived(groupKeys.every((k) => sheetCollapsed.has(k)))
+  const toggleAll = () => sheetCollapsed.set(allCollapsed ? [] : groupKeys)
+  usePageKeys({
+    jump: (dir) => { if (view.current === 'sheets') jumpRows(dir) },
+    toggleAll: () => { if (view.current === 'sheets') toggleAll() },
+  })
 
   let editing = $state<Task | null>(null)
   let editingCampaign = $state<Campaign | null>(null)
@@ -63,7 +70,7 @@
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
     <ToggleControl label="show" toggles={[showEmpty, boardState.showDone, showResting]} />
     {#if view.current === 'sheets'}
-      <button onclick={() => sheetCollapsed.set(allCollapsed ? [] : groupKeys)}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
+      <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}
   </div>
   <div class="controls">
@@ -92,7 +99,7 @@
     onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
   />
 {:else if boardState.board}
-  <div class="columns" {@attach fillHeight()}>
+  <div class="columns" data-board {@attach fillHeight()}>
     {#if showEmpty.on || boardState.board.inbox.length > 0}
       <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
     {/if}

@@ -112,7 +112,7 @@
 <Sheet {columns} {sort}>
   {#each rows as { front: f, count, ungrouped, groups } (f.id)}
     <tbody>
-      <tr class="head">
+      <tr class="head" data-jump>
         <td class="name">
           <button class="title" onclick={() => onEditFront(f)}><span class="swatch" style:--c={f.color}></span>{f.name}</button>
           <button class="caret" onclick={() => collapsed.toggle(f.id)} aria-label={collapsed.has(f.id) ? 'show campaigns' : 'hide campaigns'}>

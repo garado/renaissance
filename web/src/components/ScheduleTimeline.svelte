@@ -4,6 +4,7 @@
   import { centreOn, loadAtEdges } from '../lib/edge-scroll'
   import { futureEntries, pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
   import ScheduleItem from './ScheduleItem.svelte'
+  import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
 
   type Row =
     | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: string; month: string | null }
@@ -48,6 +49,8 @@
     centred = true
     void tick().then(() => centreOn(scroller, scroller?.querySelector<HTMLElement>('[data-now]'), 'y'))
   })
+
+  usePageKeys({ jump: (dir) => jumpRows(dir, scroller ?? null) })
 </script>
 
 <div class="timeline" bind:this={scroller} onscroll={() => scroller && loadAtEdges(scroller, 'y')}>
@@ -56,7 +59,7 @@
       <div class="now" data-now>now <span class="muted">{scheduleState.now ? clockTime(scheduleState.now) : ''}</span></div>
     {:else}
       {#if row.month}<div class="month label">{row.month}</div>{/if}
-      <section class={['day', { empty: row.items.length === 0, future: row.date > scheduleState.today || row.part === 'future' }]}>
+      <section data-jump class={['day', { empty: row.items.length === 0, future: row.date > scheduleState.today || row.part === 'future' }]}>
         <span class={['date', { today: row.date === scheduleState.today && row.part !== 'future' }]}>
           {#if row.part === 'future'}later today{:else if row.date === scheduleState.today}today{:else}{row.label}{/if}
         </span>

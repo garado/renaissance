@@ -4,8 +4,9 @@
   import { cubicOut } from 'svelte/easing'
   import { today } from '../lib/dates'
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
-  import { calendar, calendarZoom, monthName } from '../lib/calendar.svelte'
+  import { calendar, calendarZoom, monthName, useCalendarStep } from '../lib/calendar.svelte'
   import { tip } from '../lib/tooltip.svelte'
+  import { glide } from '../lib/scroll-anim'
   import { calendarEvents } from '../lib/calendar-events.svelte'
   import { calendarItems } from '../lib/calendar-items.svelte'
 
@@ -64,6 +65,16 @@
   const onScroll = perFrame(() => {
     measure()
     if (scroller) void rows.extend(scroller)
+  })
+
+  let heading: { y: number; until: number } | null = null
+  useCalendarStep((dir) => {
+    const y = (heading && performance.now() < heading.until ? heading.y : focus) + dir
+    heading = { y, until: performance.now() + 300 }
+    if (scroller) glide(scroller, { top: rows.offset(scroller, y) })
+  }, () => {
+    heading = null
+    if (scroller) glide(scroller, { top: rows.offset(scroller, nowYear) })
   })
 
   function toYear(y: number, behavior: ScrollBehavior) {

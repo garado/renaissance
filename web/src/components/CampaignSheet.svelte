@@ -94,7 +94,7 @@
 
 {#snippet group(column: ColumnId, c: BoardCampaign | null)}
   <tbody>
-    <tr class="head">
+    <tr class="head" data-jump>
       <td class="name">
         {#if c}
           <button class="title" onclick={() => onOpenCampaign(c)}>{c.name}</button>
