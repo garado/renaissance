@@ -3,6 +3,7 @@ import { api, call, type Campaign, type Front, type Task } from './api'
 import { boardState } from './board.svelte'
 import { frontsState } from './fronts.svelte'
 import { refreshAll } from './refresh'
+import type { CalendarEvent } from './calendar-events.svelte'
 
 type WorkLog = components['schemas']['WorkLog']
 type Habit = components['schemas']['Habit']
@@ -15,6 +16,7 @@ export type Open =
   | { kind: 'log'; log: WorkLog }
   | { kind: 'habit'; habit: Habit }
   | { kind: 'counter'; counter: Counter }
+  | { kind: 'calendar-event'; event: CalendarEvent | null; day?: string }
   | { kind: 'new-log'; campaignId: string; taskId?: string; taskTitle?: string; counterId?: string }
 
 // one edit window at a time, rendered by App; closing goes back to the previous one

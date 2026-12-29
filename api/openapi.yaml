@@ -32,6 +32,7 @@ tags:
   - name: habits
   - name: counters
   - name: settings
+  - name: calendar
 
 paths:
   /health:
@@ -631,6 +632,92 @@ paths:
                               items: { $ref: '#/components/schemas/Task' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /calendar-events:
+    get:
+      operationId: listCalendarEvents
+      tags: [calendar]
+      description: |
+        Events from the CalDAV calendar set in CALDAV_URL, overlapping from..to (local days, inclusive).
+        Repeating events come as one item per instance and are read-only.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+        - name: to
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Date' }
+      responses:
+        '200':
+          description: Events by start
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configured, events]
+                properties:
+                  configured: { type: boolean, description: false when no calendar server is set up. }
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarEvent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+    post:
+      operationId: createCalendarEvent
+      tags: [calendar]
+      description: The id becomes the event's UID. Repeating a create with the same id returns 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarEventCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/CalendarEventOk' }
+        '201': { $ref: '#/components/responses/CalendarEventOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /calendar-events/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/CalendarEventId' }
+    patch:
+      operationId: updateCalendarEvent
+      tags: [calendar]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CalendarEventPatch' }
+      responses:
+        '200': { $ref: '#/components/responses/CalendarEventOk' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+    delete:
+      operationId: deleteCalendarEvent
+      tags: [calendar]
+      description: Deletes it from the calendar server for good.
+      parameters:
+        - name: etag
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
   /schedule:
     get:
       operationId: getSchedule
@@ -937,6 +1024,16 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    BadGateway:
+      description: The calendar server is unreachable or refused the request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CalendarEventOk:
+      description: Calendar event
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarEvent' }
     Conflict:
       description: |
         Version mismatch (`details.current` holds the current entity) or a unique
@@ -1064,7 +1161,7 @@ components:
         position: { type: number }
     Settings:
       type: object
-      required: [timezone, backup_dir, backup_keep, backup_time, backup_last_at, backup_last_file, backup_last_error]
+      required: [timezone, backup_dir, backup_keep, backup_time, backup_last_at, backup_last_file, backup_last_error, caldav_url, caldav_user, caldav_password_set]
       properties:
         timezone: { type: string, description: IANA zone that decides what "today" is. }
         backup_dir:
@@ -1077,6 +1174,9 @@ components:
           format: date-time
         backup_last_file: { type: [string, 'null'] }
         backup_last_error: { type: [string, 'null'], description: Set when the last backup failed. }
+        caldav_url: { type: [string, 'null'], description: The CalDAV calendar collection. null = no calendar. }
+        caldav_user: { type: [string, 'null'] }
+        caldav_password_set: { type: boolean, description: The password itself is never sent back. }
     SettingsPatch:
       type: object
       additionalProperties: false
@@ -1088,6 +1188,9 @@ components:
           maxLength: 1000
         backup_keep: { type: integer, minimum: 1, maximum: 365 }
         backup_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        caldav_url: { type: [string, 'null'], maxLength: 1000 }
+        caldav_user: { type: [string, 'null'], maxLength: 200 }
+        caldav_password: { type: [string, 'null'], maxLength: 1000 }
     Client:
       type: object
       required: [id, name, created_at, revoked_at, current]
@@ -1138,9 +1241,46 @@ components:
           properties:
             code:
               type: string
-              enum: [bad_request, unauthorized, not_found, version_conflict, conflict, internal]
+              enum: [bad_request, unauthorized, not_found, version_conflict, conflict, internal, bad_gateway]
             message: { type: string }
             details: {}
+
+    CalendarEventId:
+      description: Opaque. Repeating instances end in ~ and a timestamp.
+      type: string
+      pattern: '^[A-Za-z0-9_-]+(~[0-9TZ]*)?$'
+    CalendarEvent:
+      type: object
+      required: [id, etag, title, all_day, start, end, notes, recurring]
+      properties:
+        id: { $ref: '#/components/schemas/CalendarEventId' }
+        etag: { type: string, description: Send back on edits and deletes. }
+        title: { type: string }
+        all_day: { type: boolean }
+        start: { type: string, description: 'A date when all_day (YYYY-MM-DD), else a UTC date-time.' }
+        end: { type: string, description: 'Inclusive last date when all_day, else a UTC date-time.' }
+        notes: { type: string }
+        recurring: { type: boolean, description: Repeating events are read-only. }
+    CalendarEventCreate:
+      type: object
+      required: [title, all_day, start, end]
+      properties:
+        id: { $ref: '#/components/schemas/Ulid' }
+        title: { type: string }
+        all_day: { type: boolean }
+        start: { type: string }
+        end: { type: string }
+        notes: { type: string }
+    CalendarEventPatch:
+      type: object
+      required: [etag]
+      properties:
+        etag: { type: string }
+        title: { type: string }
+        all_day: { type: boolean }
+        start: { type: string }
+        end: { type: string }
+        notes: { type: string }
 
     FrontStatus:
       type: string

@@ -1,4 +1,5 @@
 import { boardState } from './board.svelte'
+import { calendarEvents } from './calendar-events.svelte'
 import { frontsState } from './fronts.svelte'
 import { scheduleState } from './schedule.svelte'
 import { timerState } from './timer.svelte'
@@ -10,4 +11,5 @@ export function refreshAll(): void {
   if (scheduleState.loaded) void scheduleState.reload()
   if (workLogsState.loaded) void workLogsState.reload()
   void timerState.load()
+  calendarEvents.reload()
 }

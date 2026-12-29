@@ -2,10 +2,34 @@
   import { tick } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
-  import { addDays, today } from '../lib/dates'
+  import { addDays, clockTime, localDateOf, today } from '../lib/dates'
   import { isoWeekOf } from '../lib/fuzzy'
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
   import { calendar, monthName, weekIndex, weekStart } from '../lib/calendar.svelte'
+  import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
+  import { modals } from '../lib/modals.svelte'
+  import { tip } from '../lib/tooltip.svelte'
+
+  const SHOWN = 3
+
+  let loadTimer: ReturnType<typeof setTimeout> | undefined
+  $effect(() => {
+    const from = weekStart(rows.first)
+    const to = addDays(weekStart(rows.first + rows.count - 1), 6)
+    clearTimeout(loadTimer)
+    loadTimer = setTimeout(() => void calendarEvents.load(from, to), 150)
+    return () => clearTimeout(loadTimer)
+  })
+
+  const startsOn = (e: CalendarEvent, d: string) => (e.all_day ? e.start : localDateOf(e.start)) === d
+  const eventTip = (e: CalendarEvent) =>
+    e.all_day ? e.title : `${clockTime(e.start)} – ${clockTime(e.end)} ${e.title}`
+  const dayEvents = (d: string) => {
+    const list = calendarEvents.byDay.get(d) ?? []
+    return list.length > SHOWN ? list.slice(0, SHOWN - 1) : list
+  }
+  const open = (e: CalendarEvent) => modals.show({ kind: 'calendar-event', event: e })
+  const add = (d: string) => modals.show({ kind: 'calendar-event', event: null, day: d })
 
   const now = today()
   const nowRow = weekIndex(now)
@@ -61,6 +85,7 @@
       <h1 in:fly={{ y: dir * 14, duration: 260, easing: cubicOut }} out:fly={{ y: dir * -14, duration: 200, easing: cubicOut }}>{monthName(focus)}</h1>
     {/key}
   </span>
+  {#if calendarEvents.error}<span class="cal-error" {@attach tip(calendarEvents.error)}>calendar unavailable</span>{/if}
   {#if !todayVisible}
     <button class="today" transition:fade={{ duration: 150 }} onclick={() => toRow(nowRow - 1, 'smooth')}>today</button>
   {/if}
@@ -76,7 +101,18 @@
       <span class="wk">W{String(w.week).padStart(2, '0')}</span>
       {#each w.days as d (d)}
         <div class={['day', { out: d.slice(0, 7) !== focus, now: d === now, past: d < now }]}>
-          <span class="num">{#if d.endsWith('-01')}{monthName(d, { month: 'short' })} {/if}{Number(d.slice(8))}</span>
+          <span class="top">
+            <span class="num">{#if d.endsWith('-01')}{monthName(d, { month: 'short' })} {/if}{Number(d.slice(8))}</span>
+            {#if calendarEvents.configured}<button class="add" onclick={() => add(d)} aria-label="new event" {@attach tip('new event')}>+</button>{/if}
+          </span>
+          {#each dayEvents(d) as e (e.id)}
+            <button class={['ev', { allday: e.all_day }]} onclick={() => open(e)} {@attach tip(eventTip(e))}>
+              {#if !e.all_day && startsOn(e, d)}<span class="t">{clockTime(e.start)}</span>{/if}{e.title || '-'}
+            </button>
+          {/each}
+          {#if (calendarEvents.byDay.get(d)?.length ?? 0) > SHOWN}
+            <span class="more">+{(calendarEvents.byDay.get(d)?.length ?? 0) - (SHOWN - 1)} more</span>
+          {/if}
         </div>
       {/each}
     </div>
@@ -116,8 +152,32 @@
     border-left: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
     min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
     transition: background-color 0.3s ease;
   }
+  .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .add { color: var(--muted); opacity: 0; line-height: 1; padding: 0 0.1rem; }
+  .day:hover .add, .add:focus-visible { opacity: 1; }
+  .add:hover { color: var(--fg); }
+  .ev {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 0.2rem;
+  }
+  .ev.allday { background: var(--bg-raised); }
+  .ev:hover { color: var(--muted); }
+  .ev .t { color: var(--muted); margin-right: 0.3rem; font-variant-numeric: tabular-nums; }
+  .more { font-size: 0.7rem; color: var(--muted); padding: 0 0.2rem; }
+  .cal-error { font-size: 0.8rem; color: var(--danger); margin-left: auto; }
   .num { font-size: 0.85rem; font-variant-numeric: tabular-nums; transition: color 0.3s ease; }
   .day.past .num { color: var(--muted); }
   .day.out { background: var(--bg-sunken); }

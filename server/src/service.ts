@@ -5,6 +5,7 @@ import { type Clock, addDays, iso, isValidTimeZone, localDate, localTime, startO
 import { backupDirProblem, backupTo } from './backup.ts';
 import { createClient, rotateClientToken } from './auth.ts';
 import { ulid } from './ulid.ts';
+import type { CalDavConfig } from './caldav.ts';
 import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy } from './fuzzy.ts';
 
 type S = components['schemas'];
@@ -58,8 +59,11 @@ export class Service {
   timezone: string;
   readonly clock: Clock;
 
-  constructor(db: Db, opts: { timezone: string; clock?: Clock }) {
+  readonly #caldavDefault: CalDavConfig | null;
+
+  constructor(db: Db, opts: { timezone: string; clock?: Clock; caldav?: CalDavConfig | null }) {
     this.db = db;
+    this.#caldavDefault = opts.caldav ?? null;
     this.clock = opts.clock ?? systemClock;
     this.timezone = opts.timezone;
     this.timezone = this.setting('timezone', opts.timezone);
@@ -82,17 +86,32 @@ export class Service {
       backup_last_at: this.setting<string | null>('backup_last_at', null),
       backup_last_file: this.setting<string | null>('backup_last_file', null),
       backup_last_error: this.setting<string | null>('backup_last_error', null),
+      caldav_url: this.setting<string | null>('caldav_url', this.#caldavDefault?.url ?? null),
+      caldav_user: this.setting<string | null>('caldav_user', this.#caldavDefault?.user ?? null),
+      caldav_password_set: Boolean(this.setting<string | null>('caldav_password', this.#caldavDefault?.password ?? null)),
+    };
+  }
+
+  // settings win over the env
+  caldavConfig(): CalDavConfig | null {
+    const url = this.setting<string | null>('caldav_url', this.#caldavDefault?.url ?? null);
+    if (!url) return null;
+    return {
+      url,
+      user: this.setting<string | null>('caldav_user', this.#caldavDefault?.user ?? null) ?? undefined,
+      password: this.setting<string | null>('caldav_password', this.#caldavDefault?.password ?? null) ?? undefined,
     };
   }
 
   async updateSettings(patch: S['SettingsPatch']): Promise<Settings> {
     if (patch.timezone !== undefined && !isValidTimeZone(patch.timezone)) throw badRequest(`timezone: ${patch.timezone} is not a time zone`);
+    if (patch.caldav_url && !/^https?:\/\/[^/\s]+/.test(patch.caldav_url)) throw badRequest('caldav_url: must start with http:// or https://');
     if (patch.backup_dir) {
       const problem = await backupDirProblem(patch.backup_dir);
       if (problem) throw badRequest(`backup_dir: ${patch.backup_dir} ${problem}`);
     }
     transaction(this.db, () => {
-      for (const key of ['timezone', 'backup_dir', 'backup_keep', 'backup_time'] as const) {
+      for (const key of ['timezone', 'backup_dir', 'backup_keep', 'backup_time', 'caldav_url', 'caldav_user', 'caldav_password'] as const) {
         if (patch[key] !== undefined) this.putSetting(key, patch[key]);
       }
     });

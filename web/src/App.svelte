@@ -22,6 +22,7 @@
   import TaskModal from './components/TaskModal.svelte'
   import HabitModal from './components/HabitModal.svelte'
   import CounterModal from './components/CounterModal.svelte'
+  import CalendarEventModal from './components/CalendarEventModal.svelte'
   import { boardState } from './lib/board.svelte'
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
@@ -186,6 +187,10 @@
   {:else if modals.current?.kind === 'counter'}
     {#key modals.current}
       <CounterModal counter={modals.current.counter} onClose={() => modals.close()} />
+    {/key}
+  {:else if modals.current?.kind === 'calendar-event'}
+    {#key modals.current}
+      <CalendarEventModal event={modals.current.event} day={modals.current.day} onClose={() => modals.close()} />
     {/key}
   {:else if modals.current?.kind === 'log'}
     <WorkLogModal log={modals.current.log} onClose={() => modals.close()} onSaved={afterLog} />

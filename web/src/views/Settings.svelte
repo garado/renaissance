@@ -2,7 +2,8 @@
   import type { components } from '../lib/api-types'
   import { api, call, getToken, setToken } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
-  import { timeAgo } from '../lib/dates'
+  import { timeAgo, today } from '../lib/dates'
+  import { calendarEvents } from '../lib/calendar-events.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import type { Theme } from '../lib/theme'
 
@@ -21,6 +22,10 @@
   let keep = $state('')
   let time = $state('')
   let zone = $state('')
+  let calUrl = $state('')
+  let calUser = $state('')
+  let calPassword = $state('')
+  let calStatus = $state<'off' | 'checking' | 'ok' | string>('off')
 
   let showToken = $state(false)
   let replacing = $state(false)
@@ -40,6 +45,45 @@
     keep = String(s.backup_keep)
     time = s.backup_time
     zone = s.timezone
+    calUrl = s.caldav_url ?? ''
+    calUser = s.caldav_user ?? ''
+  }
+
+  async function checkCalendar() {
+    if (!settings?.caldav_url) {
+      calStatus = 'off'
+      return
+    }
+    calStatus = 'checking'
+    const day = today()
+    try {
+      await call(api.GET('/calendar-events', { params: { query: { from: day, to: day } } }))
+      calStatus = 'ok'
+    } catch (err) {
+      calStatus = errorMessage(err) ?? 'unreachable'
+    }
+  }
+
+  async function saveCalendar(field: string, body: components['schemas']['SettingsPatch']) {
+    await save(field, body)
+    if (!fieldError[field]) {
+      calendarEvents.reload()
+      void checkCalendar()
+    }
+  }
+  function saveCalUrl() {
+    const v = calUrl.trim() || null
+    if (v !== settings?.caldav_url) void saveCalendar('calUrl', { caldav_url: v })
+  }
+  function saveCalUser() {
+    const v = calUser.trim() || null
+    if (v !== settings?.caldav_user) void saveCalendar('calUser', { caldav_user: v })
+  }
+  function saveCalPassword() {
+    if (!calPassword) return
+    const v = calPassword
+    calPassword = ''
+    void saveCalendar('calPassword', { caldav_password: v })
   }
 
   async function load() {
@@ -47,6 +91,7 @@
       const [s, c] = await Promise.all([call(api.GET('/settings')), call(api.GET('/clients'))])
       fill(s)
       clients = c
+      void checkCalendar()
     } catch (err) {
       error = errorMessage(err)
     }
@@ -293,6 +338,32 @@
       <div class="row">
         <span class="key"></span>
         <button onclick={backUpNow} disabled={backingUp || !settings.backup_dir}>{backingUp ? 'backing up…' : 'back up now'}</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="label">calendar</h2>
+      <div class="row">
+        <span class="key">caldav url</span>
+        <input class={['field', 'wide', { invalid: fieldError.calUrl }]} bind:value={calUrl} placeholder="-" aria-label="CalDAV calendar address" onblur={saveCalUrl} onkeydown={enter} />
+      </div>
+      {#if fieldError.calUrl}<p class="error indent">{fieldError.calUrl}</p>{/if}
+      <div class="row">
+        <span class="key">user</span>
+        <input class={['field', 'wide', { invalid: fieldError.calUser }]} bind:value={calUser} placeholder="-" aria-label="CalDAV user" autocomplete="off" onblur={saveCalUser} onkeydown={enter} />
+      </div>
+      {#if fieldError.calUser}<p class="error indent">{fieldError.calUser}</p>{/if}
+      <div class="row">
+        <span class="key">password</span>
+        <input class={['field', 'wide', { invalid: fieldError.calPassword }]} type="password" bind:value={calPassword} placeholder={settings.caldav_password_set ? 'saved (type to replace)' : '-'} aria-label="CalDAV password" autocomplete="new-password" onblur={saveCalPassword} onkeydown={enter} />
+      </div>
+      {#if fieldError.calPassword}<p class="error indent">{fieldError.calPassword}</p>{/if}
+      <div class="row">
+        <span class="key">status</span>
+        {#if calStatus === 'off'}<span class="muted">off</span>
+        {:else if calStatus === 'checking'}<span class="muted">checking…</span>
+        {:else if calStatus === 'ok'}<span>connected</span>
+        {:else}<span class="error">{calStatus}</span>{/if}
       </div>
     </section>
 

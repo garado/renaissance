@@ -392,6 +392,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Events from the CalDAV calendar set in CALDAV_URL, overlapping from..to (local days, inclusive).
+         *     Repeating events come as one item per instance and are read-only.
+         */
+        get: operations["listCalendarEvents"];
+        put?: never;
+        /** @description The id becomes the event's UID. Repeating a create with the same id returns 200. */
+        post: operations["createCalendarEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar-events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["CalendarEventId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes it from the calendar server for good. */
+        delete: operations["deleteCalendarEvent"];
+        options?: never;
+        head?: never;
+        patch: operations["updateCalendarEvent"];
+        trace?: never;
+    };
     "/schedule": {
         parameters: {
             query?: never;
@@ -662,6 +702,11 @@ export interface components {
             backup_last_file: string | null;
             /** @description Set when the last backup failed. */
             backup_last_error: string | null;
+            /** @description The CalDAV calendar collection. null = no calendar. */
+            caldav_url: string | null;
+            caldav_user: string | null;
+            /** @description The password itself is never sent back. */
+            caldav_password_set: boolean;
         };
         SettingsPatch: {
             timezone?: string;
@@ -669,6 +714,9 @@ export interface components {
             backup_dir?: string | null;
             backup_keep?: number;
             backup_time?: string;
+            caldav_url?: string | null;
+            caldav_user?: string | null;
+            caldav_password?: string | null;
         };
         Client: {
             id: components["schemas"]["Ulid"];
@@ -696,10 +744,42 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "unauthorized" | "not_found" | "version_conflict" | "conflict" | "internal";
+                code: "bad_request" | "unauthorized" | "not_found" | "version_conflict" | "conflict" | "internal" | "bad_gateway";
                 message: string;
                 details?: unknown;
             };
+        };
+        /** @description Opaque. Repeating instances end in ~ and a timestamp. */
+        CalendarEventId: string;
+        CalendarEvent: {
+            id: components["schemas"]["CalendarEventId"];
+            /** @description Send back on edits and deletes. */
+            etag: string;
+            title: string;
+            all_day: boolean;
+            /** @description A date when all_day (YYYY-MM-DD), else a UTC date-time. */
+            start: string;
+            /** @description Inclusive last date when all_day, else a UTC date-time. */
+            end: string;
+            notes: string;
+            /** @description Repeating events are read-only. */
+            recurring: boolean;
+        };
+        CalendarEventCreate: {
+            id?: components["schemas"]["Ulid"];
+            title: string;
+            all_day: boolean;
+            start: string;
+            end: string;
+            notes?: string;
+        };
+        CalendarEventPatch: {
+            etag: string;
+            title?: string;
+            all_day?: boolean;
+            start?: string;
+            end?: string;
+            notes?: string;
         };
         /** @enum {string} */
         FrontStatus: "active" | "paused";
@@ -1227,6 +1307,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The calendar server is unreachable or refused the request */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Calendar event */
+        CalendarEventOk: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["CalendarEvent"];
             };
         };
         /**
@@ -1990,6 +2088,106 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listCalendarEvents: {
+        parameters: {
+            query: {
+                from: components["schemas"]["Date"];
+                to: components["schemas"]["Date"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events by start */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description false when no calendar server is set up. */
+                        configured: boolean;
+                        events: components["schemas"]["CalendarEvent"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    createCalendarEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarEventCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CalendarEventOk"];
+            201: components["responses"]["CalendarEventOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    deleteCalendarEvent: {
+        parameters: {
+            query: {
+                etag: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["CalendarEventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    updateCalendarEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["CalendarEventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarEventPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CalendarEventOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
         };
     };
     getSchedule: {

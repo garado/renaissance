@@ -39,11 +39,13 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 - **Counters:** belong to a campaign.
   - `measure` is `count`, where logs add an `amount` by naming `counter_id`, or `time`, which adds up the minutes of all the campaign's logs.
   - `period` is `total`, `week`, `month`, `year`, or `rolling` with `window_days`.
+- **Calendar events:** not stored here. The server proxies a CalDAV calendar, set on the settings page (stored in `settings`; the password is never sent back; `CALDAV_URL`/`CALDAV_USER`/`CALDAV_PASSWORD` in `server/.env` are the fallback), through `/calendar-events` (`src/caldav.ts`, `src/ical.ts`). Edits send the `etag`, and they rewrite only the fields Renaissance owns, keeping alarms, locations and the rest. Repeating events are expanded here and are read-only. Tests use a fake CalDAV server (`test/caldav.test.ts`).
 - **Timer:** starts a work log. `/timer/resume` restarts the last stopped log.
 - **Settings page** (`#/settings`):
   - token and sign out
   - clients: create, rotate, revoke
   - backups
+  - calendar (CalDAV url, user, password, status)
   - theme and timezone
 - **Backups:** `VACUUM INTO` a local temp file, then an async copy to `backup_dir` (often a network share), so requests don't stall. A nightly check runs only when `buildApp({ backups: true })` (`main.ts`).
 - **Home:** only the "Current focus" row of rolling columns (next 7 days … next 5 years).

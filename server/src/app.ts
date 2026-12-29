@@ -3,6 +3,7 @@ import openapiGlue from 'fastify-openapi-glue';
 import { join } from 'node:path';
 import type { operations } from './api-types.ts';
 import { type Client, clientForToken } from './auth.ts';
+import { CalDav, type CalDavConfig } from './caldav.ts';
 import type { Db } from './db.ts';
 import { ApiError, badRequest } from './errors.ts';
 import { type Created, Service, type WriteCtx } from './service.ts';
@@ -30,6 +31,7 @@ export interface AppOptions {
   logger?: boolean | object;
   /** run the nightly backup check every minute */
   backups?: boolean;
+  caldav?: CalDavConfig | null;
 }
 
 export async function buildApp(opts: AppOptions) {
@@ -38,7 +40,22 @@ export async function buildApp(opts: AppOptions) {
     // reject unknown fields
     ajv: { customOptions: { removeAdditional: false } },
   });
-  const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock });
+  const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock, caldav: opts.caldav });
+
+  let caldavCache: { key: string; client: CalDav | null } | null = null;
+  const currentCaldav = () => {
+    const config = service.caldavConfig();
+    const key = JSON.stringify(config);
+    if (caldavCache?.key !== key) {
+      caldavCache = { key, client: config ? new CalDav(config, () => service.timezone, () => service.clock.now()) : null };
+    }
+    return caldavCache.client;
+  };
+  const needCaldav = () => {
+    const caldav = currentCaldav();
+    if (!caldav) throw badRequest('no calendar set up');
+    return caldav;
+  };
 
   app.decorateRequest('client', null);
 
@@ -140,6 +157,22 @@ export async function buildApp(opts: AppOptions) {
     updateWorkLog: async (req: Req) =>
       service.updateWorkLog((req.params as Id).id, req.body as Body<'updateWorkLog'>, ctx(req)),
     getEventCursor: async () => ({ last_seq: service.lastSeq() }),
+
+    listCalendarEvents: async (req: Req) => {
+      const q = req.query as Query<'listCalendarEvents'>;
+      const caldav = currentCaldav();
+      if (!caldav) return { configured: false, events: [] };
+      if (q.from > q.to) throw badRequest('from is after to');
+      return { configured: true, events: await caldav.list(q.from, q.to) };
+    },
+    createCalendarEvent: async (req: Req, reply: FastifyReply) =>
+      created(reply, await needCaldav().create(req.body as Body<'createCalendarEvent'>)),
+    updateCalendarEvent: async (req: Req) =>
+      needCaldav().update((req.params as Id).id, req.body as Body<'updateCalendarEvent'>),
+    deleteCalendarEvent: async (req: Req, reply: FastifyReply) => {
+      await needCaldav().remove((req.params as Id).id, (req.query as Query<'deleteCalendarEvent'>).etag);
+      return reply.code(204).send();
+    },
   } satisfies Record<keyof operations, (req: Req, reply: FastifyReply) => Promise<unknown>>;
 
   const securityHandlers = {
