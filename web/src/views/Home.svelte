@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, call, type Campaign, type Front, type Task } from '../lib/api'
-  import { addDays, dueText, isPast, shortDate } from '../lib/dates'
+  import { addDays, clockTime, dueText, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
   import { compactDate, period, sortKey } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
@@ -13,11 +13,18 @@
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
+  import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon'
+  import PlayIcon from 'phosphor-svelte/lib/PlayIcon'
+  import TimerIcon from 'phosphor-svelte/lib/TimerIcon'
+  import { timerState, type WorkLog } from '../lib/timer.svelte'
+  import { daysOf, type CalendarEvent } from '../lib/calendar-events.svelte'
 
   let today = $state('')
   let fronts = $state<Front[]>([])
   let campaigns = $state<Campaign[]>([])
   let tasks = $state<Task[]>([])
+  let events = $state<CalendarEvent[]>([])
+  let logs = $state<WorkLog[]>([])
   let loaded = $state(false)
   let error = $state<string | null>(null)
 
@@ -34,6 +41,17 @@
       error = null
     } catch (err) {
       error = errorMessage(err)
+    }
+    try {
+      logs = await call(api.GET('/work-logs', { params: { query: { from: addDays(today, -30) } } }))
+    } catch {
+      logs = []
+    }
+    try {
+      const res = await call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 1) } } }))
+      events = res.events
+    } catch {
+      events = []
     }
   }
 
@@ -77,13 +95,12 @@
   }
   let tickedHere = $state(new Set<string>())
 
-  const todayItems = $derived.by(() => {
-    if (!today) return []
+  function itemsFor(day: string, overdue: boolean): TodayItem[] {
     const out: TodayItem[] = []
     const consider = (due: string | null, scheduled: string | null) => {
-      if (due && isPast(due, today)) return { label: dueText(due, today), late: true, order: `0${sortKey(due)}` }
-      if (due && period(due)?.end === today) return { label: 'due today', late: false, order: '1' }
-      if (scheduled === today) return { label: 'scheduled', late: false, order: '2' }
+      if (overdue && due && isPast(due, day)) return { label: dueText(due, today), late: true, order: `0${sortKey(due)}` }
+      if (due && period(due)?.end === day) return { label: 'due', late: false, order: '1' }
+      if (scheduled === day) return { label: 'scheduled', late: false, order: '2' }
       return null
     }
     for (const c of campaigns) {
@@ -106,7 +123,41 @@
       })
     }
     return out.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name))
+  }
+  const eventsOn = (day: string) =>
+    events
+      .filter((e) => daysOf(e).includes(day))
+      .sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start.localeCompare(b.start))
+  type Recent = { key: string; name: string; sub: string; color: string; at: string; taskId: string | null; campaignId: string }
+  const recent = $derived.by(() => {
+    const seen = new Set<string>()
+    const out: Recent[] = []
+    const timed = logs.filter((l) => l.started_at).sort((a, b) => (b.ended_at ?? b.started_at!).localeCompare(a.ended_at ?? a.started_at!))
+    for (const l of timed) {
+      const key = l.task_id ?? l.campaign_id
+      if (seen.has(key)) continue
+      seen.add(key)
+      const c = campaign(l.campaign_id)
+      if (!c || !isLive(c)) continue
+      const task = l.task_id ? tasks.find((x) => x.id === l.task_id) : null
+      if (l.task_id && (!task || !isOpen(task))) continue
+      out.push({
+        key, name: task?.title ?? c.name, sub: task ? c.name : front(c.front_id)?.name ?? '',
+        color: front(c.front_id)?.color ?? 'var(--border-strong)', at: l.ended_at ?? l.started_at!,
+        taskId: l.task_id, campaignId: c.id,
+      })
+      if (out.length === 5) break
+    }
+    return out
   })
+  const running = (r: Recent) =>
+    timerState.running !== null && (r.taskId ? timerState.running.log.task_id === r.taskId : !timerState.running.log.task_id && timerState.running.log.campaign_id === r.campaignId)
+  const resume = (r: Recent) => (r.taskId ? timerState.startTask(r.taskId) : timerState.startCampaign(r.campaignId))
+
+  const todayItems = $derived(today ? itemsFor(today, true) : [])
+  const tomorrowItems = $derived(today ? itemsFor(addDays(today, 1), false) : [])
+  const todayEvents = $derived(today ? eventsOn(today) : [])
+  const tomorrowEvents = $derived(today ? eventsOn(addDays(today, 1)) : [])
 
   async function tick(t: Task) {
     const status = t.status === 'done' ? 'todo' : 'done'
@@ -190,22 +241,21 @@
   })
 </script>
 
-{#if error}
-  <p class="error">{error}</p>
-{/if}
-
-{#if !loaded && !error}
-  <p class="muted">loading…</p>
-{:else if loaded}
-  <h1 class="focus-title">{dateTitle}</h1>
-  <div class="now-row">
-  <section aria-label="today">
-  <h2 class="label">today</h2>
-  {#if todayItems.length === 0}
-    <p class="muted empty">No tasks due.</p>
+{#snippet dayList(items: TodayItem[], dayEvents: CalendarEvent[], day: string)}
+  {#if items.length === 0 && dayEvents.length === 0}
+    <p class="muted empty">No tasks or events.</p>
   {:else}
     <ul class="today">
-      {#each todayItems as item (item.key)}
+      {#each dayEvents as e (e.id)}
+        <li>
+          <span class="mark"><CalendarBlankIcon size="1.05rem" /></span>
+          <button class="name event" onclick={() => modals.show({ kind: 'calendar-event', event: e })}>
+            <span class="title">{e.title || '-'}</span>
+          </button>
+          <span class="when">{e.all_day ? 'all day' : localDateOf(e.start) === day ? clockTime(e.start) : ''}</span>
+        </li>
+      {/each}
+      {#each items as item (item.key)}
         <li class={{ done: item.task?.status === 'done' }}>
           {#if item.task}
             <button
@@ -228,7 +278,49 @@
       {/each}
     </ul>
   {/if}
+{/snippet}
+
+{#if error}
+  <p class="error">{error}</p>
+{/if}
+
+{#if !loaded && !error}
+  <p class="muted">loading…</p>
+{:else if loaded}
+<div class="home">
+  <h1 class="focus-title">{dateTitle}</h1>
+  <div class="now-row">
+  <div class="days-col">
+  <section aria-label="today">
+  <h2 class="label">today</h2>
+  {@render dayList(todayItems, todayEvents, today)}
   </section>
+
+  <section aria-label="tomorrow">
+  <h2 class="label">tomorrow</h2>
+  {@render dayList(tomorrowItems, tomorrowEvents, addDays(today, 1))}
+  </section>
+
+  {#if recent.length > 0}
+    <section aria-label="recent">
+    <h2 class="label">recent</h2>
+    <ul class="today">
+      {#each recent as r (r.key)}
+        <li>
+          <button class="mark" onclick={() => resume(r)} disabled={running(r) || timerState.busy} aria-label="time {r.name}" {@attach tip(running(r) ? 'running' : 'start timer')}>
+            {#if running(r)}<TimerIcon size="1.05rem" weight="fill" />{:else}<PlayIcon size="1.05rem" />{/if}
+          </button>
+          <button class="name" style:--c={r.color} onclick={() => modals.show(r.taskId ? { kind: 'task', task: tasks.find((x) => x.id === r.taskId)! } : { kind: 'campaign', campaign: campaign(r.campaignId)! })}>
+            <span class="title">{r.name}</span>
+            <span class="sub">{r.sub}</span>
+          </button>
+          <span class="when">{timeAgo(r.at)}</span>
+        </li>
+      {/each}
+    </ul>
+    </section>
+  {/if}
+  </div>
 
   <section aria-label="habits">
   <h2 class="label">habits</h2>
@@ -266,7 +358,8 @@
   </section>
   </div>
 
-  <h1 class="focus-title">Looking ahead</h1>
+  <div class="ahead-block">
+  <h1 class="focus-title ahead">Looking ahead</h1>
   <div class="horizons">
     {#each COLUMNS as col (col.id)}
       <section class="horizon" aria-label={col.label}>
@@ -287,10 +380,15 @@
       </section>
     {/each}
   </div>
+  </div>
+</div>
 {/if}
 
 <style>
   .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 0.25rem; }
+  .focus-title.ahead { font-size: 1.75rem; }
+  .home { flex: 1; display: flex; flex-direction: column; }
+  .ahead-block { margin-top: auto; min-height: 27rem; }
   .horizons {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -319,12 +417,13 @@
     .now-row { grid-template-columns: minmax(0, 1fr); }
   }
   .now-row section { min-width: 0; }
+  .days-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
   .today {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, max-content) max-content;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
     align-items: center;
     gap: 0.4rem 0.75rem;
   }
@@ -333,6 +432,7 @@
   .today .mark:hover { color: var(--fg); }
   .today .name { display: flex; flex-direction: column; text-align: left; overflow-wrap: anywhere; line-height: 1.3; padding-left: 0.5rem; border-left: 2px solid var(--c); margin-right: 0.75rem; }
   .today .name:hover .title { color: var(--muted); }
+  .today .name.event { border-left-color: var(--accent); }
   .today .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .today .when { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
   .today .when.danger { color: var(--danger); }
