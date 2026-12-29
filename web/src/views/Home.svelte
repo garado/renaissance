@@ -155,17 +155,7 @@
 
   const todayItems = $derived(today ? itemsFor(today, true) : [])
   const todayEvents = $derived(today ? eventsOn(today) : [])
-  const weekName = (day: string, n: number) =>
-    n === 1 ? 'Tomorrow' : new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
-  const week = $derived(
-    today
-      ? Array.from({ length: 6 }, (_, i) => {
-        const day = addDays(today, i + 1)
-        return { day, name: weekName(day, i + 1), items: itemsFor(day, false), events: eventsOn(day) }
-      }).filter((d) => d.items.length + d.events.length > 0)
-      : [],
-  )
-  const shownAbove = $derived(new Set([...todayItems, ...week.flatMap((d) => d.items)].map((i) => i.key)))
+  const shownAbove = $derived(new Set(todayItems.map((i) => i.key)))
 
   async function tick(t: Task) {
     const status = t.status === 'done' ? 'todo' : 'done'
@@ -305,16 +295,6 @@
   {@render dayList(todayItems, todayEvents, today)}
   </section>
 
-  <section aria-label="this week">
-  <h2 class="label">this week</h2>
-  {#if week.length === 0}
-    <p class="muted empty">No tasks due.</p>
-  {/if}
-  {#each week as d (d.day)}
-    <h3 class="day-name">{d.name}</h3>
-    {@render dayList(d.items, d.events, d.day)}
-  {/each}
-  </section>
   </div>
 
   <div class="days-col">
@@ -405,8 +385,6 @@
   .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 0.25rem; }
   .focus-title.ahead { font-size: 1.75rem; }
   .month-label { padding-left: 0.75rem; padding-bottom: 0.3rem; }
-  .day-name { font-size: 0.75rem; font-weight: 400; color: var(--muted); margin: 0.6rem 0 0.2rem; }
-  .day-name:first-of-type { margin-top: 0; }
   .home { flex: 1; display: flex; flex-direction: column; }
   .ahead-block { margin-top: auto; min-height: 27rem; }
   .horizons {
