@@ -881,6 +881,30 @@ describe('work log on a task', () => {
   });
 });
 
+describe('ticked during a timed log', () => {
+  test('subtasks ticked while the timer ran show on the log; ones ticked before or after do not', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    let t = await task({ campaign_id: c.id, checklist: [{ text: 'a', done: false }, { text: 'b', done: false }, { text: 'c', done: false }] });
+    const tick = async (done: boolean[]) => {
+      t = (await req('PATCH', `/tasks/${t.id}`, { version: t.version, checklist: t.checklist.map((i: any, n: number) => ({ text: i.text, done: done[n] })) })).body;
+    };
+    await tick([true, false, false]);
+    clock.advance(5);
+    await req('POST', '/timer/start', { task_id: t.id });
+    clock.advance(5);
+    await tick([true, true, false]);
+    clock.advance(5);
+    const running = (await req('GET', '/timer')).body.running;
+    assert.deepEqual(running.log.ticked, ['b']);
+    await req('POST', '/timer/stop');
+    clock.advance(5);
+    await tick([true, true, true]);
+    const [log] = (await req('GET', '/work-logs')).body;
+    assert.deepEqual(log.ticked, ['b']);
+  });
+});
+
 describe('sensitive', () => {
   test('tasks, subtasks and work logs can be marked sensitive; repeats keep it', async () => {
     const { req, task } = await setup();

@@ -1113,6 +1113,8 @@ export interface components {
         };
         /** @description Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry. */
         WorkLog: {
+            /** @description Subtasks of the log's task newly ticked while it was timed (read-only, from the event log). Empty for untimed logs. */
+            ticked: string[];
             /** @description Blurred in lists until revealed. */
             sensitive: boolean;
             id: components["schemas"]["Ulid"];

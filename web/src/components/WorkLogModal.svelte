@@ -230,6 +230,13 @@
     </div>
   </div>
 
+  {#if base && base.ticked.length > 0}
+    <div class="row">
+      <span class="label">subtasks<br>completed</span>
+      <span class="ticked">{#each base.ticked as text, i (i)}<span>✓ {text}</span>{/each}</span>
+    </div>
+  {/if}
+
   <label class="stack">
     <span class="label">note</span>
     <textarea bind:value={note} rows="12" placeholder={journal ? '-' : 'optional'}></textarea>
@@ -247,4 +254,5 @@
   .counts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: baseline; }
   .amount { width: 4rem; border-bottom: 1px solid var(--fg); padding: 0.2rem 0; }
   .amount.invalid { border-bottom-color: var(--danger); }
+  .ticked { display: flex; flex-direction: column; }
 </style>

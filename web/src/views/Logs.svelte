@@ -68,6 +68,9 @@
   })
 
   usePageKeys({ jump: (dir) => jumpRows(dir) })
+
+  const done = (log: WorkLog) =>
+    log.ticked.length === 0 ? '' : ` · ${log.ticked.length} ${log.ticked.length === 1 ? 'subtask' : 'subtasks'} completed`
 </script>
 
 <div class="bar">
@@ -115,9 +118,9 @@
                   <span class="head">
                   <span class="name">{log.task_title ?? campaign?.name ?? 'unknown campaign'}{#if log.minutes && !(log.started_at && !log.ended_at)}<span class="duration">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="duration">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
                   {#if log.started_at && !log.ended_at}
-                    <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}</span>
+                    <span class="sub"><span class="running">running</span>{log.task_title ? ` · ${campaign?.name ?? ''}` : ''}{done(log)}</span>
                   {:else if log.task_title}
-                    <span class="sub">{campaign?.name ?? ''}</span>
+                    <span class="sub">{campaign?.name ?? ''}{done(log)}</span>
                   {/if}
                   </span>
                   {/if}

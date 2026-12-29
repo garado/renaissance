@@ -904,11 +904,42 @@ export class Service {
   }
 
   private queryWorkLogs(clause: string, ...args: unknown[]): WorkLog[] {
-    return this.all(
+    return this.withTicked(this.all(
       `SELECT w.*, t.title AS task_title, n.name AS counter_name FROM work_logs w LEFT JOIN tasks t ON t.id = w.task_id
        LEFT JOIN counters n ON n.id = w.counter_id AND n.deleted_at IS NULL ${clause}`,
       ...args,
-    ).map(toWorkLog);
+    ).map(toWorkLog));
+  }
+
+  // subtasks newly ticked on a timed log's task between its start and stop (or now), from the event log
+  private withTicked(logs: WorkLog[]): WorkLog[] {
+    const timed = logs.filter((l) => l.task_id && l.started_at);
+    const ids = [...new Set(timed.map((l) => l.task_id as string))];
+    type Item = { text: string; done: boolean };
+    const changes = new Map<string, { at: string; before: Item[]; after: Item[] }[]>();
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      for (const r of this.all(
+        `SELECT entity_id, at, data FROM events WHERE entity_id IN (${chunk.map(() => '?').join(', ')})
+         AND entity_type = 'task' AND data LIKE '%"checklist"%' ORDER BY seq`,
+        ...chunk,
+      )) {
+        const pair = (JSON.parse(r.data as string) as { checklist?: unknown }).checklist;
+        if (!Array.isArray(pair) || pair.length !== 2 || !Array.isArray(pair[0]) || !Array.isArray(pair[1])) continue;
+        const list = changes.get(r.entity_id as string) ?? [];
+        list.push({ at: r.at as string, before: pair[0] as Item[], after: pair[1] as Item[] });
+        changes.set(r.entity_id as string, list);
+      }
+    }
+    const now = this.now();
+    return logs.map((l) => {
+      if (!l.task_id || !l.started_at) return { ...l, ticked: [] };
+      const end = l.ended_at ?? now;
+      const during = (changes.get(l.task_id) ?? []).filter((c) => c.at >= l.started_at! && c.at <= end);
+      if (during.length === 0) return { ...l, ticked: [] };
+      const doneBefore = new Set(during[0].before.filter((i) => i.done).map((i) => i.text));
+      return { ...l, ticked: during.at(-1)!.after.filter((i) => i.done && !doneBefore.has(i.text)).map((i) => i.text) };
+    });
   }
 
   createWorkLog(input: S['WorkLogCreate'], ctx: WriteCtx): Created<WorkLog> {
@@ -986,7 +1017,7 @@ export class Service {
     );
     if (!row) return null;
     const { _campaign_name, _front_id, ...log } = row;
-    return { log: toWorkLog(log), campaign_name: _campaign_name as string, front_id: _front_id as string };
+    return { log: this.withTicked([toWorkLog(log)])[0], campaign_name: _campaign_name as string, front_id: _front_id as string };
   }
 
   startTimer(input: { task_id?: string; campaign_id?: string }, ctx: WriteCtx): { running: Timer; stopped: WorkLog | null } {
@@ -1196,12 +1227,14 @@ export class Service {
        ORDER BY w.worked_on, w.created_at`,
       from, to, ...frontArgs,
     );
-    for (const { _campaign_name, _front_id, ...log } of logs) {
-      const on = log.worked_on as string;
+    const ticked = this.withTicked(logs.map(({ _campaign_name, _front_id, ...log }) => toWorkLog(log)));
+    for (const [i, { _campaign_name, _front_id }] of logs.entries()) {
+      const log = ticked[i];
+      const on = log.worked_on;
       items.push({
         key: dayKey(on),
         item: {
-          kind: 'work_log', on, work_log: toWorkLog(log),
+          kind: 'work_log', on, work_log: log,
           campaign_name: (_campaign_name as string | null) ?? null, front_id: (_front_id as string) ?? null,
         },
       });

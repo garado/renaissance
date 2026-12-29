@@ -1703,8 +1703,12 @@ components:
     WorkLog:
       description: Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry.
       type: object
-      required: [id, campaign_id, worked_on, minutes, note, counter_id, counter_name, amount, sensitive, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
+      required: [id, campaign_id, worked_on, minutes, note, counter_id, counter_name, amount, sensitive, ticked, deleted_at, started_at, ended_at, task_id, task_title, version, created_at, updated_at]
       properties:
+        ticked:
+          description: Subtasks of the log's task newly ticked while it was timed (read-only, from the event log). Empty for untimed logs.
+          type: array
+          items: { type: string }
         sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
