@@ -41,8 +41,8 @@ type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work_logs' 
 type Changes = Record<string, [unknown, unknown]>;
 
 const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position'] as const;
-const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive'] as const;
+const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position', 'tasks_inherit_priority', 'tasks_inherit_dates'] as const;
+const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit'] as const;
 const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
 const COUNTER_FIELDS = ['name', 'measure', 'target', 'period', 'window_days', 'position'] as const;
 const GROUP_FIELDS = ['name', 'position'] as const;
@@ -279,13 +279,13 @@ export class Service {
       assertKindStatus(kind, status);
       this.run(
         `INSERT INTO campaigns (id, front_id, group_id, kind, name, description, status, priority, due_on, scheduled_on, position,
-           started_at, completed_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, input.front_id, input.group_id ?? null, kind, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null, input.scheduled_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
-        now, now,
+        now, now, input.tasks_inherit_priority ? 1 : 0, input.tasks_inherit_dates ? 1 : 0,
       );
       this.setTags(id, tags);
       const entity = this.getCampaign(id);
@@ -297,8 +297,9 @@ export class Service {
 
   updateCampaign(id: string, patch: S['CampaignPatch'], ctx: WriteCtx): Campaign {
     return transaction(this.db, () => {
-      const current = this.row('campaigns', id);
-      if (!current) throw notFound('Campaign', id);
+      const raw = this.row('campaigns', id);
+      if (!raw) throw notFound('Campaign', id);
+      const current: Row = { ...raw, tasks_inherit_priority: raw.tasks_inherit_priority === 1, tasks_inherit_dates: raw.tasks_inherit_dates === 1 };
       this.assertVersion(patch.version, current, () => this.getCampaign(id));
       assertDates(patch);
       if (patch.front_id !== undefined) this.assertExists('fronts', patch.front_id, 'front_id');
@@ -487,14 +488,14 @@ export class Service {
       const status = input.status ?? 'todo';
       this.run(
         `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-           started_at, completed_at, created_at, updated_at, sensitive)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, sensitive, priority_inherit)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
         input.scheduled_on ?? null, input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
         status === 'done' ? now : null,
-        now, now, input.sensitive ? 1 : 0,
+        now, now, input.sensitive ? 1 : 0, input.priority_inherit ? 1 : 0,
       );
       const entity = this.getTask(id);
       const frontId = this.frontOfCampaign(campaignId);
@@ -595,6 +596,7 @@ export class Service {
       notes: task.notes,
       checklist: (task.checklist as Task['checklist']).map((i) => ({ text: i.text, done: false, ...(i.sensitive ? { sensitive: true } : {}) })),
       sensitive: task.sensitive,
+      priority_inherit: task.priority_inherit,
       priority: task.priority,
       repeat: task.repeat,
       repeat_from: task.repeat_from,
@@ -607,10 +609,10 @@ export class Service {
     const campaignId = t.campaign_id as string | null;
     this.run(
       `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-         created_at, updated_at, sensitive)
-       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, sensitive, priority_inherit)
+       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       t.id, campaignId, t.title, t.notes, JSON.stringify(t.checklist), t.priority, t.scheduled_on, t.due_on, t.repeat, t.repeat_from,
-      this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0,
+      this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0, t.priority_inherit ? 1 : 0,
     );
     this.appendEvent(ctx, 'task', t.id as string, 'created', this.frontOfCampaign(campaignId), campaignId, this.getTask(t.id as string));
   }
@@ -1421,6 +1423,8 @@ export class Service {
       return {
       ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
+      tasks_inherit_priority: r.tasks_inherit_priority === 1,
+      tasks_inherit_dates: r.tasks_inherit_dates === 1,
       open_task_count: tasks?.n ?? 0,
       active_task_count: asleep ? 0 : tasks?.active ?? 0,
       wakes_on: asleep ? own : tasks?.wakes ?? null,
@@ -1472,7 +1476,8 @@ export class Service {
 }
 
 function toTask(row: Row): Task {
-  return { ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: row.sensitive === 1 || row.sensitive === true };
+  return { ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: row.sensitive === 1 || row.sensitive === true,
+    priority_inherit: row.priority_inherit === 1 || row.priority_inherit === true };
 }
 
 function toWorkLog(row: Row): WorkLog {

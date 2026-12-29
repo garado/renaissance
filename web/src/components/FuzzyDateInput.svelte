@@ -4,9 +4,10 @@
   import { fuzzyLabel, parseFuzzy, period } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
 
-  let { value, label, onChange, warnPast = false, compact = false }: {
+  let { value, label, onChange, warnPast = false, compact = false, empty = '-' }: {
     value: string | null
     label: string
+    empty?: string
     onChange: (value: string | null) => void
     warnPast?: boolean
     compact?: boolean
@@ -56,7 +57,7 @@
   <input
     class={{ invalid, past: !focused && warnPast && value !== null && isPast(value, now) }}
     bind:value={text}
-    placeholder="-"
+    placeholder={empty}
     aria-label={label}
     onfocus={() => {
       focused = true

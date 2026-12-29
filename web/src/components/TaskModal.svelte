@@ -58,6 +58,9 @@
   const todayDate = today()
   let priority = $state<Priority | null>(start.priority ?? null)
   let sensitive = $state(start.sensitive)
+  let inherit = $state(start.priority_inherit)
+  const parent = $derived(boardState.campaigns.find((c) => c.id === campaignId))
+  const handedDown = $derived(!inherit && !priority && (parent?.tasks_inherit_priority ?? false))
   let campaignId = $state<string>(start.campaign_id ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let dueOn = $state(start.due_on ?? '')
@@ -105,6 +108,7 @@
       status,
       priority,
       sensitive,
+      priority_inherit: inherit,
       campaign_id: campaignId || null,
       scheduled_on: scheduledOn || null,
       due_on: dueOn || null,
@@ -171,7 +175,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
+    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, inherit, campaignId, scheduledOn, dueOn, repeat, repeatFrom]),
     () => autosave.schedule(),
   )
 </script>
@@ -217,8 +221,12 @@
       <span class="label">priority</span>
       <div class="options">
         {#each PRIORITIES as p (p)}
-          <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
+          <button type="button" class={{ active: !inherit && priority === p }} onclick={() => { priority = !inherit && priority === p ? null : p; inherit = false }}>{p}</button>
         {/each}
+        {#if parent}
+          <button type="button" class={{ active: inherit }} onclick={() => (inherit = !inherit)}>inherit{#if inherit} ({parent.priority ?? '-'}){/if}</button>
+        {/if}
+        {#if handedDown}<span class="muted handed">{parent?.priority ?? '-'} (campaign)</span>{/if}
       </div>
     </div>
 
@@ -341,6 +349,7 @@
 </Modal>
 
 <style>
+  .options:has(.handed) { row-gap: 0.1rem; }
   .cols {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

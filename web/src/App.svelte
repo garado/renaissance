@@ -6,6 +6,7 @@
   import Home from './views/Home.svelte'
   import Fronts from './views/Fronts.svelte'
   import Logs from './views/Logs.svelte'
+  import Review from './views/Review.svelte'
   import Schedule from './views/Schedule.svelte'
   import TokenGate from './views/TokenGate.svelte'
   import WorkLogModal from './components/WorkLogModal.svelte'
@@ -35,7 +36,7 @@
   import GearSixIcon from 'phosphor-svelte/lib/GearSixIcon'
   import Settings from './views/Settings.svelte'
 
-  const routes = ['fronts', 'campaigns', 'schedule', 'logs'] as const
+  const routes = ['fronts', 'campaigns', 'schedule', 'logs', 'review'] as const
   type Route = (typeof routes)[number] | 'home' | 'settings'
 
   const parse = (): Route => {
@@ -193,6 +194,8 @@
         <Fronts />
       {:else if route === 'schedule'}
         <Schedule />
+      {:else if route === 'review'}
+        <Review />
       {:else if route === 'logs'}
         <Logs />
       {:else}

@@ -858,6 +858,10 @@ export interface components {
             position?: number;
         };
         Campaign: {
+            /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
+            tasks_inherit_dates: boolean;
+            /** @description All its tasks follow its priority, overriding theirs. */
+            tasks_inherit_priority: boolean;
             id: components["schemas"]["Ulid"];
             front_id: components["schemas"]["Ulid"];
             /** @description Secondary fronts. */
@@ -901,6 +905,10 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         CampaignCreate: {
+            /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
+            tasks_inherit_dates?: boolean;
+            /** @description All its tasks follow its priority, overriding theirs. */
+            tasks_inherit_priority?: boolean;
             id?: components["schemas"]["Ulid"];
             front_id: components["schemas"]["Ulid"];
             tag_front_ids?: components["schemas"]["Ulid"][];
@@ -916,6 +924,10 @@ export interface components {
             position?: number;
         };
         CampaignPatch: {
+            /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
+            tasks_inherit_dates?: boolean;
+            /** @description All its tasks follow its priority, overriding theirs. */
+            tasks_inherit_priority?: boolean;
             /**
              * Format: date
              * @description The day it was finished, for marking it done after the fact. Only with status done; not in the future.
@@ -969,6 +981,8 @@ export interface components {
             deleted?: boolean;
         };
         Task: {
+            /** @description Follow the campaign's priority instead of its own. */
+            priority_inherit: boolean;
             /** @description Blurred in lists until revealed. */
             sensitive: boolean;
             id: components["schemas"]["Ulid"];
@@ -998,6 +1012,8 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         TaskCreate: {
+            /** @description Follow the campaign's priority instead of its own. */
+            priority_inherit?: boolean;
             /** @description Blurred in lists until revealed. */
             sensitive?: boolean;
             id?: components["schemas"]["Ulid"];
@@ -1014,6 +1030,8 @@ export interface components {
             position?: number;
         };
         TaskPatch: {
+            /** @description Follow the campaign's priority instead of its own. */
+            priority_inherit?: boolean;
             /** @description Blurred in lists until revealed. */
             sensitive?: boolean;
             version: components["schemas"]["Version"];

@@ -1374,8 +1374,10 @@ components:
     Campaign:
       type: object
       required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_task_count, wakes_on, active_habit_count, counters, habits, name, description, status, priority, due_on, scheduled_on, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates]
       properties:
+        tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
+        tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         id: { $ref: '#/components/schemas/Ulid' }
         front_id: { $ref: '#/components/schemas/Ulid' }
         tag_front_ids:
@@ -1433,6 +1435,8 @@ components:
       additionalProperties: false
       required: [front_id, name]
       properties:
+        tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
+        tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         id: { $ref: '#/components/schemas/Ulid' }
         front_id: { $ref: '#/components/schemas/Ulid' }
         tag_front_ids:
@@ -1456,6 +1460,8 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
+        tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         completed_on:
           description: The day it was finished, for marking it done after the fact. Only with status done; not in the future.
           type: string
@@ -1525,8 +1531,9 @@ components:
     Task:
       type: object
       required: [id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive, priority_inherit]
       properties:
+        priority_inherit: { type: boolean, description: "Follow the campaign's priority instead of its own." }
         sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
@@ -1561,6 +1568,7 @@ components:
       additionalProperties: false
       required: [title]
       properties:
+        priority_inherit: { type: boolean, description: "Follow the campaign's priority instead of its own." }
         sensitive: { type: boolean, description: Blurred in lists until revealed. }
         id: { $ref: '#/components/schemas/Ulid' }
         campaign_id:
@@ -1581,6 +1589,7 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        priority_inherit: { type: boolean, description: "Follow the campaign's priority instead of its own." }
         sensitive: { type: boolean, description: Blurred in lists until revealed. }
         version: { $ref: '#/components/schemas/Version' }
         deleted:

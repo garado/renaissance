@@ -36,6 +36,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - `checklist`, shown in the UI as "subtasks"
   - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
 - **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
+- **Priority inheritance:** a task with `priority_inherit` follows its campaign's priority; a campaign with `tasks_inherit_priority` hands its priority to tasks that have none of their own (a task's own priority wins). Use `effectivePriority(task, campaign)` (`web/src/lib/priority.ts`) wherever a task's priority matters. A campaign with `tasks_inherit_dates` lets its tasks go without dates: review doesn't ask for them, and they sort by `effectiveDue` (their own due, else the campaign's). Inherited dates are never shown as separate calendar/Home/schedule entries.
 - **Sensitive:** tasks, subtasks (`sensitive` on the checklist item) and work logs can be marked sensitive. Lists blur them with the global `.sensitive` class (`app.css`) until hovered; edit windows show them plainly.
 - **Habits:** belong to a campaign, `per_week` 1–7, with a day-by-day `habit_checks` table.
 - **Counters:** belong to a campaign.
@@ -43,6 +44,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - `period` is `total`, `week`, `month`, `year`, or `rolling` with `window_days`.
 - **Calendar events:** not stored here. The server proxies a CalDAV calendar, set on the settings page (stored in `settings`; the password is never sent back; `CALDAV_URL`/`CALDAV_USER`/`CALDAV_PASSWORD` in `server/.env` are the fallback), through `/calendar-events` (`src/caldav.ts`, `src/ical.ts`). Edits send the `etag`, and they rewrite only the fields Renaissance owns, keeping alarms, locations and the rest. Repeating events are expanded here and are read-only. Tests use a fake CalDAV server (`test/caldav.test.ts`).
 - **Timer:** starts a work log. `/timer/resume` restarts the last stopped log.
+- **Review** (`#/review`, key 6): view "needs action" lists open tasks and live campaigns with no priority, or with neither a scheduled nor a due date (ongoing campaigns only need a priority; their tasks still need both), with inline priority and date controls; a row leaves once it has both.
 - **Settings page** (`#/settings`):
   - token and sign out
   - clients: create, rotate, revoke
@@ -135,7 +137,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
   - The `/` separator is used between choices.
 - **Section headers** (fronts lanes, board columns) are a `label (n)` row with a `+` on the right. No "+ add …" rows at the bottom.
 - **Expand/collapse chevrons go to the right of their label.** Children get only a vertical guide line, inset at the ends.
-- **Header:** `fronts campaigns schedule logs / log work` on the left; search and settings icons, then the timer, on the right. Off Home, only the title and timer show until the header is hovered.
+- **Header:** `fronts campaigns schedule logs review / log work` on the left; search and settings icons, then the timer, on the right. Off Home, only the title and timer show until the header is hovered.
 - **Edit windows have two columns.** The right one is `view a (n) / b (n) / …` with a `+`. It scrolls on its own, sized by the left column.
 
 ## Checking UI changes

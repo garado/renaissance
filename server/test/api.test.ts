@@ -905,6 +905,24 @@ describe('ticked during a timed log', () => {
   });
 });
 
+describe('priority inheritance', () => {
+  test('tasks and campaigns store their inherit flags; repeats keep the task one', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    assert.equal(c.tasks_inherit_priority, false);
+    const on = (await req('PATCH', `/campaigns/${c.id}`, { version: c.version, tasks_inherit_priority: true })).body;
+    assert.equal(on.tasks_inherit_priority, true);
+    assert.equal(on.tasks_inherit_dates, false);
+    const dated = (await req('PATCH', `/campaigns/${c.id}`, { version: on.version, tasks_inherit_dates: true })).body;
+    assert.equal(dated.tasks_inherit_dates, true);
+    const t = await task({ campaign_id: c.id, priority_inherit: true, due_on: '2026-12-24', repeat: '1w' });
+    assert.equal(t.priority_inherit, true);
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id);
+    assert.equal(next.priority_inherit, true);
+  });
+});
+
 describe('sensitive', () => {
   test('tasks, subtasks and work logs can be marked sensitive; repeats keep it', async () => {
     const { req, task } = await setup();

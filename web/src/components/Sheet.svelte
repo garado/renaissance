@@ -112,6 +112,7 @@
     display: inline-block;
     width: 0.6rem;
     height: 0.6rem;
+    vertical-align: 0.07em;
     margin-right: 0.4rem;
     background: var(--c);
   }

@@ -112,7 +112,7 @@
           </select>
         </td>
         <td class="priority">
-          <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => setCampaign(c, { priority: p })} />
+          <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => p !== 'inherit' && setCampaign(c, { priority: p })} />
         </td>
         <td class="front">
           <span class="swatch" style:--c={boardState.front(c.front_id)?.color ?? 'transparent'}></span>
@@ -147,7 +147,7 @@
             </select>
           </td>
           <td class="priority">
-            <PrioritySelect value={t.priority} label="priority of {t.title}" onChange={(p) => setTask(t, { priority: p })} />
+            <PrioritySelect value={t.priority} label="priority of {t.title}" onChange={(p) => p !== 'inherit' && setTask(t, { priority: p })} />
           </td>
           <td class="front"></td>
           <td class="group"></td>

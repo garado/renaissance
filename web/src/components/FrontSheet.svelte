@@ -64,7 +64,6 @@
   const setCampaign = (c: Campaign, changes: Parameters<typeof frontsState.updateCampaign>[1]) =>
     void frontsState.updateCampaign(c, changes)
 
-  const plural = (n: number) => `${n} ${n === 1 ? 'campaign' : 'campaigns'}`
 
   const drafts = $state<Record<string, string>>({})
 
@@ -115,12 +114,12 @@
     <tbody>
       <tr class="head" data-jump>
         <td class="name">
-          <button class="title" onclick={() => onEditFront(f)}><span class="swatch" style:--c={f.color}></span>{f.name}</button>
+          <button class="title" onclick={() => onEditFront(f)}><span class="swatch" style:--c={f.color}></span>{f.name}</button><span class="count">({count})</span>
           <button class="caret" onclick={() => collapsed.toggle(f.id)} aria-label={collapsed.has(f.id) ? 'show campaigns' : 'hide campaigns'}>
             {#if collapsed.has(f.id)}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
           </button>
         </td>
-        <td class="muted" colspan="4">{plural(count)}</td>
+        <td colspan="4"></td>
         <td class="updated muted">{f.last_touched_at ? timeAgo(f.last_touched_at) : 'never'}</td>
       </tr>
 
@@ -145,14 +144,14 @@
                   onblur={() => finishRename(g)}
                 />
               {:else}
-                <button class="title" onclick={() => startRename(g)} {@attach tip('rename')}>{g.name}</button>
+                <button class="title" onclick={() => startRename(g)} {@attach tip('rename')}>{g.name}</button><span class="count">({list.length})</span>
                 <button class="caret" onclick={() => collapsed.toggle(`group:${g.id}`)} aria-label={collapsed.has(`group:${g.id}`) ? 'show campaigns' : 'hide campaigns'}>
                   {#if collapsed.has(`group:${g.id}`)}<CaretRightIcon size="0.8rem" />{:else}<CaretDownIcon size="0.8rem" />{/if}
                 </button>
                 <button class="remove" onclick={() => removeGroup(g)} aria-label="delete group {g.name}" {@attach tip('delete group (does not delete campaigns)')}>×</button>
               {/if}
             </td>
-            <td class="muted" colspan="4">{plural(list.length)}</td>
+            <td colspan="4"></td>
             <td></td>
           </tr>
           {#if !collapsed.has(`group:${g.id}`)}
@@ -190,7 +189,7 @@
       </select>
     </td>
     <td class="priority">
-      <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => setCampaign(c, { priority: p })} />
+      <PrioritySelect value={c.priority} label="priority of {c.name}" onChange={(p) => p !== 'inherit' && setCampaign(c, { priority: p })} />
     </td>
     <td class="group">
       <GroupSelect frontId={c.front_id} value={c.group_id} label="group of {c.name}" onChange={(g) => setCampaign(c, { group_id: g })} />
@@ -203,6 +202,7 @@
 {/snippet}
 
 <style>
+  .count { margin-left: 0.3rem; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
   .sub td.name { padding-left: 1.1rem; padding-top: 0.5rem; }
   .sub td { padding-top: 0.5rem; }
   tr.child.nested td.name { padding-left: 2.2rem; }

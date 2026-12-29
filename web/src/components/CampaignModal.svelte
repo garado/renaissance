@@ -54,6 +54,8 @@
   const todayDate = today()
   let kind = $state<Campaign['kind']>(start.kind)
   let priority = $state<Priority | null>(start.priority ?? null)
+  let tasksInherit = $state(start.tasks_inherit_priority)
+  let tasksDates = $state(start.tasks_inherit_dates)
   let frontId = $state(start.front_id)
   let groupId = $state<string | null>(start.group_id)
   let tags = $state<string[]>([...start.tag_front_ids])
@@ -86,7 +88,7 @@
   }
 
   type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
-  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'scheduled_on' | 'description'>>
+  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'tasks_inherit_priority' | 'tasks_inherit_dates' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'scheduled_on' | 'description'>>
 
   function current(): Fields {
     return {
@@ -94,6 +96,8 @@
       kind,
       status,
       priority,
+      tasks_inherit_priority: tasksInherit,
+      tasks_inherit_dates: tasksDates,
       front_id: frontId,
       group_id: frontGroups.some((g) => g.id === groupId) ? groupId : null,
       tag_front_ids: tags.filter((t) => t !== frontId).sort(),
@@ -105,7 +109,7 @@
 
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
-    name: start.name, kind: start.kind, status: start.status, priority: start.priority ?? null, front_id: start.front_id, group_id: start.group_id,
+    name: start.name, kind: start.kind, status: start.status, priority: start.priority ?? null, tasks_inherit_priority: start.tasks_inherit_priority, tasks_inherit_dates: start.tasks_inherit_dates, front_id: start.front_id, group_id: start.group_id,
     tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, scheduled_on: start.scheduled_on, description: start.description,
   }
   // svelte-ignore state_referenced_locally
@@ -162,7 +166,7 @@
     modals.show(open, { kind: 'campaign', campaign: base })
   }
   watchChanges(
-    () => JSON.stringify([name, kind, scheduledOn, status, doneOn, priority, frontId, groupId, tags, dueOn, description]),
+    () => JSON.stringify([name, kind, scheduledOn, status, doneOn, priority, tasksInherit, tasksDates, frontId, groupId, tags, dueOn, description]),
     () => autosave.schedule(),
   )
 </script>
@@ -204,6 +208,22 @@
       {#each PRIORITIES as p (p)}
         <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
       {/each}
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="label">task priority</span>
+    <div class="options">
+      <button type="button" class={{ active: !tasksInherit }} onclick={() => (tasksInherit = false)}>own</button>
+      <button type="button" class={{ active: tasksInherit }} onclick={() => (tasksInherit = true)}>inherit</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="label">task dates</span>
+    <div class="options">
+      <button type="button" class={{ active: !tasksDates }} onclick={() => (tasksDates = false)}>own</button>
+      <button type="button" class={{ active: tasksDates }} onclick={() => (tasksDates = true)}>campaign</button>
     </div>
   </div>
 

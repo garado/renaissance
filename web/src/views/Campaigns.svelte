@@ -16,7 +16,7 @@
   import { Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
-  import { byDueThenPriority, byPriority } from '../lib/priority'
+  import { byDueThenPriority, effectiveDue, effectivePriority, byPriority } from '../lib/priority'
   import { sortKey } from '../lib/fuzzy'
 
   type BoardCampaign = Board['campaigns'][number]
@@ -40,8 +40,11 @@
   usePageView(view)
 
   const showDormant = new Toggle('show.campaigns.dormant', 'dormant', { initial: true })
-  const shownTasks = (tasks: Task[]) =>
-    (showDormant.on ? [...tasks] : tasks.filter((t) => !isDeferred(t, today()))).sort(byDueThenPriority)
+  const shownTasks = (tasks: Task[], campaign: Campaign | null = null) =>
+    (showDormant.on ? [...tasks] : tasks.filter((t) => !isDeferred(t, today())))
+      .map((t) => ({ t, key: { due_on: effectiveDue(t, campaign), priority: effectivePriority(t, campaign) } }))
+      .sort((a, b) => byDueThenPriority(a.key, b.key))
+      .map((x) => x.t)
   const dormant = (c: Campaign & { tasks: { status: string; scheduled_on: string | null }[] }) =>
     isDormant(c, c.tasks.filter((t) => (t.status === 'todo' || t.status === 'started') && !isDeferred(t, today())).length)
 
@@ -112,7 +115,7 @@
         column={campaign.id}
         title={campaign.name}
         {campaign}
-        tasks={shownTasks(campaign.tasks)}
+        tasks={shownTasks(campaign.tasks, campaign)}
         onOpen={(t) => (editing = t)}
         onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
       />
