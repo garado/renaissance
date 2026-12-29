@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
+  import { isDormant } from '../lib/dormant'
   import { dueText, isPast } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
@@ -20,12 +21,11 @@
   let expanded = $state(false)
   let adding = $state(false)
 
-  const resting = (c: Campaign) => c.kind === 'ongoing' && c.open_task_count === 0 && c.active_habit_count === 0
 
   const key = $derived(laneKey(front.id, status))
   const campaigns = $derived(
     (status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
-      .filter((c) => frontsState.showResting.on || !resting(c)),
+      .filter((c) => frontsState.showDormant.on || !isDormant(c)),
   )
   const shown = $derived(status === 'done' && !expanded ? campaigns.slice(0, DONE_SHOWN) : campaigns)
   const isTarget = $derived(frontsState.dragging !== null && frontsState.dropLane === key)
@@ -146,8 +146,8 @@
       ondragend={onDragEnd}
       onclick={() => onOpen(c)}
     >
-      <span class={['name', { resting: resting(c) }]}>{c.name}{#if resting(c)}<span class="zz" aria-label="resting" {@attach tip('resting')}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
-      {#if !resting(c) && c.due_on && status !== 'done'}
+      <span class={['name', { dormant: isDormant(c) }]}>{c.name}{#if isDormant(c)}<span class="zz" aria-label="dormant" {@attach tip('dormant')}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
+      {#if !isDormant(c) && c.due_on && status !== 'done'}
         <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
       {/if}
     </button>
@@ -189,7 +189,7 @@
   }
   .item.dragging { opacity: 0.35; }
   .name { overflow-wrap: anywhere; }
-  .name.resting { color: var(--muted); }
+  .name.dormant { color: var(--muted); }
   .zz { display: inline-flex; vertical-align: -0.2em; margin-left: 0.35rem; }
   .item.nested { padding-left: 1.1rem; }
   /* on the li so the line runs through the drop-line border too */

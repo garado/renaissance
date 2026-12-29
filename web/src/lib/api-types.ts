@@ -868,7 +868,7 @@ export interface components {
             kind: components["schemas"]["CampaignKind"];
             /** @description Tasks still todo or started. */
             open_task_count: number;
-            /** @description Habits with status active. An ongoing campaign with any isn't resting. */
+            /** @description Habits with status active. A campaign with any isn't dormant. */
             active_habit_count: number;
             /** @description The campaign's counters, by position. */
             counters: components["schemas"]["Counter"][];

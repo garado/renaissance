@@ -29,7 +29,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 
 ### What exists
 
-- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. They are "resting" (BellSimpleZ icon) when they have no open tasks and no active habits.
+- **Campaigns:** `kind` is `project` or `ongoing`. Ongoing campaigns are never done. Any campaign that isn't done or dropped is "dormant" (BellSimpleZ icon, `lib/dormant.ts`) when it has no open tasks and no active habits; one "dormant" toggle hides them.
 - **Groups:** campaign groups inside a front.
 - **Tasks:**
   - `checklist`, shown in the UI as "subtasks"

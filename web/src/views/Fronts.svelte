@@ -61,7 +61,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ToggleControl label="show" toggles={[frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showResting]} />
+    <ToggleControl label="show" toggles={[frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showDormant]} />
     {#if view.current === 'sheets'}
       <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}

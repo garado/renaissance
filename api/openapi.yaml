@@ -1393,7 +1393,7 @@ components:
           description: Tasks still todo or started.
           type: integer
         active_habit_count:
-          description: Habits with status active. An ongoing campaign with any isn't resting.
+          description: Habits with status active. A campaign with any isn't dormant.
           type: integer
         counters:
           description: The campaign's counters, by position.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Campaign, Front, Task } from '../lib/api'
+  import { isDormant } from '../lib/dormant'
   import { boardState, type ColumnId } from '../lib/board.svelte'
   import { dueText, isPast, today } from '../lib/dates'
   import { dropIndexAt } from '../lib/drag'
@@ -194,8 +195,8 @@
 </section>
 
 {#snippet zz()}
-  {#if campaign?.kind === 'ongoing' && !campaign.active_habit_count && !tasks.some((t) => t.status === 'todo' || t.status === 'started')}
-    <span class="zz" aria-label="resting" {@attach tip('resting')}><BellSimpleZIcon size="0.8em" /></span>
+  {#if campaign && isDormant(campaign, tasks.filter((t) => t.status === 'todo' || t.status === 'started').length)}
+    <span class="zz" aria-label="dormant" {@attach tip('dormant')}><BellSimpleZIcon size="0.8em" /></span>
   {/if}
 {/snippet}
 

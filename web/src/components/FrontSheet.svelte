@@ -1,5 +1,6 @@
 <script lang="ts">
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import { isDormant } from '../lib/dormant'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import type { Campaign, CampaignGroup, Front } from '../lib/api'
   import { frontSheetCollapsed as collapsed } from '../lib/collapsed.svelte'
@@ -46,7 +47,7 @@
   const sort = new SheetSort('sheet.fronts.sort', columns)
 
   const campaignsOf = (front: Front) =>
-    sort.sorted(LANES.filter((s) => frontsState.laneShown(s)).flatMap((s) => frontsState.lane(front.id, s)).filter((c) => frontsState.showResting.on || !(c.kind === 'ongoing' && c.open_task_count === 0 && c.active_habit_count === 0)), (col) => campaignKeys[col])
+    sort.sorted(LANES.filter((s) => frontsState.laneShown(s)).flatMap((s) => frontsState.lane(front.id, s)).filter((c) => frontsState.showDormant.on || !isDormant(c)), (col) => campaignKeys[col])
 
   const rows = $derived(sort.sorted(fronts, (col) => frontKeys[col]).map((front) => {
     const list = campaignsOf(front)

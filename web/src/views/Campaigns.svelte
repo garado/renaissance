@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board, Campaign, Task } from '../lib/api'
+  import { isDormant } from '../lib/dormant'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { fillHeight } from '../lib/fill-height'
   import { boardState } from '../lib/board.svelte'
@@ -36,13 +37,12 @@
   ])
   usePageView(view)
 
-  const showEmpty = new Toggle('show.campaigns.empty', 'empty', { initial: true })
-  const showResting = new Toggle('show.campaigns.resting', 'resting', { initial: true })
-  const resting = (c: { kind: string; active_habit_count: number; tasks: { status: string }[] }) =>
-    c.kind === 'ongoing' && !c.active_habit_count && !c.tasks.some((t) => t.status === 'todo' || t.status === 'started')
+  const showDormant = new Toggle('show.campaigns.dormant', 'dormant', { initial: true })
+  const dormant = (c: Campaign & { tasks: { status: string }[] }) =>
+    isDormant(c, c.tasks.filter((t) => t.status === 'todo' || t.status === 'started').length)
 
   const filtered = $derived(
-    boardState.board ? boardState.board.campaigns.filter((c) => (showEmpty.on || c.tasks.length > 0) && (showResting.on || !resting(c))) : [],
+    boardState.board ? boardState.board.campaigns.filter((c) => showDormant.on || !dormant(c)) : [],
   )
   const campaigns = $derived(sort.apply(filtered))
 
@@ -68,7 +68,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ToggleControl label="show" toggles={[showEmpty, boardState.showDone, showResting]} />
+    <ToggleControl label="show" toggles={[boardState.showDone, showDormant]} />
     {#if view.current === 'sheets'}
       <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}
@@ -93,14 +93,14 @@
   <CampaignSheet
     campaigns={filtered}
     inbox={boardState.board.inbox}
-    showInbox={showEmpty.on || boardState.board.inbox.length > 0}
+    showInbox={showDormant.on || boardState.board.inbox.length > 0}
     {lastActivity}
     onOpenTask={(t) => (editing = t)}
     onOpenCampaign={(c) => (editingCampaign = boardState.findCampaign(c.id) ?? c)}
   />
 {:else if boardState.board}
   <div class="columns" data-board {@attach fillHeight()}>
-    {#if showEmpty.on || boardState.board.inbox.length > 0}
+    {#if showDormant.on || boardState.board.inbox.length > 0}
       <CampaignColumn column={null} title="inbox" tasks={[...boardState.board.inbox].sort(byDueThenPriority)} onOpen={(t) => (editing = t)} />
     {/if}
     {#each campaigns as campaign (campaign.id)}

@@ -23,7 +23,7 @@ class FrontsState {
     someday: new Toggle('show.fronts.someday', 'someday', { initial: true }),
     done: new Toggle('show.fronts.done', 'done', { initial: true }),
   }
-  readonly showResting = new Toggle('show.fronts.resting', 'resting', { initial: true })
+  readonly showDormant = new Toggle('show.fronts.dormant', 'dormant', { initial: true })
 
   laneShown(status: Lane): boolean {
     return status === 'active' || this.showLane[status].on
