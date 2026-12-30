@@ -115,7 +115,9 @@
     return {
       title: title.trim() || saved.title,
       notes: notes.trim() || null,
-      checklist: checklist.map((i) => ({ text: i.text.trim(), done: i.done, ...(i.sensitive ? { sensitive: true } : {}) })).filter((i) => i.text),
+      checklist: checklist
+        .map((i) => ({ text: i.text.trim(), done: i.done, ...(i.sensitive ? { sensitive: true } : {}), ...(i.due_on ? { due_on: i.due_on } : {}) }))
+        .filter((i) => i.text),
       status,
       priority,
       sensitive,
@@ -341,6 +343,9 @@
             {:else}
               <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}><span class={{ sensitive: item.sensitive }}>{item.text}</span></button>
             {/if}
+            <span class={['item-due', { set: item.due_on }]}>
+              <FuzzyDateInput compact empty="" value={item.due_on ?? null} label="Subtask due" warnPast={!item.done} onChange={(v) => { if (v) item.due_on = v; else delete item.due_on }} />
+            </span>
             <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
@@ -419,6 +424,11 @@
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
+  /* a subtask's due date, shown when set, editable on hover */
+  .item-due { flex: none; opacity: 0; }
+  .item-due.set, .checklist li:hover .item-due, .item-due:focus-within { opacity: 1; }
+  .item-due :global(input:not(.picker)) { width: 4.5rem; text-align: right; }
+  .item-due :global(input:not(.picker):not(.past)) { color: var(--muted); }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
   .schedule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; min-width: 0; }
   .entry { display: inline-flex; align-items: baseline; gap: 0.25rem; }

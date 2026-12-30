@@ -34,7 +34,7 @@
       ...events.filter((e) => !e.all_day).map((e) => ({ key: e.id, event: e })),
     ]
   }
-  const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
+  const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.subtask !== undefined ? 'subtask due' : i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
   const openItem = (i: DatedItem) =>
     i.task ? modals.show({ kind: 'task', task: i.task }) : i.campaign && modals.show({ kind: 'campaign', campaign: i.campaign })
 
@@ -75,6 +75,10 @@
     const item = d.entry.item!
     if (item.campaign) {
       await boardState.updateCampaign(item.campaign, item.due ? { due_on: day } : { scheduled_on: day })
+    } else if (item.task && item.subtask !== undefined) {
+      const t = item.task
+      const at = item.subtask
+      await boardState.updateTask(t, { checklist: t.checklist.map((x, i) => (i === at ? { ...x, due_on: day } : x)) })
     } else if (item.task) {
       const t = item.task
       if (item.due) {

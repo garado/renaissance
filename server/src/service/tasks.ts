@@ -190,12 +190,21 @@ export class Tasks extends Campaigns {
         schedule = old.map((v) => shiftEntry(v, moved));
       }
     }
+    // subtask due dates move as far as the task did
+    const newAnchor = (dates.due_on ?? dates.scheduled_on)!;
+    const moved = daysBetween(period(anchor ?? today)!.start, period(newAnchor)!.start);
+    const moveDue = (v: string) => {
+      const p = period(v);
+      return p ? atPrecision(addDays(p.start, moved), p.precision) : v;
+    };
     return {
       id: ulid(),
       campaign_id: task.campaign_id,
       title: task.title,
       notes: task.notes,
-      checklist: (task.checklist as Task['checklist']).map((i) => ({ text: i.text, done: false, ...(i.sensitive ? { sensitive: true } : {}) })),
+      checklist: (task.checklist as Task['checklist']).map((i) => ({
+        text: i.text, done: false, ...(i.sensitive ? { sensitive: true } : {}), ...(i.due_on ? { due_on: moveDue(i.due_on) } : {}),
+      })),
       sensitive: task.sensitive,
       priority_inherit: task.priority_inherit,
       priority: task.priority,

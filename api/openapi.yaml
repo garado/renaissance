@@ -1226,6 +1226,9 @@ components:
         text: { type: string, minLength: 1, maxLength: 500 }
         done: { type: boolean }
         sensitive: { type: boolean, description: Blurred until revealed. Left out when false. }
+        due_on:
+          description: When this subtask is due, as a fuzzy date. Left out when none. Doesn't change the task's own dates.
+          allOf: [{ $ref: '#/components/schemas/FuzzyDate' }]
     Checklist:
       description: Replaced as a whole on PATCH.
       type: array

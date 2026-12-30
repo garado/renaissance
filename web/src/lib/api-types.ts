@@ -740,6 +740,8 @@ export interface components {
             done: boolean;
             /** @description Blurred until revealed. Left out when false. */
             sensitive?: boolean;
+            /** @description When this subtask is due, as a fuzzy date. Left out when none. Doesn't change the task's own dates. */
+            due_on?: components["schemas"]["FuzzyDate"];
         };
         /** @description Replaced as a whole on PATCH. */
         Checklist: components["schemas"]["ChecklistItem"][];

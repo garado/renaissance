@@ -90,7 +90,9 @@
 
   type TodayItem = {
     key: string; name: string; sub: string; color: string; order: string
-    label: string; late: boolean; task?: Task; run: () => void; sensitive?: boolean
+    label: string; late: boolean; run: () => void; sensitive?: boolean
+    // tickable: a task, or one of its subtasks
+    tick?: { done: boolean; started: boolean; toggle: () => void }
   }
   let tickedHere = $state(new Set<string>())
 
@@ -118,7 +120,23 @@
       const c = campaign(t.campaign_id)
       out.push({
         key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
-        ...hit, task: t, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
+        ...hit, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
+        tick: { done: t.status === 'done', started: t.status === 'started', toggle: () => tick(t) },
+      })
+    }
+    for (const t of tasks) {
+      if (!isOpen(t)) continue
+      const c = campaign(t.campaign_id)
+      t.checklist.forEach((item, i) => {
+        const key = `${t.id}:${i}`
+        if (item.done && !tickedHere.has(key)) return
+        const hit = consider(item.due_on ?? null, [])
+        if (!hit) return
+        out.push({
+          key, name: item.text, sub: t.sensitive ? c?.name ?? 'inbox' : t.title, color: front(c?.front_id)?.color ?? 'var(--border-strong)',
+          ...hit, sensitive: item.sensitive || t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
+          tick: { done: item.done, started: false, toggle: () => tickSubtask(t, i) },
+        })
       })
     }
     return out.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name))
@@ -164,6 +182,20 @@
       store.putTask(updated)
       void store.sync()
       tickedHere = new Set(tickedHere).add(t.id)
+      error = null
+    } catch (err) {
+      error = isConflict(err) ? 'That task changed somewhere else. Showing the latest version.' : errorMessage(err)
+      await load()
+    }
+  }
+
+  async function tickSubtask(t: Task, at: number) {
+    try {
+      const checklist = t.checklist.map((x, i) => (i === at ? { ...x, done: !x.done } : x))
+      const updated = await call(api.PATCH('/tasks/{id}', { params: { path: { id: t.id } }, body: { version: t.version, checklist } }))
+      store.putTask(updated)
+      void store.sync()
+      tickedHere = new Set(tickedHere).add(`${t.id}:${at}`)
       error = null
     } catch (err) {
       error = isConflict(err) ? 'That task changed somewhere else. Showing the latest version.' : errorMessage(err)
@@ -255,15 +287,15 @@
         </li>
       {/each}
       {#each items as item (item.key)}
-        <li class={{ done: item.task?.status === 'done' }}>
-          {#if item.task}
+        <li class={{ done: item.tick?.done }}>
+          {#if item.tick}
             <button
               class="mark"
-              onclick={() => tick(item.task!)}
-              aria-label="{item.name}: {item.task.status === 'done' ? 'done' : 'mark done'}"
-              {@attach tip(item.task.status === 'done' ? 'undo' : 'mark done')}
+              onclick={item.tick.toggle}
+              aria-label="{item.name}: {item.tick.done ? 'done' : 'mark done'}"
+              {@attach tip(item.tick.done ? 'undo' : 'mark done')}
             >
-              {#if item.task.status === 'done'}<CheckCircleIcon size="1.05rem" weight="fill" />{:else if item.task.status === 'started'}<CircleHalfIcon size="1.05rem" weight="bold" />{:else}<CircleIcon size="1.05rem" weight="bold" />{/if}
+              {#if item.tick.done}<CheckCircleIcon size="1.05rem" weight="fill" />{:else if item.tick.started}<CircleHalfIcon size="1.05rem" weight="bold" />{:else}<CircleIcon size="1.05rem" weight="bold" />{/if}
             </button>
           {:else}
             <span class="mark"></span>

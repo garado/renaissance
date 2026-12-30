@@ -959,6 +959,19 @@ describe('schedules', () => {
 });
 
 describe('sensitive', () => {
+  test('subtasks can be due; repeats move their dates with the task', async () => {
+    const { req, task } = await setup();
+    const t = await task({
+      due_on: '2026-12-24', repeat: '1w',
+      checklist: [{ text: 'a', done: false, due_on: '2026-12-22' }, { text: 'b', done: false, due_on: '2026-W52' }, { text: 'c', done: false }],
+    });
+    assert.equal(t.checklist[0].due_on, '2026-12-22');
+    assert.equal((await req('PATCH', `/tasks/${t.id}`, { version: t.version, checklist: [{ text: 'a', done: false, due_on: 'soon' }] })).status, 400);
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id && x.repeat);
+    assert.deepEqual(next.checklist.map((i: any) => i.due_on), ['2026-12-29', '2026-W53', undefined]);
+  });
+
   test('tasks, subtasks and work logs can be marked sensitive; repeats keep it', async () => {
     const { req, task } = await setup();
     const t = await task({ sensitive: true, due_on: '2026-12-24', repeat: '1w', checklist: [{ text: 'a', done: false, sensitive: true }] });

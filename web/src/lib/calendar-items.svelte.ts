@@ -11,6 +11,8 @@ export type DatedItem = {
   done: boolean
   sensitive?: boolean
   task?: Task
+  // index into the task's checklist, for a dated subtask
+  subtask?: number
   campaign?: Campaign
 }
 
@@ -64,6 +66,13 @@ class CalendarItems {
       const dueDay = dayOf(t.due_on, true)
       for (const e of t.schedule) for (const d of entryDays(e)) if (d !== dueDay) put(d, { ...base, key: `ts:${t.id}:${d}`, due: false })
       put(dueDay, { ...base, key: `td:${t.id}`, due: true })
+      t.checklist.forEach((item, i) => {
+        if (!item.due_on) return
+        put(dayOf(item.due_on, true), {
+          ...base, key: `tc:${t.id}:${i}`, title: item.text, sub: t.sensitive ? base.sub : t.title, due: true,
+          done: item.done || base.done, sensitive: item.sensitive || t.sensitive, subtask: i,
+        })
+      })
     }
     return map
   })

@@ -167,7 +167,7 @@
   const open = (e: CalendarEvent) => modals.show({ kind: 'calendar-event', event: e })
   const openItem = (i: DatedItem) =>
     i.task ? modals.show({ kind: 'task', task: i.task }) : i.campaign && modals.show({ kind: 'campaign', campaign: i.campaign })
-  const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
+  const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.subtask !== undefined ? 'subtask due' : i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
   const eventTip = (e: CalendarEvent) => (e.all_day ? e.title : `${clockTime(e.start)} – ${clockTime(e.end)} ${e.title}`)
 </script>
 
