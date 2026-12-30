@@ -140,6 +140,7 @@ export async function buildApp(opts: AppOptions) {
     getSettings: async () => service.getSettings(),
     updateSettings: async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>),
     runBackup: async () => service.runBackup(),
+    createBackupKey: async () => service.createBackupKey(),
     listClients: async (req: Req) => service.listClients(req.client!.id),
     createClient: async (req: Req, reply: FastifyReply) => {
       reply.code(201);

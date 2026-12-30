@@ -848,6 +848,26 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /backups/key:
+    post:
+      operationId: createBackupKey
+      tags: [settings]
+      description: |
+        Makes a new age key pair for encrypting backups. Keeps the public key as `backup_recipient`
+        and returns the secret key once; it is not stored. Backups made after this need it to open.
+      responses:
+        '200':
+          description: The secret key, and the settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [identity, settings]
+                properties:
+                  identity: { type: string, description: AGE-SECRET-KEY-1… }
+                  settings: { $ref: '#/components/schemas/Settings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /clients:
     get:
       operationId: listClients
@@ -1161,7 +1181,7 @@ components:
         position: { type: number }
     Settings:
       type: object
-      required: [timezone, backup_dir, backup_keep, backup_time, backup_last_at, backup_last_file, backup_last_error, caldav_url, caldav_user, caldav_password_set]
+      required: [timezone, backup_dir, backup_keep, backup_time, backup_last_at, backup_last_file, backup_last_error, backup_recipient, caldav_url, caldav_user, caldav_password_set]
       properties:
         timezone: { type: string, description: IANA zone that decides what "today" is. }
         backup_dir:
@@ -1174,6 +1194,9 @@ components:
           format: date-time
         backup_last_file: { type: [string, 'null'] }
         backup_last_error: { type: [string, 'null'], description: Set when the last backup failed. }
+        backup_recipient:
+          description: An age public key (age1…). Backups are encrypted to it; only its secret key opens them. null = plain copies.
+          type: [string, 'null']
         caldav_url: { type: [string, 'null'], description: The CalDAV calendar collection. null = no calendar. }
         caldav_user: { type: [string, 'null'] }
         caldav_password_set: { type: boolean, description: The password itself is never sent back. }
@@ -1188,6 +1211,7 @@ components:
           maxLength: 1000
         backup_keep: { type: integer, minimum: 1, maximum: 365 }
         backup_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        backup_recipient: { type: [string, 'null'], maxLength: 2000 }
         caldav_url: { type: [string, 'null'], maxLength: 1000 }
         caldav_user: { type: [string, 'null'], maxLength: 200 }
         caldav_password: { type: [string, 'null'], maxLength: 1000 }

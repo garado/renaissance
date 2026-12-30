@@ -527,6 +527,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backups/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Makes a new age key pair for encrypting backups. Keeps the public key as `backup_recipient`
+         *     and returns the secret key once; it is not stored. Backups made after this need it to open.
+         */
+        post: operations["createBackupKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clients": {
         parameters: {
             query?: never;
@@ -702,6 +722,8 @@ export interface components {
             backup_last_file: string | null;
             /** @description Set when the last backup failed. */
             backup_last_error: string | null;
+            /** @description An age public key (age1…). Backups are encrypted to it; only its secret key opens them. null = plain copies. */
+            backup_recipient: string | null;
             /** @description The CalDAV calendar collection. null = no calendar. */
             caldav_url: string | null;
             caldav_user: string | null;
@@ -714,6 +736,7 @@ export interface components {
             backup_dir?: string | null;
             backup_keep?: number;
             backup_time?: string;
+            backup_recipient?: string | null;
             caldav_url?: string | null;
             caldav_user?: string | null;
             caldav_password?: string | null;
@@ -2418,6 +2441,31 @@ export interface operations {
         responses: {
             200: components["responses"]["SettingsOk"];
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createBackupKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret key, and the settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description AGE-SECRET-KEY-1… */
+                        identity: string;
+                        settings: components["schemas"]["Settings"];
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
         };
     };

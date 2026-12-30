@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { Decrypter } from 'age-encryption';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Service } from '../src/service.ts';
@@ -1272,6 +1273,33 @@ describe('settings', () => {
       assert.equal(service.backupDue(), false);
       clock.advance(24 * 60);
       assert.equal(service.backupDue(), true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('encrypted backups', () => {
+  test('a made key encrypts backups that only its secret opens', async () => {
+    const { req } = await setup();
+    const dir = mkdtempSync(join(tmpdir(), 'renaissance-test-'));
+    try {
+      assert.equal((await req('PATCH', '/settings', { backup_recipient: 'nope' })).status, 400);
+      assert.equal((await req('PATCH', '/settings', { backup_recipient: 'age1pq1' + 'q'.repeat(80) })).status, 400);
+      assert.equal((await req('PATCH', '/settings', { backup_recipient: '  ' })).body.backup_recipient, null);
+      const { identity, settings } = (await req('POST', '/backups/key')).body;
+      assert.match(identity, /^AGE-SECRET-KEY-1/);
+      assert.match(settings.backup_recipient, /^age1/);
+      await req('PATCH', '/settings', { backup_dir: dir });
+      const s = (await req('POST', '/backups')).body;
+      assert.equal(s.backup_last_error, null);
+      assert.match(s.backup_last_file, /\.db\.age$/);
+      const sealed = readFileSync(s.backup_last_file);
+      assert.notEqual(sealed.subarray(0, 15).toString(), 'SQLite format 3');
+      const d = new Decrypter();
+      d.addIdentity(identity);
+      const plain = await d.decrypt(sealed);
+      assert.equal(Buffer.from(plain.subarray(0, 15)).toString(), 'SQLite format 3');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

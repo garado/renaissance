@@ -21,6 +21,10 @@
   let backingUp = $state(false)
 
   let dir = $state('')
+  let recipient = $state('')
+  let backupKey = $state<string | null>(null)
+  let keyCopied = $state(false)
+  let replacingKey = $state(false)
   let keep = $state('')
   let time = $state('')
   let zone = $state('')
@@ -44,6 +48,7 @@
   function fill(s: Settings) {
     settings = s
     dir = s.backup_dir ?? ''
+    recipient = s.backup_recipient ?? ''
     keep = String(s.backup_keep)
     time = s.backup_time
     zone = s.timezone
@@ -132,6 +137,30 @@
   function saveZone() {
     const v = zone.trim()
     if (v && v !== settings?.timezone) void save('zone', { timezone: v })
+  }
+
+  function saveRecipient() {
+    const v = recipient.trim() || null
+    if (v !== settings?.backup_recipient) void save('recipient', { backup_recipient: v })
+  }
+
+  async function makeKey() {
+    if (settings?.backup_recipient && !replacingKey) {
+      replacingKey = true
+      return
+    }
+    replacingKey = false
+    recipient = settings?.backup_recipient ?? ''
+    try {
+      const res = await call(api.POST('/backups/key'))
+      settings = res.settings
+      recipient = res.settings.backup_recipient ?? ''
+      backupKey = res.identity
+      keyCopied = false
+      fieldError.recipient = null
+    } catch (err) {
+      fieldError.recipient = errorMessage(err)
+    }
   }
 
   async function backUpNow() {
@@ -324,6 +353,27 @@
         <input class="field time" type="time" bind:value={time} aria-label="Backup time" onchange={saveTime} />
       </div>
       {#if fieldError.time}<p class="error indent">{fieldError.time}</p>{/if}
+      <div class="row">
+        <span class="key">encrypt to</span>
+        <div class="line">
+          <input class={['field', 'wide', { invalid: fieldError.recipient }]} bind:value={recipient} placeholder="age1… (empty = off)" aria-label="Backup public key" onblur={saveRecipient} onkeydown={enter} />
+          <button class={replacingKey ? 'danger' : 'muted'} onmousedown={(e) => e.preventDefault()} onclick={makeKey} onblur={() => (replacingKey = false)}>
+            {replacingKey ? 'replace key?' : settings.backup_recipient ? 'new key' : 'make a key'}
+          </button>
+        </div>
+      </div>
+      {#if fieldError.recipient}<p class="error indent">{fieldError.recipient}</p>{/if}
+      {#if settings.backup_recipient}<p class="muted small indent">older unencrypted backups stay in the folder until they rotate out. delete them yourself to be rid of them sooner.</p>{/if}
+      {#if backupKey}
+        <div class="reveal indent">
+          <p class="small">secret key for backups from now on. shown only this once. keep it somewhere safe, off this computer: without it they can't be opened.</p>
+          <div class="line">
+            <code class="token">{backupKey}</code>
+            <button class="muted" onclick={async () => { await copy(backupKey!); keyCopied = copied; copied = false }}>{keyCopied ? 'copied' : 'copy'}</button>
+            <button class="muted" onclick={() => (backupKey = null)}>done</button>
+          </div>
+        </div>
+      {/if}
       <div class="row">
         <span class="key">last</span>
         <div class="last">

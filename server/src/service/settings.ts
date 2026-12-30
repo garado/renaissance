@@ -1,7 +1,7 @@
 import { transaction } from '../db.ts';
 import { badRequest, notFound } from '../errors.ts';
 import { iso, isValidTimeZone, localDate, localTime } from '../time.ts';
-import { backupDirProblem, backupTo } from '../backup.ts';
+import { backupDirProblem, backupTo, newBackupKey, recipientProblem } from '../backup.ts';
 import { createClient, rotateClientToken } from '../auth.ts';
 import type { CalDavConfig } from '../caldav.ts';
 import { type S, type Settings, type Client, stamp } from './shared.ts';
@@ -17,6 +17,7 @@ export class Service extends Views {
       backup_last_at: this.setting<string | null>('backup_last_at', null),
       backup_last_file: this.setting<string | null>('backup_last_file', null),
       backup_last_error: this.setting<string | null>('backup_last_error', null),
+      backup_recipient: this.setting<string | null>('backup_recipient', null),
       caldav_url: this.setting<string | null>('caldav_url', this.caldavDefault?.url ?? null),
       caldav_user: this.setting<string | null>('caldav_user', this.caldavDefault?.user ?? null),
       caldav_password_set: Boolean(this.setting<string | null>('caldav_password', this.caldavDefault?.password ?? null)),
@@ -35,14 +36,19 @@ export class Service extends Views {
   }
 
   async updateSettings(patch: S['SettingsPatch']): Promise<Settings> {
+    if (patch.backup_recipient !== undefined) patch = { ...patch, backup_recipient: patch.backup_recipient?.trim() || null };
     if (patch.timezone !== undefined && !isValidTimeZone(patch.timezone)) throw badRequest(`timezone: ${patch.timezone} is not a time zone`);
     if (patch.caldav_url && !/^https?:\/\/[^/\s]+/.test(patch.caldav_url)) throw badRequest('caldav_url: must start with http:// or https://');
     if (patch.backup_dir) {
       const problem = await backupDirProblem(patch.backup_dir);
       if (problem) throw badRequest(`backup_dir: ${patch.backup_dir} ${problem}`);
     }
+    if (patch.backup_recipient) {
+      const problem = recipientProblem(patch.backup_recipient);
+      if (problem) throw badRequest(`backup_recipient: ${problem}`);
+    }
     transaction(this.db, () => {
-      for (const key of ['timezone', 'backup_dir', 'backup_keep', 'backup_time', 'caldav_url', 'caldav_user', 'caldav_password'] as const) {
+      for (const key of ['timezone', 'backup_dir', 'backup_keep', 'backup_time', 'backup_recipient', 'caldav_url', 'caldav_user', 'caldav_password'] as const) {
         if (patch[key] !== undefined) this.putSetting(key, patch[key]);
       }
     });
@@ -53,7 +59,7 @@ export class Service extends Views {
   #backingUp = false;
 
   async runBackup(): Promise<Settings> {
-    const { backup_dir: dir, backup_keep: keep } = this.getSettings();
+    const { backup_dir: dir, backup_keep: keep, backup_recipient: recipient } = this.getSettings();
     if (!dir) throw badRequest('Set a backup folder first');
     if (this.#backingUp) throw badRequest('A backup is already running');
     this.#backingUp = true;
@@ -62,7 +68,7 @@ export class Service extends Views {
     let file: string | null = null;
     let error: string | null = null;
     try {
-      file = await backupTo(this.db, dir, keep, stamp);
+      file = await backupTo(this.db, dir, keep, stamp, recipient);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -74,6 +80,12 @@ export class Service extends Views {
       if (file) this.putSetting('backup_last_file', file);
     });
     return this.getSettings();
+  }
+
+  async createBackupKey(): Promise<{ identity: string; settings: Settings }> {
+    const { identity, recipient } = await newBackupKey();
+    this.putSetting('backup_recipient', recipient);
+    return { identity, settings: this.getSettings() };
   }
 
   /** a backup folder is set, it's past backup_time, and nothing ran yet today */
