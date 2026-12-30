@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { Decrypter } from 'age-encryption';
+import { parse as parseYaml } from 'yaml';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Service } from '../src/service.ts';
@@ -1323,6 +1324,51 @@ describe('files', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('client scopes', () => {
+  test('a data client reaches data but not settings, backups or clients', async () => {
+    const { req, app } = await setup();
+    const made = (await req('POST', '/clients', { name: 'bulk' })).body;
+    assert.equal(made.client.scope, 'data');
+    const as = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
+      app.inject({ method, url, payload, headers: { authorization: `Bearer ${made.token}` } });
+    assert.equal((await as('GET', '/fronts')).statusCode, 200);
+    assert.equal((await as('POST', '/tasks', { title: 'x' })).statusCode, 201);
+    for (const [method, url, body] of [['GET', '/settings'], ['PATCH', '/settings', { backup_keep: 3 }], ['POST', '/backups'], ['POST', '/backups/key'], ['GET', '/clients'], ['POST', '/clients', { name: 'more' }]] as const) {
+      const res = await as(method, url, body);
+      assert.equal(res.statusCode, 403, `${method} ${url}`);
+      assert.equal(res.json().error.code, 'forbidden');
+    }
+    const me = (await req('GET', '/clients')).body.find((c: any) => c.current);
+    assert.equal((await as('PATCH', `/clients/${made.client.id}`, { scope: 'full' })).statusCode, 403);
+    assert.equal((await as('POST', `/clients/${me.id}/token`)).statusCode, 403);
+    assert.equal((await req('PATCH', `/clients/${me.id}`, { scope: 'data' })).status, 400);
+    assert.equal((await req('PATCH', `/clients/${made.client.id}`, { scope: 'full' })).body.scope, 'full');
+    assert.equal((await as('GET', '/settings')).statusCode, 200);
+  });
+});
+
+describe('spec', () => {
+  test('every settings operation answers 403 to a data client', async () => {
+    const { req, app } = await setup();
+    const { token } = (await req('POST', '/clients', { name: 'bulk' })).body;
+    const spec = parseYaml(readFileSync(join(import.meta.dirname, '../../api/openapi.yaml'), 'utf8'));
+    const bodies: Record<string, object> = { updateSettings: { backup_keep: 3 }, createClient: { name: 'zz' }, updateClient: { revoked: false } };
+    let checked = 0;
+    for (const [path, item] of Object.entries<any>(spec.paths)) {
+      for (const [method, op] of Object.entries<any>(item)) {
+        if (!op?.tags?.includes('settings')) continue;
+        const res = await app.inject({
+          method: method.toUpperCase() as 'GET', url: path.replace('{id}', '01ARZ3NDEKTSV4RRFFQ69G5FAV'),
+          payload: bodies[op.operationId], headers: { authorization: `Bearer ${token}` },
+        });
+        assert.equal(res.statusCode, 403, `${op.operationId}`);
+        checked++;
+      }
+    }
+    assert.ok(checked >= 8);
   });
 });
 

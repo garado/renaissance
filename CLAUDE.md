@@ -49,13 +49,13 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 - **Review** (`#/review`, key 6): view "needs action" lists open tasks and live campaigns with no priority, or with neither a scheduled nor a due date (ongoing campaigns only need a priority; their tasks still need both), with inline priority and date controls; a row leaves once it has both.
 - **Settings page** (`#/settings`):
   - token and sign out
-  - clients: create, rotate, revoke
+  - clients: create, rotate, revoke, scope (full / data)
   - backups
   - calendar (CalDAV url, user, password, status)
   - theme and timezone
 - **Backups:** `VACUUM INTO` a local temp file, then an async copy to `backup_dir` (often a network share), so requests don't stall. A nightly check runs only when `buildApp({ backups: true })` (`main.ts`). Each copy passes `PRAGMA integrity_check` and a hash compare. With `backup_recipient` (an age public key; "make a key" on settings returns the secret once) copies are `.db.age`; open one with `npm run backup:open -- <file> <key file> <out.db>`. The db and backups are mode 600.
 - **Home:** the date as title; a row of today + this week (overdue/due/scheduled and calendar events, tickable, grouped by day), habits + recent work logs, and a month heatmap (accent colour from settings, per device); then "Looking ahead" anchored low, with rolling columns (next 30 days … next 5 years) that skip anything already shown above.
-- **The `claude` client** exists for bulk data entry through the API. Get a token with `npm run client:token -- claude` (this replaces its old token), use it, then delete it.
+- **The `claude` client** exists for bulk data entry through the API. It has `data` scope: clients are `full` (everything) or `data` (no settings, backups or clients; 403). `npm run client:add -- <name> [full|data]` defaults to full; clients made from settings default to data. Get a token with `npm run client:token -- claude` (this replaces its old token), use it, then delete it.
 
 ## Layout
 

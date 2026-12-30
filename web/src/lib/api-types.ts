@@ -580,7 +580,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Revokes (or un-revokes) a client. The client making the call can't revoke itself. */
+        /** @description Revokes (or un-revokes) a client, or changes its scope. The client making the call can't revoke itself or drop to data. */
         patch: operations["updateClient"];
         trace?: never;
     };
@@ -744,12 +744,18 @@ export interface components {
         Client: {
             id: components["schemas"]["Ulid"];
             name: string;
+            scope: components["schemas"]["ClientScope"];
             created_at: components["schemas"]["Timestamp"];
             /** Format: date-time */
             revoked_at: string | null;
             /** @description true for the client making the call. */
             current: boolean;
         };
+        /**
+         * @description full reaches everything; data reaches everything but settings, backups and clients.
+         * @enum {string}
+         */
+        ClientScope: "full" | "data";
         Ulid: string;
         /** Format: date-time */
         Timestamp: string;
@@ -771,7 +777,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "unauthorized" | "not_found" | "version_conflict" | "conflict" | "internal" | "bad_gateway";
+                code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "version_conflict" | "conflict" | "internal" | "bad_gateway";
                 message: string;
                 details?: unknown;
             };
@@ -1416,6 +1422,15 @@ export interface components {
         };
         /** @description Missing or invalid token */
         Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The client has data access only; settings and clients need full access */
+        Forbidden: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2410,6 +2425,7 @@ export interface operations {
         responses: {
             200: components["responses"]["SettingsOk"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     updateSettings: {
@@ -2428,6 +2444,7 @@ export interface operations {
             200: components["responses"]["SettingsOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     runBackup: {
@@ -2442,6 +2459,7 @@ export interface operations {
             200: components["responses"]["SettingsOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createBackupKey: {
@@ -2467,6 +2485,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listClients: {
@@ -2488,6 +2507,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createClient: {
@@ -2501,6 +2521,8 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
+                    /** @description Defaults to data. */
+                    scope?: components["schemas"]["ClientScope"];
                 };
             };
         };
@@ -2508,6 +2530,7 @@ export interface operations {
             201: components["responses"]["ClientToken"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     updateClient: {
@@ -2522,7 +2545,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    revoked: boolean;
+                    revoked?: boolean;
+                    scope?: components["schemas"]["ClientScope"];
                 };
             };
         };
@@ -2538,6 +2562,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -2554,6 +2579,7 @@ export interface operations {
         responses: {
             200: components["responses"]["ClientToken"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };

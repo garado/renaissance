@@ -1,8 +1,8 @@
 export type ErrorCode =
-  | 'bad_request' | 'unauthorized' | 'not_found' | 'version_conflict' | 'conflict' | 'internal' | 'bad_gateway';
+  | 'bad_request' | 'unauthorized' | 'forbidden' | 'not_found' | 'version_conflict' | 'conflict' | 'internal' | 'bad_gateway';
 
 const STATUS: Record<ErrorCode, number> = {
-  bad_request: 400, unauthorized: 401, not_found: 404,
+  bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404,
   version_conflict: 409, conflict: 409, internal: 500, bad_gateway: 502,
 };
 

@@ -71,6 +71,11 @@ export async function buildApp(opts: AppOptions) {
     return r.entity;
   };
 
+  const full = <A extends unknown[], R>(fn: (req: Req, ...rest: A) => Promise<R>) => async (req: Req, ...rest: A): Promise<R> => {
+    if (req.client?.scope !== 'full') throw new ApiError('forbidden', 'This client has data access only');
+    return fn(req, ...rest);
+  };
+
   const handlers = {
     getHealth: async () => ({
       ok: true, now: service.now(), timezone: service.timezone, today: service.today(),
@@ -137,18 +142,19 @@ export async function buildApp(opts: AppOptions) {
       return service.unskipHabit(id, day, ctx(req));
     },
 
-    getSettings: async () => service.getSettings(),
-    updateSettings: async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>),
-    runBackup: async () => service.runBackup(),
-    createBackupKey: async () => service.createBackupKey(),
-    listClients: async (req: Req) => service.listClients(req.client!.id),
-    createClient: async (req: Req, reply: FastifyReply) => {
+    getSettings: full(async () => service.getSettings()),
+    updateSettings: full(async (req: Req) => service.updateSettings(req.body as Body<'updateSettings'>)),
+    runBackup: full(async () => service.runBackup()),
+    createBackupKey: full(async () => service.createBackupKey()),
+    listClients: full(async (req: Req) => service.listClients(req.client!.id)),
+    createClient: full(async (req: Req, reply: FastifyReply) => {
       reply.code(201);
-      return service.createClient((req.body as Body<'createClient'>).name, req.client!.id);
-    },
-    updateClient: async (req: Req) =>
-      service.updateClient((req.params as Id).id, (req.body as Body<'updateClient'>).revoked, req.client!.id),
-    rotateClientToken: async (req: Req) => service.rotateClientToken((req.params as Id).id, req.client!.id),
+      const body = req.body as Body<'createClient'>;
+      return service.createClient(body.name, body.scope ?? 'data', req.client!.id);
+    }),
+    updateClient: full(async (req: Req) =>
+      service.updateClient((req.params as Id).id, req.body as Body<'updateClient'>, req.client!.id)),
+    rotateClientToken: full(async (req: Req) => service.rotateClientToken((req.params as Id).id, req.client!.id)),
     startTimer: async (req: Req) =>
       service.startTimer(req.body as Body<'startTimer'>, ctx(req)),
     stopTimer: async (req: Req) => service.stopTimer(ctx(req)),

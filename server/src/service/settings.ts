@@ -2,7 +2,7 @@ import { transaction } from '../db.ts';
 import { badRequest, notFound } from '../errors.ts';
 import { iso, isValidTimeZone, localDate, localTime } from '../time.ts';
 import { backupDirProblem, backupTo, newBackupKey, recipientProblem } from '../backup.ts';
-import { createClient, rotateClientToken } from '../auth.ts';
+import { createClient, rotateClientToken, type Scope } from '../auth.ts';
 import type { CalDavConfig } from '../caldav.ts';
 import { type S, type Settings, type Client, stamp } from './shared.ts';
 import { Views } from './views.ts';
@@ -99,20 +99,27 @@ export class Service extends Views {
   }
 
   listClients(currentId: string): Client[] {
-    return this.all('SELECT id, name, created_at, revoked_at FROM clients ORDER BY created_at')
+    return this.all('SELECT id, name, scope, created_at, revoked_at FROM clients ORDER BY created_at')
       .map((r) => ({ ...(r as Omit<Client, 'current'>), current: r.id === currentId }));
   }
 
-  createClient(name: string, currentId: string): { client: Client; token: string } {
+  createClient(name: string, scope: Scope, currentId: string): { client: Client; token: string } {
     if (this.get('SELECT 1 FROM clients WHERE name = ?', name)) throw badRequest(`name: a client named ${name} already exists`);
-    const { client, token } = createClient(this.db, name);
+    const { client, token } = createClient(this.db, name, scope);
     return { client: this.clientById(client.id, currentId), token };
   }
 
-  updateClient(id: string, revoked: boolean, currentId: string): Client {
+  updateClient(id: string, patch: { revoked?: boolean; scope?: Scope }, currentId: string): Client {
     this.clientById(id, currentId);
+    const { revoked, scope } = patch;
     if (revoked && id === currentId) throw badRequest("You can't revoke the client you're using. Sign out instead.");
-    this.run(`UPDATE clients SET revoked_at = ${revoked ? 'COALESCE(revoked_at, ?)' : 'NULL'} WHERE id = ?`, ...(revoked ? [this.now(), id] : [id]));
+    if (scope === 'data' && id === currentId) throw badRequest("You can't take full access away from the client you're using.");
+    transaction(this.db, () => {
+      if (revoked !== undefined) {
+        this.run(`UPDATE clients SET revoked_at = ${revoked ? 'COALESCE(revoked_at, ?)' : 'NULL'} WHERE id = ?`, ...(revoked ? [this.now(), id] : [id]));
+      }
+      if (scope !== undefined) this.run('UPDATE clients SET scope = ? WHERE id = ?', scope, id);
+    });
     return this.clientById(id, currentId);
   }
 

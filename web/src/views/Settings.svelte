@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { components } from '../lib/api-types'
-  import { api, call, getToken, setToken } from '../lib/api'
+  import { api, ApiFailure, call, getToken, setToken } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
   import { timeAgo, today } from '../lib/dates'
   import { calendarEvents } from '../lib/calendar-events.svelte'
@@ -93,6 +93,8 @@
     void saveCalendar('calPassword', { caldav_password: v })
   }
 
+  let dataOnly = $state(false)
+
   async function load() {
     try {
       const [s, c] = await Promise.all([call(api.GET('/settings')), call(api.GET('/clients'))])
@@ -100,7 +102,8 @@
       clients = c
       void checkCalendar()
     } catch (err) {
-      error = errorMessage(err)
+      if (err instanceof ApiFailure && err.status === 403) dataOnly = true
+      else error = errorMessage(err)
     }
   }
 
@@ -220,8 +223,12 @@
   }
 
   async function setRevoked(c: Client, revoked: boolean) {
+    await patchClient(c, { revoked })
+  }
+
+  async function patchClient(c: Client, body: { revoked?: boolean; scope?: Client['scope'] }) {
     try {
-      const updated = await call(api.PATCH('/clients/{id}', { params: { path: { id: c.id } }, body: { revoked } }))
+      const updated = await call(api.PATCH('/clients/{id}', { params: { path: { id: c.id } }, body }))
       clients = clients.map((x) => (x.id === c.id ? updated : x))
       fieldError.clients = null
     } catch (err) {
@@ -256,6 +263,12 @@
       <span class="key">this device</span>
       <span>{current?.name ?? '-'}</span>
     </div>
+    {#if dataOnly}
+      <div class="row">
+        <span class="key">access</span>
+        <span class="muted">data only. settings, backups and clients need a full-access token.</span>
+      </div>
+    {/if}
     <div class="row">
       <span class="key">token</span>
       <div class="line">
@@ -283,6 +296,7 @@
     </div>
   </section>
 
+  {#if !dataOnly}
   <section>
     <div class="head">
       <h2 class="label">clients</h2>
@@ -294,6 +308,12 @@
         <div class="line">
           <span class="muted small">
             {#if c.current}this device{:else if c.revoked_at}revoked {timeAgo(c.revoked_at)}{:else}added {timeAgo(c.created_at)}{/if}
+          </span>
+          <span class="scope small" {@attach tip('full: everything. data: no settings, backups or clients')}>
+            {#each ['full', 'data'] as const as sc, i (sc)}
+              {#if i > 0}<span class="muted">/</span>{/if}
+              <button class={{ active: c.scope === sc }} disabled={c.current} onclick={() => c.scope !== sc && patchClient(c, { scope: sc })}>{sc}</button>
+            {/each}
           </span>
           <button class="muted" onclick={() => rotate(c)} {@attach tip(c.current ? 'this device switches to the new token' : 'the old token stops working')}>new token</button>
           {#if !c.current}
@@ -331,6 +351,7 @@
     {/if}
     {#if fieldError.clients}<p class="error">{fieldError.clients}</p>{/if}
   </section>
+  {/if}
 
   {#if settings}
     <section>
@@ -474,6 +495,7 @@
   .error { color: var(--danger); margin: 0; font-size: 0.85rem; }
   .indent { padding-left: 10rem; }
   .danger { color: var(--danger); }
+  .scope { display: inline-flex; gap: 0.3rem; align-items: baseline; }
   .reveal { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0; }
   .reveal p { margin: 0; }
   .options { display: flex; gap: 1rem; }

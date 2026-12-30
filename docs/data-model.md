@@ -9,7 +9,7 @@ Hierarchy: **Front > Campaign > Task**. The SQL is in `server/migrations/`.
 | `campaign_fronts` | Secondary fronts ("tags") of a campaign. Never includes the primary front. |
 | `tasks` | Status `todo / started / done / dropped`. `campaign_id` NULL means the task is in the **inbox**. Optional `scheduled_on` and `due_on`. A `checklist`: a list of `{ text, done }` items, replaced as a whole on PATCH. |
 | `events` | Append-only log of every change (see [events.md](events.md)). |
-| `clients` | One bearer token per client (web, phone, ...). Only a SHA-256 hash of the token is stored. |
+| `clients` | One bearer token per client (web, phone, ...). Only a SHA-256 hash of the token is stored. `scope` is `full` or `data`; a data client gets 403 on settings, backups and clients. |
 
 ## Conventions
 
