@@ -1,5 +1,7 @@
-import { constants } from 'node:fs';
-import { access, copyFile, mkdtemp, readdir, rename, rm, stat, unlink } from 'node:fs/promises';
+import { constants, createReadStream } from 'node:fs';
+import { access, chmod, copyFile, mkdtemp, readdir, rename, rm, stat, unlink } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { Db } from './db.ts';
@@ -36,10 +38,13 @@ export async function backupTo(db: Db, dir: string, keep: number, stamp: string)
     const snapshot = join(tmp, name);
     // VACUUM INTO makes a consistent copy while the server runs
     db.exec(`VACUUM INTO '${snapshot.replaceAll("'", "''")}'`);
+    checkIntegrity(snapshot);
     const file = join(dir, name);
     // copy under a temp name so a half-written file never counts as a backup
     try {
       await copyFile(snapshot, `${file}.partial`);
+      await chmod(`${file}.partial`, 0o600).catch(() => {});
+      if ((await sha256(`${file}.partial`)) !== (await sha256(snapshot))) throw new Error('the copy does not match the snapshot');
       await rename(`${file}.partial`, file);
     } catch (err) {
       await rm(`${file}.partial`, { force: true }).catch(() => {});
@@ -51,4 +56,21 @@ export async function backupTo(db: Db, dir: string, keep: number, stamp: string)
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+}
+
+export function checkIntegrity(path: string): void {
+  const copy = new DatabaseSync(path, { readOnly: true });
+  try {
+    const rows = copy.prepare('PRAGMA integrity_check').all().map((r) => Object.values(r)[0]);
+    if (rows.length !== 1 || rows[0] !== 'ok') throw new Error(`the snapshot failed its integrity check: ${rows.slice(0, 3).join('; ')}`);
+  } finally {
+    copy.close();
+  }
+}
+
+function sha256(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256');
+    createReadStream(path).on('data', (d) => hash.update(d)).on('end', () => resolve(hash.digest('hex'))).on('error', reject);
+  });
 }

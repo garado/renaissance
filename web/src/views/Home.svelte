@@ -27,6 +27,7 @@
   const campaigns = $derived(store.campaigns)
   const tasks = $derived(store.tasks)
   let events = $state<CalendarEvent[]>([])
+  let backupWarning = $state<string | null>(null)
   let logs = $state<WorkLog[]>([])
   let loaded = $state(false)
   let error = $state<string | null>(null)
@@ -47,6 +48,16 @@
       logs = await call(api.GET('/work-logs', { params: { query: { from: addDays(today, -30) } } }))
     } catch {
       logs = []
+    }
+    try {
+      const s = await call(api.GET('/settings'))
+      const stale = !s.backup_last_at || Date.now() - Date.parse(s.backup_last_at) > 2 * 86_400_000
+      backupWarning = !s.backup_dir ? null
+        : s.backup_last_error ? `last backup failed: ${s.backup_last_error}`
+        : stale ? `no backup since ${s.backup_last_at ? timeAgo(s.backup_last_at) : 'ever'}`
+        : null
+    } catch {
+      backupWarning = null
     }
     try {
       const res = await call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 6) } } }))
@@ -354,6 +365,7 @@
 {:else if loaded}
 <div class="home">
   <h1 class="focus-title">{dateTitle}</h1>
+  {#if backupWarning}<a class="error backup" href="#/settings">{backupWarning}</a>{/if}
   <div class="now-row">
   <div class="days-col">
   <section aria-label="today">
@@ -465,6 +477,7 @@
   h2 { font-weight: 400; margin: 0 0 0.4rem; }
   p { margin: 0; }
   .error { color: var(--danger); }
+  .backup { display: block; font-size: 0.85rem; margin-bottom: 0.5rem; }
   .focus { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; text-align: left; padding-left: 0.5rem; border-left: 2px solid var(--c); }
   .focus .name { overflow-wrap: anywhere; line-height: 1.3; }
   .focus:hover .name { color: var(--muted); }

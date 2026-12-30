@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const MIGRATIONS_DIR = join(import.meta.dirname, '..', 'migrations');
@@ -7,9 +7,10 @@ const MIGRATIONS_DIR = join(import.meta.dirname, '..', 'migrations');
 export type Db = DatabaseSync;
 
 export function openDb(path: string): Db {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL');
+  if (path !== ':memory:') ownerOnly(path);
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA busy_timeout = 5000');
   migrate(db);
@@ -54,5 +55,11 @@ export function transaction<T>(db: Db, fn: () => T): T {
     throw err;
   } finally {
     depths.set(db, depth);
+  }
+}
+
+export function ownerOnly(path: string): void {
+  for (const file of [path, `${path}-wal`, `${path}-shm`]) {
+    if (existsSync(file)) chmodSync(file, 0o600);
   }
 }

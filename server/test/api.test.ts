@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Service } from '../src/service.ts';
 import { wakeOn } from '../src/fuzzy.ts';
+import { checkIntegrity } from '../src/backup.ts';
+import { openDb } from '../src/db.ts';
 import { setup, TZ } from './helpers.ts';
 
 describe('auth', () => {
@@ -1262,6 +1264,7 @@ describe('settings', () => {
         const s = (await req('POST', '/backups')).body;
         assert.equal(s.backup_last_error, null);
         assert.ok(existsSync(s.backup_last_file));
+        assert.equal(statSync(s.backup_last_file).mode & 0o777, 0o600);
         clock.advance(1);
       }
       assert.equal(readdirSync(dir).length, 2);
@@ -1269,6 +1272,26 @@ describe('settings', () => {
       assert.equal(service.backupDue(), false);
       clock.advance(24 * 60);
       assert.equal(service.backupDue(), true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('files', () => {
+  test('the database is readable by its owner only; a damaged copy fails the check', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'renaissance-test-'));
+    try {
+      const path = join(dir, 'r.db');
+      writeFileSync(path, '');
+      chmodSync(path, 0o644);
+      const db = openDb(path);
+      db.close();
+      assert.equal(statSync(path).mode & 0o777, 0o600);
+      checkIntegrity(path);
+      const bad = join(dir, 'bad.db');
+      writeFileSync(bad, 'SQLite format 3\0' + 'x'.repeat(5000));
+      assert.throws(() => checkIntegrity(bad));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

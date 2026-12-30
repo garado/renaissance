@@ -2,6 +2,7 @@ import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 
+process.umask(0o077);
 const config = loadConfig();
 const db = openDb(config.dbPath);
 const app = await buildApp({ db, timezone: config.timezone, caldav: config.caldav, logger: { level: 'info' }, backups: true });

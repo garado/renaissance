@@ -332,7 +332,7 @@
           {:else if settings.backup_last_error}
             <span class="error">failed {timeAgo(settings.backup_last_at)}: {settings.backup_last_error}</span>
           {:else}
-            <span>{timeAgo(settings.backup_last_at)}</span>
+            <span>{timeAgo(settings.backup_last_at)} <span class="muted">· verified</span></span>
             <span class="muted small path">{settings.backup_last_file}</span>
           {/if}
         </div>
