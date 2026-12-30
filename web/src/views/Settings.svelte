@@ -6,6 +6,7 @@
   import { calendarEvents } from '../lib/calendar-events.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import type { Theme } from '../lib/theme'
+  import { headerAutohide } from '../lib/header.svelte'
   import { accent, setAccent } from '../lib/accent.svelte'
   import { FRONT_PALETTE } from '../lib/palette'
 
@@ -447,6 +448,13 @@
         <div class="options">
           <button class={{ active: theme === 'dark' }} onclick={() => onTheme('dark')}>dark</button>
           <button class={{ active: theme === 'light' }} onclick={() => onTheme('light')}>light</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="key">header</span>
+        <div class="options">
+          <button class={{ active: headerAutohide.on }} onclick={() => !headerAutohide.on && headerAutohide.flip()}>auto-hide</button>
+          <button class={{ active: !headerAutohide.on }} onclick={() => headerAutohide.on && headerAutohide.flip()}>always show</button>
         </div>
       </div>
       <div class="row">

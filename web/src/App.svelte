@@ -29,6 +29,7 @@
   import { refreshAll } from './lib/refresh'
   import { modals } from './lib/modals.svelte'
   import { modalView, pageView } from './lib/choice.svelte'
+  import { headerAutohide } from './lib/header.svelte'
   import { stepBoard } from './lib/board-keys'
   import { pageKeys } from './lib/page-keys.svelte'
   import { calendarStep, calendarZoom } from './lib/calendar.svelte'
@@ -177,7 +178,7 @@
   <TokenGate onSubmit={signIn} rejected={session.unauthorized} />
 {:else}
   <div class="page">
-    <header class={{ quiet: route !== 'home' && !flash }}>
+    <header class={{ quiet: headerAutohide.on && route !== 'home' && !flash }}>
       <a class="title" href="#/home">Renaissance</a>
       <nav>
         {#each routes as r (r)}
