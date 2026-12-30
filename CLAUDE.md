@@ -64,8 +64,11 @@ flake.nix          nix develop → Node 24 (NixOS; there is no system Node)
 api/openapi.yaml   THE source of truth for the API
 server/            TypeScript, Fastify, node:sqlite
 web/               Svelte 5 + Vite
+lp3/               Light Phone III client (Kotlin, Light SDK; from garado/light-sdk-template)
 docs/              data-model.md, events.md
 ```
+
+`lp3/light-sdk` is a git submodule. Edits to the SDK go in `lp3/light-sdk-patch/*.patch` (applied at build time), never in the submodule.
 
 Node runs `.ts` files directly (type stripping), so there is no build step for the server. Run every command inside `nix develop`, e.g. `nix develop -c npm test`.
 
@@ -82,6 +85,13 @@ npm run client:token -- web   # prints a new bearer token for a client
 npm run dev         # /api is proxied to the server
 npm run check       # regenerates src/lib/api-types.ts, then runs svelte-check
 npx vite build
+```
+
+```sh
+# lp3/ (android shells live in the root flake)
+nix develop ..#lp3 -c ./gradlew :tool:assembleDebug :tool:test
+nix develop ..#lp3 -c ./gradlew :tool:installDebug   # to a connected LP3
+nix develop ..#lp3-emulator                          # emulator + light-avd-* helpers
 ```
 
 After a spec change, run both `typecheck` and `check`: each package generates its own `api-types.ts`.
