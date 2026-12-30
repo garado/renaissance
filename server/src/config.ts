@@ -8,6 +8,7 @@ export interface Config {
   dbPath: string;
   timezone: string;
   caldav: CalDavConfig | null;
+  webDir: string | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -19,5 +20,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dbPath: env.RENAISSANCE_DB || join(import.meta.dirname, '..', 'data', 'renaissance.db'),
     timezone,
     caldav: env.CALDAV_URL ? { url: env.CALDAV_URL, user: env.CALDAV_USER, password: env.CALDAV_PASSWORD } : null,
+    webDir: env.RENAISSANCE_WEB || null,
   };
 }

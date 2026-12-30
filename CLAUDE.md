@@ -65,6 +65,7 @@ api/openapi.yaml   THE source of truth for the API
 server/            TypeScript, Fastify, node:sqlite
 web/               Svelte 5 + Vite
 lp3/               Light Phone III client (Kotlin, Light SDK; from garado/light-sdk-template)
+nix/               package.nix (server + built web), module.nix (services.renaissance)
 docs/              data-model.md, events.md
 ```
 
@@ -98,6 +99,7 @@ After a spec change, run both `typecheck` and `check`: each package generates it
 
 ## Server
 
+- **Production:** runs on the home server (gethsemane, NixOS) from the flake's `nixosModules.default`, behind tsdproxy. With `RENAISSANCE_WEB` set, the server serves `web/dist` at `/` (`src/web.ts`), and `/api/...` is stripped to the root as Vite does in dev. After changing server or web npm deps, update `npmDepsHash` in `nix/package.nix` (`prefetch-npm-deps <package-lock.json>`).
 - **The spec comes first.** fastify-openapi-glue builds the routes and Ajv validation from `api/openapi.yaml`. Handlers in `src/app.ts` are keyed by `operationId`. To add an endpoint: spec → handler → service → tests.
 - Nullable fields use `type: [string, 'null']` (with a `format`), not `oneOf` with null, which breaks Ajv coercion.
 - **Derived rules live only on the server** (`src/rules.ts`, unit-tested in `test/rules.test.ts`). Tasks carry `effective_priority`, `effective_due`, `deferred_until` and `needs_action`; campaigns carry `dormant`, `needs_action`, `active_task_count` and `wakes_on`. Clients read these fields and never recompute them, so the Light Phone client gets the same answers.

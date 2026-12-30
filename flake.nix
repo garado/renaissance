@@ -3,7 +3,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-  outputs = { nixpkgs, ... }:
+  outputs = { self, nixpkgs, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
 
@@ -126,6 +126,13 @@
           lp3-emulator = shell true [ lightAvdCreate lightAvdBoot lightPlatformKey lightEmulatorInstall ];
         };
     in {
+      packages = nixpkgs.lib.genAttrs systems (system: {
+        default = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { };
+      });
+
+      # services.renaissance (nix/module.nix)
+      nixosModules.default = import ./nix/module.nix self;
+
       devShells = nixpkgs.lib.genAttrs systems (system:
         { default = nixpkgs.legacyPackages.${system}.mkShell { packages = [ nixpkgs.legacyPackages.${system}.nodejs_24 ]; }; }
         // lp3Shells system);

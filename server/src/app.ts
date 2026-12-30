@@ -9,6 +9,7 @@ import { ApiError, badRequest } from './errors.ts';
 import { type Created, Service, type WriteCtx } from './service.ts';
 import type { Clock } from './time.ts';
 import { ULID_RE } from './ulid.ts';
+import { serveWeb } from './web.ts';
 
 export const SPEC_PATH = join(import.meta.dirname, '..', '..', 'api', 'openapi.yaml');
 
@@ -32,6 +33,8 @@ export interface AppOptions {
   /** run the nightly backup check every minute */
   backups?: boolean;
   caldav?: CalDavConfig | null;
+  /** built web app (web/dist) to serve at / */
+  webDir?: string | null;
 }
 
 export async function buildApp(opts: AppOptions) {
@@ -39,6 +42,11 @@ export async function buildApp(opts: AppOptions) {
     logger: opts.logger ?? false,
     // reject unknown fields
     ajv: { customOptions: { removeAdditional: false } },
+    // the web app calls /api/...; vite strips the prefix in dev, this does it in production
+    rewriteUrl: (req) => {
+      const url = req.url ?? '/';
+      return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url.slice(4) || '/' : url;
+    },
   });
   const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock, caldav: opts.caldav });
 
@@ -212,6 +220,7 @@ export async function buildApp(opts: AppOptions) {
     reply.code(404).send({ error: { code: 'not_found', message: `No route ${req.method} ${req.url}` } }));
 
   await app.register(openapiGlue, { specification: SPEC_PATH, serviceHandlers: handlers, securityHandlers });
+  if (opts.webDir) serveWeb(app, opts.webDir);
 
   if (opts.backups) {
     const tick = setInterval(async () => {

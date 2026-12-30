@@ -5,7 +5,7 @@ import { openDb } from './db.ts';
 process.umask(0o077);
 const config = loadConfig();
 const db = openDb(config.dbPath);
-const app = await buildApp({ db, timezone: config.timezone, caldav: config.caldav, logger: { level: 'info' }, backups: true });
+const app = await buildApp({ db, timezone: config.timezone, caldav: config.caldav, webDir: config.webDir, logger: { level: 'info' }, backups: true });
 
 if (!db.prepare('SELECT 1 FROM clients WHERE revoked_at IS NULL').get()) {
   app.log.warn('No clients yet. Create one with: npm run client:add -- web');
