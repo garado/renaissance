@@ -3,6 +3,8 @@
   import { dormantTip } from '../lib/dormant'
   import { dueText, isPast, shortDate } from '../lib/dates'
   import { store } from '../lib/store.svelte'
+  import { sortKey } from '../lib/fuzzy'
+  import type { Task } from '../lib/api'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import BlockedMark from './BlockedMark.svelte'
   import { dropIndexAt } from '../lib/drag'
@@ -37,6 +39,19 @@
     }
     return map
   })
+  const nextDue = $derived.by(() => {
+    const map = new Map<string, Task>()
+    for (const t of store.tasks) {
+      if (!t.campaign_id || !t.due_on || (t.status !== 'todo' && t.status !== 'started')) continue
+      const seen = map.get(t.campaign_id)
+      if (!seen || sortKey(t.due_on) < sortKey(seen.due_on!)) map.set(t.campaign_id, t)
+    }
+    return map
+  })
+  const nextOf = (c: Campaign) => {
+    const t = nextDue.get(c.id)
+    return t && (!c.due_on || sortKey(t.due_on!) < sortKey(c.due_on)) ? t : null
+  }
   const campaigns = $derived(
     (status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
       .filter((c) => frontsState.showDormant.on || !c.dormant),
@@ -161,12 +176,15 @@
       onclick={() => onOpen(c)}
     >
       <span class={['name', { dormant: c.dormant }]}>{c.name}<BlockedMark item={c} size="0.9em" />{#if c.dormant}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
-      {#if status !== 'done' && (progress.has(c.id) || c.scheduled_on || c.due_on)}
+      {#if status !== 'done' && (progress.has(c.id) || c.scheduled_on || c.due_on || nextOf(c))}
         <span class="meta">
           {#if progress.has(c.id)}
             <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{progress.get(c.id)!.done}/{progress.get(c.id)!.all}</span>
           {/if}
           {#if c.scheduled_on}<span class="part">{shortDate(c.scheduled_on)}</span>{/if}
+          {#if nextOf(c)}
+            <span class={['part', { overdue: isPast(nextOf(c)!.due_on!) }]} {@attach tip(nextOf(c)!.sensitive ? 'a task' : nextOf(c)!.title)}>next {dueText(nextOf(c)!.due_on!)}</span>
+          {/if}
           {#if c.due_on}<span class={['part', { overdue: isPast(c.due_on) }]}>{dueText(c.due_on)}</span>{/if}
         </span>
       {/if}

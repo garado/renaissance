@@ -1,4 +1,4 @@
-import { fuzzyLabel, period } from './fuzzy'
+import { compactDate, fuzzyLabel, period } from './fuzzy'
 
 export function today(): string {
   const d = new Date()
@@ -27,7 +27,10 @@ export const isPast = (date: string, now = today()) => (period(date)?.end ?? dat
 
 export function dueText(date: string, now = today()): string {
   const p = period(date)
-  if (p && p.precision !== 'day') return p.end < now ? `overdue (${fuzzyLabel(date, now)})` : `due ${fuzzyLabel(date, now)}`
+  if (p && p.precision !== 'day') {
+    const label = compactDate(date, p.year !== Number(now.slice(0, 4)))
+    return p.end < now ? `overdue (${label})` : `due ${label}`
+  }
   const n = daysBetween(now, date)
   if (n === 0) return 'due today'
   if (n === 1) return 'due tomorrow'
