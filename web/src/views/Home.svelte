@@ -11,6 +11,7 @@
   import HabitDays from '../components/HabitDays.svelte'
   import MonthHeatmap from '../components/MonthHeatmap.svelte'
   import { isConflict } from '../lib/session.svelte'
+  import { ulid } from '../lib/ulid'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import CircleHalfIcon from 'phosphor-svelte/lib/CircleHalfIcon'
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
@@ -91,7 +92,7 @@
   type TodayItem = {
     key: string; name: string; sub: string; color: string; order: string
     label: string; late: boolean; run: () => void; sensitive?: boolean
-    tick?: { done: boolean; started: boolean; toggle: () => void }
+    tick?: { done: boolean; started: boolean; toggle: () => void; tip: string }
   }
   let tickedHere = $state(new Set<string>())
 
@@ -120,7 +121,7 @@
       out.push({
         key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
         ...hit, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
-        tick: { done: t.status === 'done', started: t.status === 'started', toggle: () => tick(t) },
+        tick: hit.label === 'scheduled' && c && t.status !== 'done' ? workTick(t, c.id) : doneTick(t),
       })
     }
     for (const t of tasks) {
@@ -134,7 +135,7 @@
         out.push({
           key, name: item.text, sub: t.sensitive ? c?.name ?? 'inbox' : t.title, color: front(c?.front_id)?.color ?? 'var(--border-strong)',
           ...hit, sensitive: item.sensitive || t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
-          tick: { done: item.done, started: false, toggle: () => tickSubtask(t, i) },
+          tick: { done: item.done, started: false, toggle: () => tickSubtask(t, i), tip: item.done ? 'undo' : 'mark done' },
         })
       })
     }
@@ -173,6 +174,39 @@
   const todayItems = $derived(today ? itemsFor(today, true) : [])
   const todayEvents = $derived(today ? eventsOn(today) : [])
   const shownAbove = $derived(new Set(todayItems.map((i) => i.key)))
+
+  const doneTick = (t: Task) => ({
+    done: t.status === 'done', started: t.status === 'started', toggle: () => tick(t), tip: t.status === 'done' ? 'undo' : 'mark done',
+  })
+  let loggedHere = $state(new Map<string, WorkLog>())
+  const workTick = (t: Task, campaignId: string) => {
+    const mine = loggedHere.get(t.id)
+    const worked = logs.some((l) => l.task_id === t.id && l.worked_on === today)
+    return {
+      done: worked, started: t.status === 'started', toggle: () => toggleWorked(t, campaignId),
+      tip: mine ? 'undo' : worked ? 'worked on today' : 'log work',
+    }
+  }
+
+  async function toggleWorked(t: Task, campaignId: string) {
+    const mine = loggedHere.get(t.id)
+    try {
+      if (mine) {
+        await call(api.PATCH('/work-logs/{id}', { params: { path: { id: mine.id } }, body: { version: mine.version, deleted: true } }))
+        logs = logs.filter((l) => l.id !== mine.id)
+        const next = new Map(loggedHere)
+        next.delete(t.id)
+        loggedHere = next
+      } else if (!logs.some((l) => l.task_id === t.id && l.worked_on === today)) {
+        const log = await call(api.POST('/work-logs', { body: { id: ulid(), campaign_id: campaignId, task_id: t.id, worked_on: today } }))
+        logs = [log, ...logs]
+        loggedHere = new Map(loggedHere).set(t.id, log)
+      }
+      error = null
+    } catch (err) {
+      error = errorMessage(err)
+    }
+  }
 
   async function tick(t: Task) {
     const status = t.status === 'done' ? 'todo' : 'done'
@@ -291,8 +325,8 @@
             <button
               class="mark"
               onclick={item.tick.toggle}
-              aria-label="{item.name}: {item.tick.done ? 'done' : 'mark done'}"
-              {@attach tip(item.tick.done ? 'undo' : 'mark done')}
+              aria-label="{item.name}: {item.tick.tip}"
+              {@attach tip(item.tick.tip)}
             >
               {#if item.tick.done}<CheckCircleIcon size="1.05rem" weight="fill" />{:else if item.tick.started}<CircleHalfIcon size="1.05rem" weight="bold" />{:else}<CircleIcon size="1.05rem" weight="bold" />{/if}
             </button>

@@ -53,7 +53,7 @@
   usePageKeys({
     jump: (dir) => { if (view.current === 'sheets') jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')) },
     toggleAll: () => { if (view.current === 'sheets') toggleAll() },
-    showAll: () => { if (view.current === 'board') flipAll(shown) },
+    showAll: () => flipAll(shown),
   })
 
   let editing = $state<Task | null>(null)
