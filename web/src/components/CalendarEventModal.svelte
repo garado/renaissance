@@ -7,6 +7,7 @@
   import { undoState } from '../lib/undo.svelte'
   import { ulid } from '../lib/ulid'
   import Modal from './Modal.svelte'
+  import DateInput from './DateInput.svelte'
 
   type Fields = { title: string; all_day: boolean; start: string; end: string; notes: string }
 
@@ -141,7 +142,7 @@
   <div class="row">
     <span class="label">starts</span>
     <span class="when">
-      <input type="date" bind:value={startDate} onchange={moveStart} disabled={readOnly} aria-label="Start date" />
+      <DateInput bind:value={startDate} onchange={moveStart} disabled={readOnly} label="Start date" />
       {#if !allDay}<input type="time" bind:value={startTime} onchange={moveStart} disabled={readOnly} aria-label="Start time" />{/if}
     </span>
   </div>
@@ -149,7 +150,7 @@
   <div class="row">
     <span class="label">ends</span>
     <span class="when">
-      <input type="date" bind:value={endDate} min={startDate} disabled={readOnly} aria-label="End date" />
+      <DateInput bind:value={endDate} min={startDate} disabled={readOnly} label="End date" />
       {#if !allDay}<input type="time" bind:value={endTime} disabled={readOnly} aria-label="End time" />{/if}
     </span>
   </div>

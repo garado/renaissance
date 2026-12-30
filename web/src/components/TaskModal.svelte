@@ -17,6 +17,7 @@
   import { modals, type Open } from '../lib/modals.svelte'
   import CampaignLogs from './CampaignLogs.svelte'
   import FuzzyDateInput from './FuzzyDateInput.svelte'
+  import DateInput from './DateInput.svelte'
   import RepeatInput from './RepeatInput.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
@@ -224,10 +225,10 @@
       </div>
     </div>
     {#if status === 'done'}
-      <label class="row">
+      <div class="row">
         <span class="label">done on</span>
-        <input type="date" bind:value={doneOn} max={todayDate} aria-label="Done on" />
-      </label>
+        <DateInput bind:value={doneOn} max={todayDate} label="Done on" />
+      </div>
     {/if}
 
     <div class="row">
@@ -426,8 +427,8 @@
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
   .item-due { flex: none; opacity: 0; }
   .item-due.set, .checklist li:hover .item-due, .item-due:focus-within { opacity: 1; }
-  .item-due :global(input:not(.picker)) { width: 4.5rem; text-align: right; }
-  .item-due :global(input:not(.picker):not(.past)) { color: var(--muted); }
+  .item-due :global(input) { width: 4.5rem; text-align: right; }
+  .item-due :global(input:not(.past)) { color: var(--muted); }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }
   .schedule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; min-width: 0; }
   .entry { display: inline-flex; align-items: baseline; gap: 0.25rem; }

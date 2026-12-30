@@ -5,6 +5,7 @@
   import { errorMessage, isConflict } from '../lib/session.svelte'
   import { ulid } from '../lib/ulid'
   import Modal from './Modal.svelte'
+  import DateInput from './DateInput.svelte'
   import { refreshAll } from '../lib/refresh'
   import { undoState } from '../lib/undo.svelte'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
@@ -193,10 +194,10 @@
     </div>
   {/if}
 
-  <label class="row">
+  <div class="row">
     <span class="label">day</span>
-    <input type="date" bind:value={workedOn} max={now} />
-  </label>
+    <DateInput bind:value={workedOn} max={now} label="Day" />
+  </div>
 
   {#if counters.length > 0 && !journal}
     <div class="row">

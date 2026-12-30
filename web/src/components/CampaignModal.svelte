@@ -9,6 +9,7 @@
   import GroupPicker from './GroupPicker.svelte'
   import Select from './Select.svelte'
   import FuzzyDateInput from './FuzzyDateInput.svelte'
+  import DateInput from './DateInput.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice, useModalView } from '../lib/choice.svelte'
   import { groupsState } from '../lib/groups.svelte'
@@ -192,10 +193,10 @@
     </div>
   </div>
   {#if status === 'done'}
-    <label class="row">
+    <div class="row">
       <span class="label">done on</span>
-      <input type="date" bind:value={doneOn} max={todayDate} aria-label="Done on" />
-    </label>
+      <DateInput bind:value={doneOn} max={todayDate} label="Done on" />
+    </div>
   {/if}
 
   <div class="row">
