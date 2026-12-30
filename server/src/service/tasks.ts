@@ -2,7 +2,7 @@ import { transaction } from '../db.ts';
 import { notFound, badRequest } from '../errors.ts';
 import { addDays } from '../time.ts';
 import { ulid } from '../ulid.ts';
-import { deferredUntil, effectiveDue, effectivePriority, taskNeedsAction, type CampaignLike } from '../rules.ts';
+import { deferredUntil, effectiveDue, effectivePriority, isBlocked, isOpen, taskNeedsAction, type CampaignLike } from '../rules.ts';
 import { addInterval, atPrecision, daysBetween, parseRepeat, period, shiftFuzzy, entryPeriod, firstScheduled, nextScheduled, normalizeSchedule, shiftEntry, stepEntry } from '../fuzzy.ts';
 import { type S, type Task, type Query, type WriteCtx, type Created, type Row, type Changes, TASK_FIELDS, OPEN_TASK, toTask, campaignLike, ticked, diff, actionFor, taskStatusStamps, assertDates } from './shared.ts';
 import { Campaigns } from './campaigns.ts';
@@ -55,16 +55,20 @@ export class Tasks extends Campaigns {
       const now = this.now();
       const status = input.status ?? 'todo';
       const schedule = scheduleFrom(input) ?? [];
+      const blockedBy = input.blocked_by ?? [];
+      const related = input.related ?? [];
+      this.assertLinks(id, blockedBy, related);
       this.run(
         `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-           started_at, completed_at, created_at, updated_at, sensitive, priority_inherit, schedule)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, sensitive, priority_inherit, schedule, blocked_by, related)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, campaignId, input.title, input.notes ?? null, JSON.stringify(input.checklist ?? []), status, input.priority ?? null,
         firstScheduled(schedule), input.due_on ?? null, input.repeat ?? null, input.repeat_from ?? 'due',
         input.position ?? this.nextTaskPosition(campaignId),
         status === 'started' || status === 'done' ? now : null,
         status === 'done' ? now : null,
         now, now, input.sensitive ? 1 : 0, input.priority_inherit ? 1 : 0, JSON.stringify(schedule),
+        JSON.stringify(blockedBy), JSON.stringify(related),
       );
       const entity = this.getTask(id);
       const frontId = this.frontOfCampaign(campaignId);
@@ -82,6 +86,11 @@ export class Tasks extends Campaigns {
       this.assertVersion(patch.version, current, () => this.getTask(id));
       assertDates(patch);
       if (patch.campaign_id) this.assertExists('campaigns', patch.campaign_id, 'campaign_id');
+      if (patch.blocked_by !== undefined || patch.related !== undefined) {
+        this.assertLinks(id, patch.blocked_by ?? (current.blocked_by as string[]), patch.related ?? (current.related as string[]), [
+          ...(current.blocked_by as string[]), ...(current.related as string[]),
+        ]);
+      }
 
       const schedule = scheduleFrom(patch);
       const fields: Record<string, unknown> = schedule ? { ...patch, schedule, scheduled_on: firstScheduled(schedule) } : patch;
@@ -143,6 +152,7 @@ export class Tasks extends Campaigns {
       }
     }
     const today = this.today();
+    const openIds = tasks.some((t) => t.blocked_by.length) ? this.openTaskIds() : new Set<string>();
     return tasks.map((raw) => {
       const t = raw.schedule.length ? { ...raw, scheduled_on: nextScheduled(raw.schedule, today) } : raw;
       const c = t.campaign_id ? campaigns.get(t.campaign_id) ?? null : null;
@@ -152,6 +162,7 @@ export class Tasks extends Campaigns {
         effective_due: effectiveDue(t, c),
         deferred_until: deferredUntil(t, today),
         needs_action: taskNeedsAction(t, c),
+        blocked: isOpen(t) && isBlocked(t.blocked_by, openIds),
       };
     });
   }
@@ -190,6 +201,7 @@ export class Tasks extends Campaigns {
         schedule = old.map((v) => shiftEntry(v, moved));
       }
     }
+    const openIds = this.openTaskIds();
     const newAnchor = (dates.due_on ?? dates.scheduled_on)!;
     const moved = daysBetween(period(anchor ?? today)!.start, period(newAnchor)!.start);
     const moveDue = (v: string) => {
@@ -207,6 +219,8 @@ export class Tasks extends Campaigns {
       sensitive: task.sensitive,
       priority_inherit: task.priority_inherit,
       priority: task.priority,
+      blocked_by: (task.blocked_by as string[]).filter((id) => openIds.has(id) && id !== task.id),
+      related: task.related,
       repeat: task.repeat,
       repeat_from: task.repeat_from,
       ...dates,
@@ -220,12 +234,35 @@ export class Tasks extends Campaigns {
     const campaignId = t.campaign_id as string | null;
     this.run(
       `INSERT INTO tasks (id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-         created_at, updated_at, sensitive, priority_inherit, schedule)
-       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, sensitive, priority_inherit, schedule, blocked_by, related)
+       VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       t.id, campaignId, t.title, t.notes, JSON.stringify(t.checklist), t.priority, t.scheduled_on, t.due_on, t.repeat, t.repeat_from,
       this.nextTaskPosition(campaignId), now, now, t.sensitive ? 1 : 0, t.priority_inherit ? 1 : 0, JSON.stringify(t.schedule ?? []),
+      JSON.stringify(t.blocked_by ?? []), JSON.stringify(t.related ?? []),
     );
     this.appendEvent(ctx, 'task', t.id as string, 'created', this.frontOfCampaign(campaignId), campaignId, this.getTask(t.id as string));
+  }
+
+  protected assertLinks(id: string, blockedBy: string[], related: string[], had: string[] = []): void {
+    for (const [field, ids] of [['blocked_by', blockedBy], ['related', related]] as const) {
+      if (new Set(ids).size !== ids.length) throw badRequest(`${field}: a task is listed twice`);
+      for (const other of ids) {
+        if (other === id) throw badRequest(`${field}: a task can't link to itself`);
+        if (had.includes(other)) continue;
+        const row = this.row('tasks', other);
+        if (!row || row.deleted_at !== null) throw badRequest(`${field}: ${other} does not exist`);
+      }
+    }
+    const seen = new Set<string>();
+    const queue = [...blockedBy];
+    while (queue.length) {
+      const next = queue.pop()!;
+      if (next === id) throw badRequest('blocked_by: that would make tasks wait on each other');
+      if (seen.has(next)) continue;
+      seen.add(next);
+      const row = this.row('tasks', next);
+      if (row) queue.push(...(JSON.parse(row.blocked_by as string) as string[]));
+    }
   }
 
   // un-ticking a repeating task takes back the copy it made, if nobody touched it

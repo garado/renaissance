@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import type { components } from '../lib/api-types'
   import { localDateOf, today } from '../lib/dates'
   import type { Campaign } from '../lib/api'
@@ -23,6 +24,7 @@
   import { undoState } from '../lib/undo.svelte'
   import { PRIORITIES, type Priority } from '../lib/priority'
   import CampaignLogs from './CampaignLogs.svelte'
+  import CampaignLinks from './CampaignLinks.svelte'
   import CampaignTasks from './CampaignTasks.svelte'
   import CampaignHabits from './CampaignHabits.svelte'
   import CampaignCounters from './CampaignCounters.svelte'
@@ -44,6 +46,7 @@
     { id: 'habits', label: 'habits' },
     { id: 'counters', label: 'counters' },
     { id: 'logs', label: 'logs' },
+    { id: 'links', label: 'links' },
   ])
   useModalView(sideView)
 
@@ -67,6 +70,9 @@
   let scheduledOn = $state(start.scheduled_on ?? '')
   let description = $state(start.description ?? '')
   const more = new Toggle('campaign.more', 'more')
+  // svelte-ignore state_referenced_locally
+  let blockedBy = $state([...campaign.blocked_by])
+  let addingLink = $state(false)
 
   const statuses = $derived<CampaignStatus[]>(kind === 'ongoing' ? ['active', 'next', 'someday', 'dropped'] : ['active', 'next', 'someday', 'done', 'dropped'])
 
@@ -93,7 +99,7 @@
   }
 
   type Changes = Omit<components['schemas']['CampaignPatch'], 'version'>
-  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'tasks_inherit_priority' | 'tasks_inherit_dates' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'scheduled_on' | 'description'>>
+  type Fields = Required<Pick<Changes, 'name' | 'kind' | 'status' | 'priority' | 'tasks_inherit_priority' | 'tasks_inherit_dates' | 'front_id' | 'group_id' | 'tag_front_ids' | 'due_on' | 'scheduled_on' | 'description' | 'blocked_by'>>
 
   function current(): Fields {
     return {
@@ -109,13 +115,14 @@
       due_on: dueOn || null,
       scheduled_on: scheduledOn || null,
       description: description.trim() || null,
+      blocked_by: blockedBy,
     }
   }
 
   // svelte-ignore state_referenced_locally
   let saved: Fields = {
     name: start.name, kind: start.kind, status: start.status, priority: start.priority ?? null, tasks_inherit_priority: start.tasks_inherit_priority, tasks_inherit_dates: start.tasks_inherit_dates, front_id: start.front_id, group_id: start.group_id,
-    tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, scheduled_on: start.scheduled_on, description: start.description,
+    tag_front_ids: [...start.tag_front_ids].sort(), due_on: start.due_on, scheduled_on: start.scheduled_on, description: start.description, blocked_by: [...start.blocked_by],
   }
   // svelte-ignore state_referenced_locally
   let base = campaign
@@ -171,7 +178,7 @@
     modals.show(open, { kind: 'campaign', campaign: base })
   }
   watchChanges(
-    () => JSON.stringify([name, kind, scheduledOn, status, doneOn, priority, tasksInherit, tasksDates, frontId, groupId, tags, dueOn, description]),
+    () => JSON.stringify([name, kind, scheduledOn, status, doneOn, priority, tasksInherit, tasksDates, frontId, groupId, tags, dueOn, description, blockedBy]),
     () => autosave.schedule(),
   )
 </script>
@@ -180,7 +187,7 @@
   <div class="cols">
   <div class="fields">
   <div class="heading">
-    <span class="label">campaign</span>
+    <span class="label">campaign<BlockedMark id={campaign.id} /></span>
     <input class="field title" bind:value={name} aria-label="Name" />
   </div>
 
@@ -285,13 +292,15 @@
   </div>
   <div class="side">
     <div class="side-head">
-      <ChoiceControl label="view" choice={sideView} counts={{ tasks: taskCount, habits: habitCount, counters: counterCount }} />
+      <ChoiceControl label="view" choice={sideView} counts={{ tasks: taskCount, habits: habitCount, counters: counterCount, links: blockedBy.length }} />
       {#if sideView.current === 'tasks'}
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
       {:else if sideView.current === 'habits'}
         <button type="button" class="plus" onclick={() => (addingHabit = true)} aria-label="Add a habit">+</button>
       {:else if sideView.current === 'counters'}
         <button type="button" class="plus" onclick={() => (addingCounter = true)} aria-label="Add a counter">+</button>
+      {:else if sideView.current === 'links'}
+        <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
       {:else}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId: campaign.id })} aria-label="Add a log">+</button>
       {/if}
@@ -309,6 +318,8 @@
         onOpen={(counter) => switchTo({ kind: 'counter', counter })}
         onLog={(counter) => switchTo({ kind: 'new-log', campaignId: campaign.id, counterId: counter.id })}
       />
+    {:else if sideView.current === 'links'}
+      <CampaignLinks campaignId={campaign.id} bind:blockedBy bind:adding={addingLink} onOpen={(task) => switchTo({ kind: 'task', task })} />
     {:else}
       <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}

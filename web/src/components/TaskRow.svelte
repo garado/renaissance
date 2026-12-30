@@ -9,6 +9,7 @@
   import { boardState } from '../lib/board.svelte'
   import { dueText, isPast, shortDate } from '../lib/dates'
   import { tip } from '../lib/tooltip.svelte'
+  import BlockedMark from './BlockedMark.svelte'
 
   let { task, onOpen }: { task: Task; onOpen: () => void } = $props()
 
@@ -51,7 +52,7 @@
     {/if}
   </button>
   <button class="body" onclick={onOpen}>
-    <span class={['title', { sensitive: task.sensitive }]}>{task.title}</span>
+    <span class="line"><span class={['title', { sensitive: task.sensitive }]}>{task.title}</span><BlockedMark item={task} /></span>
     {#if hasMeta}
       <span class="meta">
         {#if task.checklist.length > 0}

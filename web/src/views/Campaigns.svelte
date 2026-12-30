@@ -38,7 +38,7 @@
 
   const showDormant = new Toggle('show.campaigns.dormant', 'dormant', { initial: true })
   const shownTasks = (tasks: Task[]) =>
-    (showDormant.on ? [...tasks] : tasks.filter((t) => t.deferred_until === null))
+    (showDormant.on ? [...tasks] : tasks.filter((t) => t.deferred_until === null && !t.blocked))
       .sort((a, b) => byDueThenPriority({ due_on: a.effective_due, priority: a.effective_priority }, { due_on: b.effective_due, priority: b.effective_priority }))
 
   const filtered = $derived(

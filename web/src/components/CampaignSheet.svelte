@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import Select from './Select.svelte'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
@@ -98,7 +99,7 @@
     <tr class="head" data-jump>
       <td class="name">
         {#if c}
-          <button class="title" onclick={() => onOpenCampaign(c)}>{c.name}</button>
+          <button class="title" onclick={() => onOpenCampaign(c)}>{c.name}</button><BlockedMark item={c} />
         {:else}
           <span class="title muted">inbox</span>
         {/if}
@@ -136,7 +137,7 @@
       {#each tasksIn(c ? c.tasks : inbox) as t (t.id)}
         <tr class={['child', { done: t.status === 'done' }]}>
           <td class="name">
-            <button class="title" onclick={() => onOpenTask(t)}>{t.title}</button>{#if t.repeat}<span class="rep muted" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.8rem" /></span>{/if}
+            <button class="title" onclick={() => onOpenTask(t)}>{t.title}</button><BlockedMark item={t} />{#if t.repeat}<span class="rep muted" {@attach tip(repeatLabel(t.repeat))}><RepeatIcon size="0.8rem" /></span>{/if}
           </td>
           <td class="status">
             <Select compact options={TASK_STATUSES.map((s) => ({ value: s, label: s }))} value={t.status} label="status of {t.title}" onchange={(v) => setTask(t, { status: v as Task['status'] })} />

@@ -88,6 +88,12 @@ class Store {
           campaignTasks.add(e.entity_id)
         } else if (e.entity_type === 'front') fronts.add(e.entity_id)
       }
+      for (const t of this.tasks) {
+        if (!t.blocked_by.some((id) => tasks.has(id))) continue
+        tasks.add(t.id)
+        if (t.campaign_id) campaigns.add(t.campaign_id)
+      }
+      for (const c of this.campaigns) if (c.blocked_by.some((id) => tasks.has(id))) campaigns.add(c.id)
       const last = events[events.length - 1].seq
       if (events.length === 1000 || tasks.size + campaigns.size + fronts.size > FULL_RELOAD_AT) {
         await this.#load()

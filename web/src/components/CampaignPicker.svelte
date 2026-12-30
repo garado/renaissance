@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import type { Campaign, Front } from '../lib/api'
 
   let {
@@ -90,7 +91,7 @@
           }}
           onmousemove={() => (highlighted = i)}
         >
-          <span class="name">{c.name}</span>
+          <span class="name">{c.name}<BlockedMark item={c} /></span>
           <span class="front">{frontName(c.front_id)}</span>
         </li>
       {:else}

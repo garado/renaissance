@@ -862,6 +862,10 @@ export interface components {
             position?: number;
         };
         Campaign: {
+            /** @description Tasks this campaign waits on. While any is open, it's dormant. */
+            blocked_by: components["schemas"]["Ulid"][];
+            /** @description Read-only. Live and waiting on a task in blocked_by that's still open. */
+            blocked: boolean;
             /** @description Read-only. Live, and scheduled far off or with no active tasks and no active habits. */
             dormant: boolean;
             /** @description Read-only. Live, and missing a priority or both dates (ongoing campaigns only need a priority). */
@@ -913,6 +917,8 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         CampaignCreate: {
+            /** @description Tasks this campaign waits on. While any is open, it's dormant. */
+            blocked_by?: components["schemas"]["Ulid"][];
             /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
             tasks_inherit_dates?: boolean;
             /** @description All its tasks follow its priority, overriding theirs. */
@@ -932,6 +938,8 @@ export interface components {
             position?: number;
         };
         CampaignPatch: {
+            /** @description Tasks this campaign waits on. While any is open, it's dormant. */
+            blocked_by?: components["schemas"]["Ulid"][];
             /** @description Its tasks go by its dates: they don't need their own, and sort by its due date. */
             tasks_inherit_dates?: boolean;
             /** @description All its tasks follow its priority, overriding theirs. */
@@ -989,6 +997,12 @@ export interface components {
             deleted?: boolean;
         };
         Task: {
+            /** @description Tasks this one waits on. While any is open, this one isn't active. */
+            blocked_by: components["schemas"]["Ulid"][];
+            /** @description Tasks linked to this one, with no effect on either. Stored on one side. */
+            related: components["schemas"]["Ulid"][];
+            /** @description Read-only. Open and waiting on a task in blocked_by that's still open. */
+            blocked: boolean;
             /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
             schedule: components["schemas"]["ScheduleEntry"][];
             effective_priority: components["schemas"]["Priority"];
@@ -1032,6 +1046,10 @@ export interface components {
             updated_at: components["schemas"]["Timestamp"];
         };
         TaskCreate: {
+            /** @description Tasks this one waits on. While any is open, this one isn't active. */
+            blocked_by?: components["schemas"]["Ulid"][];
+            /** @description Tasks linked to this one, with no effect on either. Stored on one side. */
+            related?: components["schemas"]["Ulid"][];
             /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
             schedule?: components["schemas"]["ScheduleEntry"][];
             /** @description Follow the campaign's priority instead of its own. */
@@ -1052,6 +1070,10 @@ export interface components {
             position?: number;
         };
         TaskPatch: {
+            /** @description Tasks this one waits on. While any is open, this one isn't active. */
+            blocked_by?: components["schemas"]["Ulid"][];
+            /** @description Tasks linked to this one, with no effect on either. Stored on one side. */
+            related?: components["schemas"]["Ulid"][];
             /** @description When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date. */
             schedule?: components["schemas"]["ScheduleEntry"][];
             /** @description Follow the campaign's priority instead of its own. */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import ClockIcon from 'phosphor-svelte/lib/ClockIcon'
@@ -20,7 +21,7 @@
     {:else}<CircleIcon size="0.95rem" />{/if}
   </span>
   <span class="text">
-    <span class={['title', { sensitive: entry.sensitive && entry.icon !== 'work' }]}>{entry.title}</span>
+    <span class={['title', { sensitive: entry.sensitive && entry.icon !== 'work' }]}>{entry.title}</span><BlockedMark id={entry.refId} />
     <span class={['sub', { sensitive: entry.sensitive && entry.icon === 'work' }]}>{entry.sub}</span>
   </span>
 </div>

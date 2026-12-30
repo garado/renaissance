@@ -33,6 +33,8 @@ export function effectiveDue(t: TaskLike, c: CampaignLike | null): string | null
   return t.due_on ?? (c?.tasks_inherit_dates ? c.due_on : null);
 }
 
+export const isBlocked = (blockedBy: string[], openIds: Set<string>) => blockedBy.some((id) => openIds.has(id));
+
 /** when an open task scheduled far off wakes; null when it isn't deferred */
 export function deferredUntil(t: TaskLike, today: string): string | null {
   if (!isOpen(t) || !t.scheduled_on) return null;

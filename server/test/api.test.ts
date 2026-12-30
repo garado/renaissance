@@ -959,6 +959,56 @@ describe('schedules', () => {
 });
 
 describe('sensitive', () => {
+  test('a task waits on its blockers; loops and self-links are refused', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const a = await task({ title: 'a' });
+    const b = await task({ campaign_id: c.id, title: 'b', blocked_by: [a.id] });
+    assert.equal(b.blocked, true);
+    assert.equal((await req('GET', `/campaigns/${c.id}`)).body.active_task_count, 0);
+    assert.equal((await req('PATCH', `/tasks/${a.id}`, { version: a.version, blocked_by: [b.id] })).status, 400);
+    assert.equal((await req('PATCH', `/tasks/${a.id}`, { version: a.version, related: [a.id] })).status, 400);
+    const linked = (await req('PATCH', `/tasks/${a.id}`, { version: a.version, related: [b.id] })).body;
+    assert.deepEqual(linked.related, [b.id]);
+    await req('PATCH', `/tasks/${a.id}`, { version: linked.version, status: 'done' });
+    assert.equal((await req('GET', `/tasks/${b.id}`)).body.blocked, false);
+    assert.equal((await req('GET', `/campaigns/${c.id}`)).body.active_task_count, 1);
+  });
+
+  test('a campaign blocked by an open task is dormant until it is done', async () => {
+    const { req, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    await task({ campaign_id: c.id, title: 'inside' });
+    const gate = await task({ title: 'gate' });
+    const blocked = (await req('PATCH', `/campaigns/${c.id}`, { version: c.version, blocked_by: [gate.id] })).body;
+    assert.deepEqual([blocked.blocked, blocked.dormant, blocked.active_task_count], [true, true, 0]);
+    await req('PATCH', `/tasks/${gate.id}`, { version: gate.version, status: 'done' });
+    const after = (await req('GET', `/campaigns/${c.id}`)).body;
+    assert.deepEqual([after.blocked, after.dormant, after.active_task_count], [false, false, 1]);
+    assert.equal((await req('PATCH', `/campaigns/${c.id}`, { version: after.version, blocked_by: ['01ARZ3NDEKTSV4RRFFQ69G5FAV'] })).status, 400);
+  });
+
+  test('a link to a deleted task does not stop later edits', async () => {
+    const { req, task } = await setup();
+    const gone = await task({ title: 'gone' });
+    const other = await task({ title: 'other' });
+    const t = await task({ related: [gone.id] });
+    await req('PATCH', `/tasks/${gone.id}`, { version: gone.version, deleted: true });
+    const res = await req('PATCH', `/tasks/${t.id}`, { version: t.version, related: [gone.id, other.id] });
+    assert.equal(res.status, 200);
+  });
+
+  test('a repeat keeps only the blockers still open', async () => {
+    const { req, task } = await setup();
+    const open = await task({ title: 'open' });
+    const done = await task({ title: 'done' });
+    const t = await task({ due_on: '2026-12-24', repeat: '1w', blocked_by: [open.id, done.id], related: [done.id] });
+    await req('PATCH', `/tasks/${done.id}`, { version: done.version, status: 'done' });
+    await req('PATCH', `/tasks/${t.id}`, { version: t.version, status: 'done' });
+    const next = (await req('GET', '/tasks')).body.find((x: any) => x.id !== t.id && x.repeat);
+    assert.deepEqual([next.blocked_by, next.related], [[open.id], [done.id]]);
+  });
+
   test('subtasks can be due; repeats move their dates with the task', async () => {
     const { req, task } = await setup();
     const t = await task({

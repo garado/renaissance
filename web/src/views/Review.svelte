@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from '../components/BlockedMark.svelte'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import { store } from '../lib/store.svelte'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
@@ -103,12 +104,12 @@
         {#if !collapsed.has(f.id)}
           {#each list as { campaign: c, tasks: kids } (c.id)}
             <tr class={kids.length > 0 ? 'sub' : 'child'}>
-              <td class="name"><button class="title" onclick={() => modals.show({ kind: 'campaign', campaign: c })}>{c.name}</button></td>
+              <td class="name"><button class="title" onclick={() => modals.show({ kind: 'campaign', campaign: c })}>{c.name}</button><BlockedMark item={c} /></td>
               {@render cells(c, (changes) => setCampaign(c, changes), c.name, c.kind === 'ongoing')}
             </tr>
             {#each kids as t (t.id)}
               <tr class="child nested">
-                <td class="name"><button class={['title', { sensitive: t.sensitive }]} onclick={() => modals.show({ kind: 'task', task: t })}>{t.title}</button></td>
+                <td class="name"><button class={['title', { sensitive: t.sensitive }]} onclick={() => modals.show({ kind: 'task', task: t })}>{t.title}</button><BlockedMark item={t} /></td>
                 {@render taskCells(t)}
               </tr>
             {/each}
@@ -126,7 +127,7 @@
         {#if !collapsed.has('inbox')}
           {#each groups.inbox as t (t.id)}
             <tr class="child">
-              <td class="name"><button class={['title', { sensitive: t.sensitive }]} onclick={() => modals.show({ kind: 'task', task: t })}>{t.title}</button></td>
+              <td class="name"><button class={['title', { sensitive: t.sensitive }]} onclick={() => modals.show({ kind: 'task', task: t })}>{t.title}</button><BlockedMark item={t} /></td>
               {@render taskCells(t)}
             </tr>
           {/each}

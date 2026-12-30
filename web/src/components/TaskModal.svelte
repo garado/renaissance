@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import { entryLabel, entryPeriod, parseEntry } from '../lib/fuzzy'
   import Select from './Select.svelte'
@@ -18,6 +19,8 @@
   import CampaignLogs from './CampaignLogs.svelte'
   import FuzzyDateInput from './FuzzyDateInput.svelte'
   import DateInput from './DateInput.svelte'
+  import TaskLinks from './TaskLinks.svelte'
+  import { store } from '../lib/store.svelte'
   import RepeatInput from './RepeatInput.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
@@ -28,6 +31,7 @@
   const sideView = new Choice('view.task-window', [
     { id: 'checklist', label: 'subtasks' },
     { id: 'logs', label: 'logs' },
+    { id: 'links', label: 'links' },
   ])
   useModalView(sideView)
 
@@ -40,6 +44,14 @@
   let checklist = $state(start.checklist.map((i) => ({ ...i })).sort(bySubtask))
   // not while typing, so rows don't jump
   const resort = () => checklist.sort(bySubtask)
+  let blockedBy = $state([...start.blocked_by])
+  let related = $state([...start.related])
+  let addingLink = $state(false)
+  const linkCount = $derived(
+    blockedBy.length + related.length
+      + store.tasks.filter((t) => t.blocked_by.includes(task.id) || (t.related.includes(task.id) && !related.includes(t.id))).length
+      + store.campaigns.filter((c) => c.blocked_by.includes(task.id)).length,
+  )
   let newItem = $state('')
   let addingItem = $state(false)
   let editingItem = $state<number | null>(null)
@@ -128,6 +140,8 @@
       due_on: dueOn || null,
       repeat,
       repeat_from: repeatFrom,
+      blocked_by: blockedBy,
+      related,
       position: saved.position,
     }
   }
@@ -189,7 +203,7 @@
     modals.show(open, { kind: 'task', task: base })
   }
   watchChanges(
-    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, inherit, campaignId, schedule, dueOn, repeat, repeatFrom]),
+    () => JSON.stringify([title, notes, checklist, status, doneOn, priority, sensitive, inherit, campaignId, schedule, dueOn, repeat, repeatFrom, blockedBy, related]),
     () => autosave.schedule(),
   )
 </script>
@@ -198,7 +212,7 @@
   <div class="cols">
   <div class="fields">
     <div class="heading">
-      <span class="label">task</span>
+      <span class="label">task<BlockedMark id={task.id} /></span>
       <input class="field title" bind:value={title} aria-label="Title" />
     </div>
 
@@ -308,9 +322,11 @@
 
   <div class="side">
     <div class="side-head">
-      <ChoiceControl label="view" choice={sideView} />
+      <ChoiceControl label="view" choice={sideView} counts={{ links: linkCount }} />
       {#if sideView.current === 'checklist'}
         <button type="button" class="plus" onclick={() => (addingItem = true)} aria-label="Add a subtask">+</button>
+      {:else if sideView.current === 'links'}
+        <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
       {:else if campaignId}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId, taskId: task.id, taskTitle: title })} aria-label="Add a log">+</button>
       {/if}
@@ -365,6 +381,8 @@
         />
       {/if}
     </div>
+    {:else if sideView.current === 'links'}
+    <TaskLinks taskId={task.id} bind:blockedBy bind:related bind:adding={addingLink} onOpen={(t) => switchTo({ kind: 'task', task: t })} onOpenCampaign={(c) => switchTo({ kind: 'campaign', campaign: c })} />
     {:else}
     <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}

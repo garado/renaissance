@@ -1,0 +1,1 @@
+ALTER TABLE campaigns ADD COLUMN blocked_by TEXT NOT NULL DEFAULT '[]';

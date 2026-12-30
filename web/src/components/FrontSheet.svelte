@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
   import Select from './Select.svelte'
   import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
@@ -181,7 +182,7 @@
 {#snippet campaignRow(c: Campaign, nested: boolean)}
   <tr class={['child', { done: c.status === 'done', nested }]}>
     <td class="name">
-      <button class="title" onclick={() => onEditCampaign(c)}>{c.name}</button>
+      <button class="title" onclick={() => onEditCampaign(c)}>{c.name}</button><BlockedMark item={c} />
     </td>
     <td class="status">
       <Select compact options={STATUSES.map((s) => ({ value: s, label: s }))} value={c.status} label="status of {c.name}" onchange={(v) => setCampaign(c, { status: v as Campaign['status'] })} />

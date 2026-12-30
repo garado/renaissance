@@ -1381,8 +1381,16 @@ components:
     Campaign:
       type: object
       required: [id, front_id, tag_front_ids, group_id, kind, open_task_count, active_task_count, wakes_on, active_habit_count, counters, habits, name, description, status, priority, due_on, scheduled_on, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates, dormant, needs_action]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates, dormant, needs_action, blocked_by, blocked]
       properties:
+        blocked_by:
+          description: Tasks this campaign waits on. While any is open, it's dormant.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
+        blocked:
+          description: Read-only. Live and waiting on a task in blocked_by that's still open.
+          type: boolean
         dormant:
           description: Read-only. Live, and scheduled far off or with no active tasks and no active habits.
           type: boolean
@@ -1448,6 +1456,11 @@ components:
       additionalProperties: false
       required: [front_id, name]
       properties:
+        blocked_by:
+          description: Tasks this campaign waits on. While any is open, it's dormant.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
         tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
         tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         id: { $ref: '#/components/schemas/Ulid' }
@@ -1473,6 +1486,11 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        blocked_by:
+          description: Tasks this campaign waits on. While any is open, it's dormant.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
         tasks_inherit_dates: { type: boolean, description: "Its tasks go by its dates: they don't need their own, and sort by its due date." }
         tasks_inherit_priority: { type: boolean, description: "All its tasks follow its priority, overriding theirs." }
         completed_on:
@@ -1544,8 +1562,21 @@ components:
     Task:
       type: object
       required: [id, campaign_id, title, notes, checklist, status, priority, scheduled_on, due_on, repeat, repeat_from, position,
-                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive, priority_inherit, effective_priority, effective_due, deferred_until, needs_action, schedule]
+                 started_at, completed_at, deleted_at, version, created_at, updated_at, sensitive, priority_inherit, effective_priority, effective_due, deferred_until, needs_action, schedule, blocked_by, related, blocked]
       properties:
+        blocked_by:
+          description: Tasks this one waits on. While any is open, this one isn't active.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
+        related:
+          description: Tasks linked to this one, with no effect on either. Stored on one side.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
+        blocked:
+          description: Read-only. Open and waiting on a task in blocked_by that's still open.
+          type: boolean
         schedule:
           description: When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date.
           type: array
@@ -1596,6 +1627,16 @@ components:
       additionalProperties: false
       required: [title]
       properties:
+        blocked_by:
+          description: Tasks this one waits on. While any is open, this one isn't active.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
+        related:
+          description: Tasks linked to this one, with no effect on either. Stored on one side.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
         schedule:
           description: When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date.
           type: array
@@ -1621,6 +1662,16 @@ components:
       additionalProperties: false
       required: [version]
       properties:
+        blocked_by:
+          description: Tasks this one waits on. While any is open, this one isn't active.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
+        related:
+          description: Tasks linked to this one, with no effect on either. Stored on one side.
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Ulid' }
         schedule:
           description: When it's planned to be worked on, in start order. Sending scheduled_on instead sets this to that one date.
           type: array

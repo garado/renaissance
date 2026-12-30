@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import type { components } from '../lib/api-types'
   import { addDays, formatDuration, localDateOf } from '../lib/dates'
   import { pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
@@ -144,7 +145,7 @@
                 {#if logs.has(entry.key)}
                   <button class="entry" onclick={() => (editing = logs.get(entry.key)!)}>
                     <span class="day">{dayName(date)}</span>
-                    <span><span class="title">{entry.title}</span> <span class="sub">{entry.sub}</span></span>
+                    <span><span class="title">{entry.title}</span><BlockedMark id={entry.refId} /> <span class="sub">{entry.sub}</span></span>
                   </button>
                 {:else}
                   <span class="entry faded">

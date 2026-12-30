@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import { tick } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -35,6 +36,7 @@
     ]
   }
   const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.subtask !== undefined ? 'subtask due' : i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
+  const blockRef = (i: DatedItem) => (i.subtask === undefined ? i.task ?? i.campaign ?? null : null)
   const openItem = (i: DatedItem) =>
     i.task ? modals.show({ kind: 'task', task: i.task }) : i.campaign && modals.show({ kind: 'campaign', campaign: i.campaign })
 
@@ -313,7 +315,7 @@
                 ondragend={() => { dragging = null; dropDay = null }}
                 onclick={() => openItem(entry.item!)}
                 {@attach tip(itemTip(entry.item))}
-              ><span class={['title-text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span>{#if entry.item.due}<span class="t after">due</span>{/if}</button>
+              ><span class={['title-text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} />{#if entry.item.due}<span class="t after">due</span>{/if}</button>
             {/if}
           {/each}
           {#if cellOf(w.start, d)?.extra}
@@ -345,7 +347,7 @@
               ondragend={() => { dragging = null; dropDay = null }}
               onclick={() => openItem(s.entry.item!)}
               {@attach tip(itemTip(s.entry.item))}
-            ><span class={{ sensitive: s.entry.item.sensitive }}>{s.entry.item.title}</span></button>
+            ><span class={{ sensitive: s.entry.item.sensitive }}>{s.entry.item.title}</span><BlockedMark item={blockRef(s.entry.item)} /></button>
           {/if}
         {/each}
       </div>

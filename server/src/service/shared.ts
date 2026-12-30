@@ -36,8 +36,8 @@ export type Table = 'fronts' | 'campaigns' | 'campaign_groups' | 'tasks' | 'work
 export type Changes = Record<string, [unknown, unknown]>;
 
 export const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
-export const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position', 'tasks_inherit_priority', 'tasks_inherit_dates'] as const;
-export const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit', 'schedule'] as const;
+export const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position', 'tasks_inherit_priority', 'tasks_inherit_dates', 'blocked_by'] as const;
+export const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit', 'schedule', 'blocked_by', 'related'] as const;
 export const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
 export const COUNTER_FIELDS = ['name', 'measure', 'target', 'period', 'window_days', 'position'] as const;
 export const GROUP_FIELDS = ['name', 'position'] as const;
@@ -57,11 +57,16 @@ export function toTask(row: Row): Task {
   return {
     ...(row as Task), checklist: JSON.parse(row.checklist as string), sensitive: flag(row.sensitive), priority_inherit: flag(row.priority_inherit),
     schedule: row.schedule ? JSON.parse(row.schedule as string) : [],
+    blocked_by: row.blocked_by ? JSON.parse(row.blocked_by as string) : [],
+    related: row.related ? JSON.parse(row.related as string) : [],
   };
 }
 
 export function campaignRow(row: Row): Row {
-  return { ...row, tasks_inherit_priority: flag(row.tasks_inherit_priority), tasks_inherit_dates: flag(row.tasks_inherit_dates) };
+  return {
+    ...row, tasks_inherit_priority: flag(row.tasks_inherit_priority), tasks_inherit_dates: flag(row.tasks_inherit_dates),
+    blocked_by: Array.isArray(row.blocked_by) ? row.blocked_by : JSON.parse((row.blocked_by as string) || '[]'),
+  };
 }
 
 export function campaignLike(r: Row): CampaignLike {

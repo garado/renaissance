@@ -8,6 +8,7 @@
   import BellSimpleZIcon from 'phosphor-svelte/lib/BellSimpleZIcon'
   import { tip } from '../lib/tooltip.svelte'
   import TaskRow from './TaskRow.svelte'
+  import BlockedMark from './BlockedMark.svelte'
   import { fraction, progressText, type Counter } from '../lib/counters'
   import { api, call } from '../lib/api'
   import { ulid } from '../lib/ulid'
@@ -173,7 +174,7 @@
     }}
   >
     {#each tasks as task (task.id)}
-      <li class={{ line: isTarget && others.indexOf(task) === boardState.dropIndex, deferred: task.deferred_until !== null }}>
+      <li class={{ line: isTarget && others.indexOf(task) === boardState.dropIndex, deferred: task.deferred_until !== null || task.blocked }}>
         <TaskRow {task} onOpen={() => onOpen(task)} />
       </li>
     {/each}
@@ -195,6 +196,7 @@
 </section>
 
 {#snippet zz()}
+  {#if campaign}<BlockedMark item={campaign} />{/if}
   {#if campaign?.dormant}
     <span class="zz" aria-label="dormant" {@attach tip(dormantTip(campaign))}><BellSimpleZIcon size="0.8em" /></span>
   {/if}

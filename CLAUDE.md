@@ -34,6 +34,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
 - **Groups:** campaign groups inside a front.
 - **Tasks:**
   - `checklist`, shown in the UI as "subtasks"
+  - `blocked_by` and `related`: lists of task ids, stored on one side (`related` shows on both). A task waiting on an open blocker is `blocked`: not active, hidden like deferred ones, "after <task>" on the board. The server refuses loops; repeats keep only blockers still open. Campaigns have `blocked_by` (task ids) too: a blocked campaign is dormant.
   - `repeat`: `1d`/`2w`/`1m`/`1y`, with `repeat_from` set to `due` or `done`. Ticking done makes the next copy in the same transaction; un-ticking removes it if it was never edited.
 - **Dates:** `due_on` and `scheduled_on` are fuzzy, with any precision: `2027`, `2027-Q2`, `2027-04`, `2027-W04` or `2027-04-15` (`server/src/fuzzy.ts`, `web/src/lib/fuzzy.ts`). Due means by the end of the period; scheduled means sometime in it.
 - **Task schedules:** a task's `schedule` is a list of fuzzy dates or day ranges (`2027-03-03..2027-03-07`, only valid here), sorted by start. `scheduled_on` is derived: the next entry not yet over (today while a range runs), so deferral, review and sorting work unchanged. Writing `scheduled_on` sets the schedule to that one date. A task shows on each scheduled day (a week on its first day, a range on every day): `entryDays` in `web/src/lib/fuzzy.ts`. Repeats move every entry by the same number of days. Campaigns keep a single `scheduled_on`.

@@ -4,6 +4,7 @@
   import { dueText, isPast, shortDate } from '../lib/dates'
   import { store } from '../lib/store.svelte'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
+  import BlockedMark from './BlockedMark.svelte'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
   import { byDueThenPriority } from '../lib/priority'
@@ -159,7 +160,7 @@
       ondragend={onDragEnd}
       onclick={() => onOpen(c)}
     >
-      <span class={['name', { dormant: c.dormant }]}>{c.name}{#if c.dormant}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
+      <span class={['name', { dormant: c.dormant }]}>{c.name}<BlockedMark item={c} size="0.9em" />{#if c.dormant}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
       {#if status !== 'done' && (progress.has(c.id) || c.scheduled_on || c.due_on)}
         <span class="meta">
           {#if progress.has(c.id)}

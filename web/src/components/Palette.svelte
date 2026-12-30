@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import { api, call } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
 
@@ -160,7 +161,7 @@
           }}
           onmousemove={() => (highlighted = i)}
         >
-          <span class="title">{r.title}</span>
+          <span class="title">{r.title}<BlockedMark id={r.key} /></span>
           <span class="hint">{r.hint}</span>
         </li>
       {/each}

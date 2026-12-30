@@ -6,6 +6,7 @@
   import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon'
   import { repeatLabel } from '../lib/repeat'
   import { tip } from '../lib/tooltip.svelte'
+  import BlockedMark from './BlockedMark.svelte'
   import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import { dueText, isPast, shortDate } from '../lib/dates'
   import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
@@ -51,8 +52,8 @@
 
   let showLater = $state(true)
   const sorted = $derived([...(tasks ?? [])].sort(byStatusDuePriorityName))
-  const current = $derived(sorted.filter((t) => t.deferred_until === null))
-  const later = $derived(sorted.filter((t) => t.deferred_until !== null))
+  const current = $derived(sorted.filter((t) => t.deferred_until === null && !t.blocked))
+  const later = $derived(sorted.filter((t) => t.deferred_until !== null || t.blocked))
 
   $effect(() => {
     if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length
@@ -71,7 +72,7 @@
         {/if}
       </button>
       <button type="button" class="body" onclick={() => onOpen(t)}>
-        <span class={['name', { sensitive: t.sensitive }]}>{t.title}</span>
+        <span class="line"><span class={['name', { sensitive: t.sensitive }]}>{t.title}</span><BlockedMark item={t} /></span>
         {#if t.checklist.length > 0 || t.due_on || t.repeat || t.deferred_until}
           <span class="meta">
             {#if t.checklist.length > 0}

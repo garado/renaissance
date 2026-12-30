@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from '../components/BlockedMark.svelte'
   import { api, call, type Campaign, type Task } from '../lib/api'
   import { store } from '../lib/store.svelte'
   import { addDays, clockTime, dueText, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
@@ -334,7 +335,7 @@
             <span class="mark"></span>
           {/if}
           <button class="name" style:--c={item.color} onclick={item.run}>
-            <span class={['title', { sensitive: item.sensitive }]}>{item.name}</span>
+            <span class="line"><span class={['title', { sensitive: item.sensitive }]}>{item.name}</span><BlockedMark id={item.key} /></span>
             <span class="sub">{item.sub}</span>
           </button>
           <span class={['when', { danger: item.late }]}>{item.label}</span>
@@ -403,7 +404,7 @@
             {#if running(r)}<TimerIcon size="1.05rem" weight="fill" />{:else}<PlayIcon size="1.05rem" />{/if}
           </button>
           <button class="name" style:--c={r.color} onclick={() => modals.show(r.taskId ? { kind: 'task', task: tasks.find((x) => x.id === r.taskId)! } : { kind: 'campaign', campaign: campaign(r.campaignId)! })}>
-            <span class="title">{r.name}</span>
+            <span class="line"><span class="title">{r.name}</span><BlockedMark id={r.key} /></span>
             <span class="sub">{r.sub}</span>
           </button>
           <span class="when">{timeAgo(r.at)}</span>
@@ -433,7 +434,7 @@
             onclick={item.run}
             {@attach tip(`${item.sub} · ${item.due ? dueText(item.when, today) : `scheduled ${shortDate(item.when, today)}`}`)}
           >
-            <span class="name">{item.name}</span>
+            <span class="line"><span class="name">{item.name}</span><BlockedMark id={item.key} /></span>
             <span class={['when', { danger: item.late }]}>{compactDate(item.when, col.id === 'later')}</span>
           </button>
         {:else}

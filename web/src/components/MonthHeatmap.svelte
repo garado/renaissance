@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import { addDays, clockTime, localDateOf, shortDate, today } from '../lib/dates'
   import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
   import { calendarItems, type DatedItem } from '../lib/calendar-items.svelte'
@@ -57,7 +58,7 @@
     {/each}
     {#each items as i (i.key)}
       <button class="entry item" style:--c={i.color} onclick={() => openItem(i)} {@attach tip(i.sub)}>
-        {#if i.due}<span class="t">due</span>{/if}<span class={{ sensitive: i.sensitive }}>{i.title}</span>
+        {#if i.due}<span class="t">due</span>{/if}<span class={{ sensitive: i.sensitive }}>{i.title}</span><BlockedMark item={i.subtask === undefined ? i.task ?? i.campaign : null} />
       </button>
     {/each}
     {#if events.length + items.length === 0}<span class="muted none">-</span>{/if}

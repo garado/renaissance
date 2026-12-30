@@ -1,7 +1,7 @@
 import { transaction } from '../db.ts';
-import { notFound } from '../errors.ts';
+import { badRequest, notFound } from '../errors.ts';
 import { ulid } from '../ulid.ts';
-import { campaignNeedsAction, isLive } from '../rules.ts';
+import { campaignNeedsAction, isBlocked, isLive } from '../rules.ts';
 import { wakeOn, nextScheduled } from '../fuzzy.ts';
 import { type S, type Campaign, type Query, type WriteCtx, type Created, type Row, CAMPAIGN_FIELDS, OPEN_TASK, campaignLike, diff, actionFor, campaignStatusStamps, sameList, groupBy, assertKindStatus, assertDates, campaignRow, flag, toTask } from './shared.ts';
 import { Counters } from './counters.ts';
@@ -40,15 +40,17 @@ export class Campaigns extends Counters {
       const status = input.status ?? 'next';
       const kind = input.kind ?? 'project';
       assertKindStatus(kind, status);
+      const blockedBy = input.blocked_by ?? [];
+      this.assertBlockers(blockedBy);
       this.run(
         `INSERT INTO campaigns (id, front_id, group_id, kind, name, description, status, priority, due_on, scheduled_on, position,
-           started_at, completed_at, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           started_at, completed_at, created_at, updated_at, tasks_inherit_priority, tasks_inherit_dates, blocked_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, input.front_id, input.group_id ?? null, kind, input.name, input.description ?? null, status, input.priority ?? null, input.due_on ?? null, input.scheduled_on ?? null,
         input.position ?? this.nextPosition('SELECT MAX(position) p FROM campaigns WHERE front_id = ?', input.front_id),
         status === 'active' || status === 'done' ? now : null,
         status === 'done' ? now : null,
-        now, now, input.tasks_inherit_priority ? 1 : 0, input.tasks_inherit_dates ? 1 : 0,
+        now, now, input.tasks_inherit_priority ? 1 : 0, input.tasks_inherit_dates ? 1 : 0, JSON.stringify(blockedBy),
       );
       this.setTags(id, tags);
       const entity = this.getCampaign(id);
@@ -66,6 +68,7 @@ export class Campaigns extends Counters {
       this.assertVersion(patch.version, current, () => this.getCampaign(id));
       assertDates(patch);
       if (patch.front_id !== undefined) this.assertExists('fronts', patch.front_id, 'front_id');
+      if (patch.blocked_by !== undefined) this.assertBlockers(patch.blocked_by, current.blocked_by as string[]);
 
       const changes = diff(current, patch, CAMPAIGN_FIELDS);
       assertKindStatus((patch.kind ?? current.kind) as Campaign['kind'], (patch.status ?? current.status) as Campaign['status']);
@@ -132,6 +135,19 @@ export class Campaigns extends Counters {
     }
   }
 
+  protected assertBlockers(ids: string[], had: string[] = []): void {
+    if (new Set(ids).size !== ids.length) throw badRequest('blocked_by: a task is listed twice');
+    for (const id of ids) {
+      if (had.includes(id)) continue;
+      const row = this.row('tasks', id);
+      if (!row || row.deleted_at !== null) throw badRequest(`blocked_by: ${id} does not exist`);
+    }
+  }
+
+  protected openTaskIds(): Set<string> {
+    return new Set(this.all(`SELECT id FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK}`).map((r) => r.id as string));
+  }
+
   protected hydrateCampaigns(rows: Row[]): Campaign[] {
     const tags = groupBy(
       this.all('SELECT campaign_id, front_id FROM campaign_fronts ORDER BY front_id'),
@@ -139,9 +155,12 @@ export class Campaigns extends Counters {
     );
     const open = new Map<string, { n: number; active: number; wakes: string | null }>();
     const today = this.today();
+    const openIds = this.openTaskIds();
     for (const t of this.all(`SELECT * FROM tasks WHERE deleted_at IS NULL AND status IN ${OPEN_TASK} AND campaign_id IS NOT NULL`)) {
       const c = open.get(t.campaign_id as string) ?? { n: 0, active: 0, wakes: null };
       c.n++;
+      open.set(t.campaign_id as string, c);
+      if (isBlocked(toTask(t).blocked_by, openIds)) continue;
       const next = nextScheduled(toTask(t).schedule, today) ?? (t.scheduled_on as string | null);
       const wakes = next ? wakeOn(next) : null;
       if (wakes && wakes > today) {
@@ -172,18 +191,22 @@ export class Campaigns extends Counters {
       // a campaign scheduled far off sleeps until it wakes, whatever its tasks
       const own = r.scheduled_on ? wakeOn(r.scheduled_on as string) : null;
       const asleep = own !== null && own > today;
+      const blockedBy = (Array.isArray(r.blocked_by) ? r.blocked_by : JSON.parse((r.blocked_by as string) || '[]')) as string[];
+      const blocked = isLive(r as { status: string }) && isBlocked(blockedBy, openIds);
       return {
-      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits' | 'dormant' | 'needs_action'>),
+      ...(r as Omit<Campaign, 'tag_front_ids' | 'open_task_count' | 'active_task_count' | 'wakes_on' | 'active_habit_count' | 'counters' | 'habits' | 'dormant' | 'needs_action' | 'blocked_by' | 'blocked'>),
       tag_front_ids: (tags.get(r.id as string) ?? []).map((t) => t.front_id as string),
       tasks_inherit_priority: flag(r.tasks_inherit_priority),
       tasks_inherit_dates: flag(r.tasks_inherit_dates),
+      blocked_by: blockedBy,
+      blocked,
       open_task_count: tasks?.n ?? 0,
-      active_task_count: asleep ? 0 : tasks?.active ?? 0,
+      active_task_count: asleep || blocked ? 0 : tasks?.active ?? 0,
       wakes_on: asleep ? own : tasks?.wakes ?? null,
       active_habit_count: habits.get(r.id as string) ?? 0,
       counters: counters.get(r.id as string) ?? [],
       habits: activeHabits.get(r.id as string) ?? [],
-      dormant: isLive(r as { status: string }) && (asleep || ((tasks?.active ?? 0) === 0 && (habits.get(r.id as string) ?? 0) === 0)),
+      dormant: isLive(r as { status: string }) && (asleep || blocked || ((tasks?.active ?? 0) === 0 && (habits.get(r.id as string) ?? 0) === 0)),
       needs_action: campaignNeedsAction(campaignLike(r)),
       };
     });

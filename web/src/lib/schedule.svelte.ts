@@ -20,6 +20,7 @@ export interface Entry {
   faded: boolean
   minutes?: number | null
   sensitive?: boolean
+  refId?: string
 }
 
 export function pastEntries(items: Item[], dayOf: (timestamp: string) => string, opts: { notes?: boolean } = {}): Map<string, Entry[]> {
@@ -69,9 +70,9 @@ export function futureEntries(items: Item[], today: string): Map<string, Entry[]
   const push = (day: string, e: Entry) => out.set(day, [...(out.get(day) ?? []), e])
   for (const item of items) {
     if (item.kind === 'scheduled_task' && item.on >= today) {
-      push(item.on, { key: `t:${item.task.id}`, icon: 'scheduled', title: item.task.title, sub: 'scheduled', frontId: item.front_id, faded: false, sensitive: item.task.sensitive })
+      push(item.on, { key: `t:${item.task.id}`, refId: item.task.id, icon: 'scheduled', title: item.task.title, sub: 'scheduled', frontId: item.front_id, faded: false, sensitive: item.task.sensitive })
     } else if (item.kind === 'campaign_due' && item.on >= today) {
-      push(item.on, { key: `d:${item.campaign.id}`, icon: 'due', title: item.campaign.name, sub: 'campaign due', frontId: item.campaign.front_id, faded: false })
+      push(item.on, { key: `d:${item.campaign.id}`, refId: item.campaign.id, icon: 'due', title: item.campaign.name, sub: 'campaign due', frontId: item.campaign.front_id, faded: false })
     }
   }
   return out

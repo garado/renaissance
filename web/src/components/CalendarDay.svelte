@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BlockedMark from './BlockedMark.svelte'
   import { tick } from 'svelte'
   import { fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -165,6 +166,7 @@
 
   const timeOf = (e: CalendarEvent, d: string) => (localDateOf(e.start) === d ? clockTime(e.start) : '')
   const open = (e: CalendarEvent) => modals.show({ kind: 'calendar-event', event: e })
+  const blockRef = (i: DatedItem) => (i.subtask === undefined ? i.task ?? i.campaign ?? null : null)
   const openItem = (i: DatedItem) =>
     i.task ? modals.show({ kind: 'task', task: i.task }) : i.campaign && modals.show({ kind: 'campaign', campaign: i.campaign })
   const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.subtask !== undefined ? 'subtask due' : i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
@@ -203,7 +205,7 @@
             </button>
           {:else if entry.item}
             <button class={['ev', 'item', { done: entry.item.done }]} style:--c={entry.item.color} onclick={() => openItem(entry.item!)} {@attach tip(itemTip(entry.item))}>
-              <span class={['text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span>{#if entry.item.due}<span class="tag">due</span>{/if}
+              <span class={['text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} />{#if entry.item.due}<span class="tag">due</span>{/if}
             </button>
           {/if}
         {/each}
@@ -226,7 +228,7 @@
           style:grid-row={s.lane + 2}
           onclick={() => openItem(s.entry.item!)}
           {@attach tip(itemTip(s.entry.item))}
-        ><span class={['text', { sensitive: s.entry.item.sensitive }]}>{s.entry.item.title}</span></button>
+        ><span class={['text', { sensitive: s.entry.item.sensitive }]}>{s.entry.item.title}</span><BlockedMark item={blockRef(s.entry.item)} /></button>
       {/if}
     {/each}
   </div>
