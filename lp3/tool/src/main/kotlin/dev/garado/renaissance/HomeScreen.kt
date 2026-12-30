@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -20,17 +20,81 @@ import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.garado.renaissance.api.Api
+import dev.garado.renaissance.api.ConnectionStatus
+import dev.garado.renaissance.api.ServerConfig
+import dev.garado.renaissance.api.ServerStore
 import dev.garado.renaissance.tabs.Tab
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-class HomeScreenViewModel : LightViewModel<Unit>() {
+class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>() {
+    private val api = Api()
+
     private val _tab = MutableStateFlow(Tab.HOME)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
 
+    val server: StateFlow<ServerConfig?> = store.config.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _status = MutableStateFlow(ConnectionStatus.UNPAIRED)
+    val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
+
+    private val _pairError = MutableStateFlow<String?>(null)
+    val pairError: StateFlow<String?> = _pairError.asStateFlow()
+
+    // only the latest check may write the status
+    private var checkJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            server.collect { check(it) }
+        }
+    }
+
     fun select(tab: Tab) {
         _tab.value = tab
+    }
+
+    fun paired(result: Result<ServerConfig>) {
+        result.fold(
+            onSuccess = {
+                _pairError.value = null
+                viewModelScope.launch { store.save(it) }
+            },
+            onFailure = { _pairError.value = it.message ?: "Bad code" },
+        )
+    }
+
+    fun unpair() {
+        viewModelScope.launch { store.clear() }
+    }
+
+    fun recheck() = check(server.value)
+
+    private fun check(config: ServerConfig?) {
+        checkJob?.cancel()
+        if (config == null) {
+            _status.value = ConnectionStatus.UNPAIRED
+            return
+        }
+        _status.value = ConnectionStatus.CHECKING
+        checkJob = viewModelScope.launch {
+            val result = api.check(config)
+            ensureActive()
+            _status.value = result
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        api.close()
     }
 }
 
@@ -41,7 +105,11 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
     override val viewModelClass: Class<HomeScreenViewModel>
         get() = HomeScreenViewModel::class.java
 
-    override fun createViewModel() = HomeScreenViewModel()
+    override fun createViewModel() = HomeScreenViewModel(ServerStore(lightContext.dataStore))
+
+    fun scan() {
+        navigateTo(screenFactory = { ScanScreen(it) }) { result -> viewModel.paired(result) }
+    }
 
     @Composable
     override fun Content() {
@@ -59,9 +127,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = 1f.gridUnitsAsDp()),
                 ) {
-                    tab.content()
+                    tab.content(this@HomeScreen)
                 }
 
                 LightBottomBar(

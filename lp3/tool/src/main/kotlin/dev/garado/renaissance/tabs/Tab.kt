@@ -3,14 +3,15 @@ package dev.garado.renaissance.tabs
 import androidx.compose.runtime.Composable
 import com.thelightphone.sdk.ui.LightIconConfiguration
 import com.thelightphone.sdk.ui.LightIcons
+import dev.garado.renaissance.HomeScreen
 
 enum class Tab(
     val label: String,
     val icon: LightIconConfiguration,
-    val content: @Composable () -> Unit,
+    val content: @Composable (HomeScreen) -> Unit,
 ) {
-    HOME("home", LightIcons.LIST, { HomeTab() }),
-    CAMPAIGNS("campaigns", LightIcons.LARGE_LIST, { CampaignsTab() }),
-    SCHEDULE("schedule", LightIcons.ALARM, { ScheduleTab() }),
-    SETTINGS("settings", LightIcons.SETTINGS, { SettingsTab() }),
+    HOME("Home", LightIcons.LIST, { HomeTab() }),
+    CAMPAIGNS("Campaigns", LightIcons.LARGE_LIST, { CampaignsTab() }),
+    SCHEDULE("Schedule", LightIcons.ALARM, { ScheduleTab() }),
+    SETTINGS("Settings", LightIcons.SETTINGS, { SettingsTab(it) }),
 }

@@ -71,6 +71,12 @@ docs/              data-model.md, events.md
 
 `lp3/light-sdk` is a git submodule. Edits to the SDK go in `lp3/light-sdk-patch/*.patch` (applied at build time), never in the submodule.
 
+**LP3 UI is not the web UI.** Follow LightOS, not the web conventions below:
+- Sentence case labels ("Scan pairing code"), not lowercase.
+- Sizes in grid units (`1f.gridUnitsAsDp()`), not hardcoded dp. Side margins are 1 grid unit.
+- Row chevrons at `size = 1.5f` (2 is too big, 1 too small). Label-over-value info uses `Detail` over `Copy`, like `LightTextField`.
+- One file per tab/screen (`tabs/`), no god files.
+
 Node runs `.ts` files directly (type stripping), so there is no build step for the server. Run every command inside `nix develop`, e.g. `nix develop -c npm test`.
 
 ## Commands
