@@ -226,7 +226,7 @@
     cursor: grab;
   }
   .item.dragging { opacity: 0.35; }
-  .name { overflow-wrap: anywhere; }
+  .name { font-size: 1.05rem; overflow-wrap: anywhere; }
   .name.dormant { color: var(--muted); }
   .zz { display: inline-flex; vertical-align: -0.2em; margin-left: 0.35rem; }
   .item.nested { padding-left: 1.1rem; }
