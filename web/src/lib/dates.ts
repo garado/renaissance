@@ -16,7 +16,7 @@ export function shortDate(date: string, now = today()): string {
   if (n === 1) return 'tomorrow'
   if (n === -1) return 'yesterday'
   const d = new Date(`${date}T00:00:00Z`)
-  if (n > 1 && n < 7) return d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }).toLowerCase()
+  if (n > 1 && n < 7) return `in ${n}d`
   const sameYear = date.slice(0, 4) === now.slice(0, 4)
   return d.toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric', timeZone: 'UTC',
