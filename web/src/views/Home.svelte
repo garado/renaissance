@@ -6,7 +6,7 @@
   import { compactDate, period, sortKey, entryDays } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
   import { modals } from '../lib/modals.svelte'
-  import { lastDays, weekCount, weekday, weekTarget, type Habit } from '../lib/habits'
+  import { lastDays, recentCount, recentTarget, weekday, type Habit } from '../lib/habits'
   import { today as localToday } from '../lib/dates'
   import HabitDays from '../components/HabitDays.svelte'
   import MonthHeatmap from '../components/MonthHeatmap.svelte'
@@ -384,8 +384,8 @@
             <span class="sub">{item.campaign.name}</span>
           </button>
             <HabitDays habit={item.habit} onChange={replaceHabit} onError={(m) => (error = m)} />
-            <span class={['count', { met: weekCount(item.habit, today) >= weekTarget(item.habit, today) }]}>
-              {weekCount(item.habit, today)}/{weekTarget(item.habit, today)}
+            <span class={['count', { met: recentCount(item.habit, today) >= recentTarget(item.habit, today) }]}>
+              {recentCount(item.habit, today)}/{recentTarget(item.habit, today)}
             </span>
         </li>
       {/each}

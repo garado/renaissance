@@ -14,10 +14,14 @@ export function mondayOf(day: string): string {
   return addDays(day, -dow)
 }
 
-/** days done since monday */
-export function weekCount(h: Habit, today: string): number {
-  const monday = mondayOf(today)
-  return h.checks.filter((d) => d >= monday && d <= today).length
+export function recentCount(h: Habit, today: string): number {
+  const from = addDays(today, -6)
+  return h.checks.filter((d) => d >= from && d <= today).length
+}
+
+export function recentTarget(h: Habit, today: string): number {
+  const from = addDays(today, -6)
+  return Math.max(0, h.per_week - h.skips.filter((d) => d >= from && d <= today).length)
 }
 
 export function weekTarget(h: Habit, day: string): number {

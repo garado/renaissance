@@ -5,7 +5,7 @@
   import { errorMessage, isConflict } from '../lib/session.svelte'
   import { addDays, shortDate, today } from '../lib/dates'
   import { tip } from '../lib/tooltip.svelte'
-  import { mondayOf, weekCount, weekTarget, type Habit } from '../lib/habits'
+  import { mondayOf, recentCount, recentTarget, weekTarget, type Habit } from '../lib/habits'
   import { refreshAll } from '../lib/refresh'
   import { undoState } from '../lib/undo.svelte'
   import Modal from './Modal.svelte'
@@ -116,7 +116,7 @@
     <span class="label">last 7 days</span>
     <span class="line">
       <HabitDays habit={base} onChange={(h) => (base = h)} onError={(m) => (error = m)} />
-      <span class="muted small">{weekCount(base, now)}/{weekTarget(base, now)} this week</span>
+      <span class="muted small">{recentCount(base, now)}/{recentTarget(base, now)} last 7 days</span>
     </span>
   </div>
 

@@ -17,7 +17,7 @@
   import PlusCircleIcon from 'phosphor-svelte/lib/PlusCircleIcon'
   import PlayCircleIcon from 'phosphor-svelte/lib/PlayCircleIcon'
   import { timerState } from '../lib/timer.svelte'
-  import { toggleDay, weekCount, weekTarget, type Habit } from '../lib/habits'
+  import { toggleDay, recentCount, recentTarget, type Habit } from '../lib/habits'
   import { errorMessage } from '../lib/session.svelte'
 
   let {
@@ -127,7 +127,7 @@
           </button>
           <button class="body" onclick={() => modals.show({ kind: 'habit', habit: h })}>
             <span class="title">{h.name}</span>
-            <span class="meta">{h.per_week === 7 ? 'daily · ' : ''}{weekCount(h, now)}/{weekTarget(h, now)} this week</span>
+            <span class="meta">{h.per_week === 7 ? 'daily · ' : ''}{recentCount(h, now)}/{recentTarget(h, now)} last 7 days</span>
           </button>
         </li>
       {/each}
