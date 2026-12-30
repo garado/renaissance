@@ -1,0 +1,3 @@
+[submodule "lp3/light-sdk"]
+	path = lp3/light-sdk
+	url = https://github.com/lightphone/light-sdk.git
