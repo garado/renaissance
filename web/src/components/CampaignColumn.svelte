@@ -9,7 +9,7 @@
   import { tip } from '../lib/tooltip.svelte'
   import TaskRow from './TaskRow.svelte'
   import BlockedMark from './BlockedMark.svelte'
-  import { fraction, progressText, type Counter } from '../lib/counters'
+  import { fraction, periodText, valueText, type Counter } from '../lib/counters'
   import { api, call } from '../lib/api'
   import { ulid } from '../lib/ulid'
   import { modals } from '../lib/modals.svelte'
@@ -93,6 +93,8 @@
       boardState.error = errorMessage(err)
     }
   }
+  const countText = (c: Counter) =>
+    [c.target ? `${valueText(c, c.progress)}/${valueText(c, c.target)}` : valueText(c, c.progress), periodText(c)].filter(Boolean).join(' ')
 </script>
 
 <section class={['column', { target: isTarget }]}>
@@ -138,7 +140,7 @@
     <div class="sec"><span class="label">counters <span class="count">({counters.length})</span></span></div>
     <ul class="extras">
       {#each counters as c (c.id)}
-        <li class="row">
+        <li class="row counter">
           {#if c.measure === 'time'}
             <button class="mark" onclick={() => timerState.startCampaign(c.campaign_id)} disabled={timerState.busy} aria-label="Start the timer on {title}" {@attach tip('start the timer')}>
               <PlayCircleIcon size="1.05rem" weight="bold" />
@@ -149,8 +151,7 @@
             </button>
           {/if}
           <button class="body" onclick={() => modals.show({ kind: 'counter', counter: c })}>
-            <span class="title">{c.name}</span>
-            <span class="meta">{progressText(c).replace(` ${c.name}`, '')}</span>
+            <span class="title">{c.name} <span class="inline">({countText(c)})</span></span>
             {#if fraction(c) !== null}
               <span class="bar"><span class="fill" style:width="{fraction(c)! * 100}%"></span></span>
             {/if}
@@ -211,10 +212,13 @@
   .extras { min-height: 0; }
   .row { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.25rem 0.1rem; }
   .mark { flex: none; display: flex; margin-top: 0.15rem; }
+  .counter { align-items: center; }
+  .counter .mark { margin-top: 0.1rem; }
   .mark:hover { color: var(--muted); }
   .body { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 0.15rem; line-height: 1.35; }
   .body .title { font-size: 1.05rem; overflow-wrap: anywhere; }
   .body:hover .title { color: var(--muted); }
+  .inline { color: var(--muted); font-size: 0.85em; }
   .body .meta { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .bar { display: block; height: 2px; background: var(--border); margin-top: 0.1rem; }
   .fill { display: block; height: 100%; background: var(--fg); }
