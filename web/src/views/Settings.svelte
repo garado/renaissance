@@ -332,7 +332,7 @@
         <input
           class="field"
           bind:value={newClient}
-          placeholder="name, e.g. light-phone"
+          placeholder="token name"
           aria-label="New client name"
           onkeydown={addClient}
           onblur={() => { if (!newClient.trim()) addingClient = false }}
