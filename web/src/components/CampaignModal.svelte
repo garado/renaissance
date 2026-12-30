@@ -14,6 +14,9 @@
   import { groupsState } from '../lib/groups.svelte'
   import { errorMessage } from '../lib/session.svelte'
   import Modal from './Modal.svelte'
+  import { Toggle } from '../lib/toggle.svelte'
+  import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import { api, call } from '../lib/api'
   import { refreshAll } from '../lib/refresh'
   import { undoState } from '../lib/undo.svelte'
@@ -62,6 +65,7 @@
   let dueOn = $state(start.due_on ?? '')
   let scheduledOn = $state(start.scheduled_on ?? '')
   let description = $state(start.description ?? '')
+  const more = new Toggle('campaign.more', 'more')
 
   const statuses = $derived<CampaignStatus[]>(kind === 'ongoing' ? ['active', 'next', 'someday', 'dropped'] : ['active', 'next', 'someday', 'done', 'dropped'])
 
@@ -171,20 +175,12 @@
   )
 </script>
 
-<Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError} wide>
+<Modal label="Edit campaign" {onClose} {autosave} onDelete={remove} error={deleteError} wide tall>
   <div class="cols">
   <div class="fields">
   <div class="heading">
     <span class="label">campaign</span>
     <input class="field title" bind:value={name} aria-label="Name" />
-  </div>
-
-  <div class="row">
-    <span class="label">type</span>
-    <div class="options">
-      <button type="button" class={{ active: kind === 'project' }} onclick={() => setKind('project')}>project</button>
-      <button type="button" class={{ active: kind === 'ongoing' }} onclick={() => setKind('ongoing')}>ongoing</button>
-    </div>
   </div>
 
   <div class="row">
@@ -208,6 +204,33 @@
       {#each PRIORITIES as p (p)}
         <button type="button" class={{ active: priority === p }} onclick={() => (priority = priority === p ? null : p)}>{p}</button>
       {/each}
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="label">scheduled</span>
+    <FuzzyDateInput value={scheduledOn || null} label="Scheduled" onChange={(v) => (scheduledOn = v ?? '')} />
+  </div>
+
+  <div class="row">
+    <span class="label">due</span>
+    <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
+  </div>
+
+  <label class="stack">
+    <span class="label">description</span>
+    <textarea bind:value={description} rows="4"></textarea>
+  </label>
+
+  <button type="button" class="more" onclick={() => more.flip()}>
+    {more.on ? 'less' : 'more'}{#if more.on}<CaretDownIcon size="0.7rem" />{:else}<CaretRightIcon size="0.7rem" />{/if}
+  </button>
+  {#if more.on}
+  <div class="row">
+    <span class="label">type</span>
+    <div class="options">
+      <button type="button" class={{ active: kind === 'project' }} onclick={() => setKind('project')}>project</button>
+      <button type="button" class={{ active: kind === 'ongoing' }} onclick={() => setKind('ongoing')}>ongoing</button>
     </div>
   </div>
 
@@ -257,20 +280,7 @@
     </div>
   </div>
 
-  <div class="row">
-    <span class="label">scheduled</span>
-    <FuzzyDateInput value={scheduledOn || null} label="Scheduled" onChange={(v) => (scheduledOn = v ?? '')} />
-  </div>
-
-  <div class="row">
-    <span class="label">due</span>
-    <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
-  </div>
-
-  <label class="stack">
-    <span class="label">description</span>
-    <textarea bind:value={description} rows="4"></textarea>
-  </label>
+  {/if}
   </div>
   <div class="side">
     <div class="side-head">
@@ -323,7 +333,9 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 2.5rem;
   }
-  .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+  .fields { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  .more { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.8rem; color: var(--muted); }
+  .more:hover { color: var(--fg); }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
   .side-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }

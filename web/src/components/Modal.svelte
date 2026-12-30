@@ -3,7 +3,7 @@
   import type { Autosave } from '../lib/autosave.svelte'
 
   let {
-    label, onClose, onSubmit, onDelete, autosave, saving = false, error = null, wide = false, children,
+    label, onClose, onSubmit, onDelete, autosave, saving = false, error = null, wide = false, tall = false, children,
   }: {
     label: string
     onClose: () => void
@@ -13,6 +13,7 @@
     saving?: boolean
     error?: string | null
     wide?: boolean
+    tall?: boolean
     children: Snippet
   } = $props()
 
@@ -40,7 +41,7 @@
 <dialog
   bind:this={dialog}
   tabindex="-1"
-  class={{ wide }}
+  class={{ wide, tall }}
   onclose={closed}
   onclick={(e) => e.target === dialog && dialog.close()}
   onkeydown={(e) => {
@@ -82,6 +83,9 @@
     max-height: 94vh;
   }
   dialog.wide { width: min(64rem, calc(100vw - 2rem)); }
+  dialog.tall { height: min(50rem, 94vh); }
+  dialog.tall form { min-height: 100%; }
+  dialog.tall form > :global(.cols) { flex: 1; }
   dialog::backdrop { background: var(--scrim); }
   dialog:focus { outline: none; }
 

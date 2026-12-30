@@ -193,7 +193,7 @@
   )
 </script>
 
-<Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError} wide>
+<Modal label="Edit task" {onClose} {autosave} onDelete={remove} error={deleteError} wide tall>
   <div class="cols">
   <div class="fields">
     <div class="heading">

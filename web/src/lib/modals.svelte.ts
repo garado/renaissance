@@ -3,6 +3,7 @@ import { api, call, type Campaign, type Front, type Task } from './api'
 import { boardState } from './board.svelte'
 import { frontsState } from './fronts.svelte'
 import { refreshAll } from './refresh'
+import { store } from './store.svelte'
 import type { CalendarEvent } from './calendar-events.svelte'
 
 type WorkLog = components['schemas']['WorkLog']
@@ -23,8 +24,10 @@ export type Open =
 class Modals {
   current = $state<Open | null>(null)
   #history: Open[] = []
+  #turn = 0
 
   show(open: Open, from?: Open): void {
+    this.#turn++
     if (from) this.#history.push(from)
     void boardState.load()
     void frontsState.load()
@@ -34,16 +37,27 @@ class Modals {
   async close(): Promise<void> {
     const back = this.#history.pop()
     if (!back) {
+      this.#turn++
       this.current = null
       refreshAll()
       return
     }
-    this.current = null
-    this.current = await fresh(back)
+    const local = fromStore(back)
+    const turn = ++this.#turn
+    this.current = local
+    const latest = await fresh(local)
+    if (turn === this.#turn && version(latest) !== version(local)) this.current = latest
   }
 }
 
-// reload so the window edits the latest version
+function fromStore(open: Open): Open {
+  if (open.kind === 'campaign') return { kind: 'campaign', campaign: store.campaign(open.campaign.id) ?? open.campaign }
+  if (open.kind === 'task') return { kind: 'task', task: store.task(open.task.id) ?? open.task }
+  return open
+}
+
+const version = (open: Open) => (open.kind === 'campaign' ? open.campaign.version : open.kind === 'task' ? open.task.version : null)
+
 async function fresh(open: Open): Promise<Open> {
   try {
     if (open.kind === 'campaign') {

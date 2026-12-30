@@ -5,7 +5,6 @@
   let { value, onChange }: { value: string | null; onChange: (value: string | null) => void } = $props()
 
   const presets = [
-    { id: null, label: 'none' },
     { id: '1d', label: 'daily' },
     { id: '1w', label: 'weekly' },
     { id: '1m', label: 'monthly' },
@@ -43,11 +42,20 @@
         onclick={() => {
           customOpen = false
           invalid = false
-          onChange(p.id)
+          onChange(value === p.id ? null : p.id)
         }}
       >{p.label}</button>
     {/each}
-    <button type="button" class={{ active: custom }} onclick={() => (customOpen = true)}>custom</button>
+    <button
+      type="button"
+      class={{ active: custom }}
+      onclick={() => {
+        if (!custom) return (customOpen = true)
+        customOpen = false
+        invalid = false
+        if (value !== null) onChange(null)
+      }}
+    >custom</button>
   </div>
   {#if custom}
     <input
@@ -70,6 +78,7 @@
 
 <style>
   .repeat { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+  .options { flex-wrap: nowrap; }
   input {
     width: 14rem;
     max-width: 100%;
