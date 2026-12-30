@@ -49,7 +49,7 @@
     }
   }
 
-  let showLater = $state(false)
+  let showLater = $state(true)
   const sorted = $derived([...(tasks ?? [])].sort(byStatusDuePriorityName))
   const current = $derived(sorted.filter((t) => t.deferred_until === null))
   const later = $derived(sorted.filter((t) => t.deferred_until !== null))
