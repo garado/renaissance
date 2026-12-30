@@ -190,7 +190,6 @@ export class Tasks extends Campaigns {
         schedule = old.map((v) => shiftEntry(v, moved));
       }
     }
-    // subtask due dates move as far as the task did
     const newAnchor = (dates.due_on ?? dates.scheduled_on)!;
     const moved = daysBetween(period(anchor ?? today)!.start, period(newAnchor)!.start);
     const moveDue = (v: string) => {

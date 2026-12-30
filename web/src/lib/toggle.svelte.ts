@@ -26,3 +26,8 @@ export class Toggle {
     this.#onChange?.(this.on)
   }
 }
+
+export function flipAll(toggles: Toggle[]): void {
+  const to = !toggles.every((t) => t.on)
+  for (const t of toggles) if (t.on !== to) t.flip()
+}

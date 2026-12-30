@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Toggle } from '../lib/toggle.svelte'
+  import { flipAll, type Toggle } from '../lib/toggle.svelte'
 
   let { label, toggles }: { label: string; toggles: Toggle[] } = $props()
 </script>
@@ -10,6 +10,9 @@
     {#if i > 0}<span aria-hidden="true">/</span>{/if}
     <button class={{ active: t.on }} aria-pressed={t.on} onclick={() => t.flip()}>{t.text}</button>
   {/each}
+  {#if toggles.length > 1}
+    <button class="all" onclick={() => flipAll(toggles)}>toggle all</button>
+  {/if}
 </div>
 
 <style>
@@ -20,4 +23,5 @@
     white-space: nowrap;
   }
   .muted { margin-right: 0.2rem; }
+  .all { margin-left: 0.8rem; }
 </style>

@@ -11,6 +11,7 @@
   import { frontSheetCollapsed } from '../lib/collapsed.svelte'
   import FrontModal from '../components/FrontModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
+  import { flipAll } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
 
   const sort = new Sort<Front>('fronts', [
@@ -27,11 +28,13 @@
   const visible = $derived(
     sort.apply(frontsState.fronts),
   )
+  const shown = [frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showDormant]
   const allCollapsed = $derived(frontsState.fronts.every((f) => frontSheetCollapsed.has(f.id)))
   const toggleAll = () => frontSheetCollapsed.set(allCollapsed ? [] : frontsState.fronts.map((f) => f.id))
   usePageKeys({
     jump: (dir) => { if (view.current === 'sheets') jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')) },
     toggleAll: () => { if (view.current === 'sheets') toggleAll() },
+    showAll: () => { if (view.current === 'board') flipAll(shown) },
   })
 
   let editingFront = $state<Front | null>(null)
@@ -61,7 +64,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ToggleControl label="show" toggles={[frontsState.showLane.next, frontsState.showLane.someday, frontsState.showLane.done, frontsState.showDormant]} />
+    <ToggleControl label="show" toggles={shown} />
     {#if view.current === 'sheets'}
       <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}

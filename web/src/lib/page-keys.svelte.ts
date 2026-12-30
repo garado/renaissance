@@ -1,17 +1,19 @@
 import { glide } from './scroll-anim'
 
 // what the open page does for shift+j/k and shift+e; read only on key press
-export const pageKeys: { jump: ((dir: 1 | -1) => void) | null; toggleAll: (() => void) | null; today: (() => void) | null } = { jump: null, toggleAll: null, today: null }
+export const pageKeys: { jump: ((dir: 1 | -1) => void) | null; toggleAll: (() => void) | null; today: (() => void) | null; showAll: (() => void) | null } = { jump: null, toggleAll: null, today: null, showAll: null }
 
-export function usePageKeys(keys: { jump?: (dir: 1 | -1) => void; toggleAll?: () => void; today?: () => void }): void {
+export function usePageKeys(keys: { jump?: (dir: 1 | -1) => void; toggleAll?: () => void; today?: () => void; showAll?: () => void }): void {
   $effect(() => {
     if (keys.jump) pageKeys.jump = keys.jump
     if (keys.toggleAll) pageKeys.toggleAll = keys.toggleAll
     if (keys.today) pageKeys.today = keys.today
+    if (keys.showAll) pageKeys.showAll = keys.showAll
     return () => {
       if (pageKeys.jump === keys.jump) pageKeys.jump = null
       if (pageKeys.toggleAll === keys.toggleAll) pageKeys.toggleAll = null
       if (pageKeys.today === keys.today) pageKeys.today = null
+      if (pageKeys.showAll === keys.showAll) pageKeys.showAll = null
     }
   })
 }

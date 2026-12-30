@@ -91,7 +91,6 @@
   type TodayItem = {
     key: string; name: string; sub: string; color: string; order: string
     label: string; late: boolean; run: () => void; sensitive?: boolean
-    // tickable: a task, or one of its subtasks
     tick?: { done: boolean; started: boolean; toggle: () => void }
   }
   let tickedHere = $state(new Set<string>())

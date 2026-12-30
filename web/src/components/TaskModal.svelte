@@ -424,7 +424,6 @@
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
-  /* a subtask's due date, shown when set, editable on hover */
   .item-due { flex: none; opacity: 0; }
   .item-due.set, .checklist li:hover .item-due, .item-due:focus-within { opacity: 1; }
   .item-due :global(input:not(.picker)) { width: 4.5rem; text-align: right; }

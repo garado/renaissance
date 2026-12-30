@@ -10,7 +10,7 @@
   import TaskModal from '../components/TaskModal.svelte'
   import ChoiceControl from '../components/ChoiceControl.svelte'
   import { Choice, usePageView } from '../lib/choice.svelte'
-  import { Toggle } from '../lib/toggle.svelte'
+  import { flipAll, Toggle } from '../lib/toggle.svelte'
   import ToggleControl from '../components/ToggleControl.svelte'
   import { byRecent, byText, Sort } from '../lib/sort.svelte'
   import { byDueThenPriority, byPriority } from '../lib/priority'
@@ -47,11 +47,13 @@
   const campaigns = $derived(sort.apply(filtered))
 
   const groupKeys = $derived([...filtered.map((c) => c.id), 'inbox'])
+  const shown = [boardState.showDone, showDormant]
   const allCollapsed = $derived(groupKeys.every((k) => sheetCollapsed.has(k)))
   const toggleAll = () => sheetCollapsed.set(allCollapsed ? [] : groupKeys)
   usePageKeys({
     jump: (dir) => { if (view.current === 'sheets') jumpRows(dir, document.querySelector<HTMLElement>('[data-sheet]')) },
     toggleAll: () => { if (view.current === 'sheets') toggleAll() },
+    showAll: () => { if (view.current === 'board') flipAll(shown) },
   })
 
   let editing = $state<Task | null>(null)
@@ -68,7 +70,7 @@
   <div class="controls">
     <ChoiceControl label="view" choice={view} />
     {#if view.current === 'board'}<ChoiceControl label="sort" choice={sort} />{/if}
-    <ToggleControl label="show" toggles={[boardState.showDone, showDormant]} />
+    <ToggleControl label="show" toggles={shown} />
     {#if view.current === 'sheets'}
       <button onclick={toggleAll}>{allCollapsed ? 'expand all' : 'collapse all'}</button>
     {/if}

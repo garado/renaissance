@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Campaign, Front } from '../lib/api'
   import { dormantTip } from '../lib/dormant'
-  import { dueText, isPast } from '../lib/dates'
+  import { dueText, isPast, shortDate } from '../lib/dates'
+  import { store } from '../lib/store.svelte'
+  import CheckSquareOffsetIcon from 'phosphor-svelte/lib/CheckSquareOffsetIcon'
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
   import { byDueThenPriority } from '../lib/priority'
@@ -23,6 +25,17 @@
 
 
   const key = $derived(laneKey(front.id, status))
+  const progress = $derived.by(() => {
+    const map = new Map<string, { done: number; all: number }>()
+    for (const t of store.tasks) {
+      if (!t.campaign_id || t.status === 'dropped') continue
+      const p = map.get(t.campaign_id) ?? { done: 0, all: 0 }
+      p.all++
+      if (t.status === 'done') p.done++
+      map.set(t.campaign_id, p)
+    }
+    return map
+  })
   const campaigns = $derived(
     (status === 'done' ? frontsState.lane(front.id, status) : frontsState.lane(front.id, status).sort(byDueThenPriority))
       .filter((c) => frontsState.showDormant.on || !c.dormant),
@@ -147,8 +160,14 @@
       onclick={() => onOpen(c)}
     >
       <span class={['name', { dormant: c.dormant }]}>{c.name}{#if c.dormant}<span class="zz" aria-label="dormant" {@attach tip(dormantTip(c))}><BellSimpleZIcon size="0.9em" /></span>{/if}</span>
-      {#if !c.dormant && c.due_on && status !== 'done'}
-        <span class="meta"><span class={{ overdue: isPast(c.due_on) }}>{dueText(c.due_on)}</span></span>
+      {#if status !== 'done' && (progress.has(c.id) || c.scheduled_on || c.due_on)}
+        <span class="meta">
+          {#if progress.has(c.id)}
+            <span class="part"><CheckSquareOffsetIcon size="0.85rem" />{progress.get(c.id)!.done}/{progress.get(c.id)!.all}</span>
+          {/if}
+          {#if c.scheduled_on}<span class="part">{shortDate(c.scheduled_on)}</span>{/if}
+          {#if c.due_on}<span class={['part', { overdue: isPast(c.due_on) }]}>{dueText(c.due_on)}</span>{/if}
+        </span>
       {/if}
     </button>
   </li>
@@ -218,6 +237,11 @@
     flex-wrap: wrap;
     font-size: 0.72rem;
     color: var(--muted);
+  }
+  .part { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .part + .part::before {
+    content: '·';
+    margin: 0 0.1rem 0 0.35rem;
   }
   .overdue { color: var(--danger); }
 

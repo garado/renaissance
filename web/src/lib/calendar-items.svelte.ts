@@ -11,7 +11,6 @@ export type DatedItem = {
   done: boolean
   sensitive?: boolean
   task?: Task
-  // index into the task's checklist, for a dated subtask
   subtask?: number
   campaign?: Campaign
 }
