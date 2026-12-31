@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import dev.garado.renaissance.schedule.ScheduleScreen
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.InitialScreen
@@ -148,6 +149,10 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
         navigateTo(screenFactory = { TodayScreen(it, viewModel.data) })
     }
 
+    fun openSchedule() {
+        navigateTo(screenFactory = { ScheduleScreen(it) })
+    }
+
     fun openWorkLogs() {
         navigateTo(screenFactory = { WorkLogsScreen(it, viewModel.data) })
     }
@@ -187,12 +192,12 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                             is TabIcon.Sdk -> LightBarButton.LightIcon(
                                 icon = icon.icon,
                                 contentDescription = t.label,
-                                onClick = { viewModel.select(t) },
+                                onClick = { t.opens?.invoke(this@HomeScreen) ?: viewModel.select(t) },
                             )
                             is TabIcon.Drawable -> LightBarButton.Icon(
                                 painter = TintPainter(painterResource(icon.id), iconColor),
                                 contentDescription = t.label,
-                                onClick = { viewModel.select(t) },
+                                onClick = { t.opens?.invoke(this@HomeScreen) ?: viewModel.select(t) },
                             )
                         }
                     },

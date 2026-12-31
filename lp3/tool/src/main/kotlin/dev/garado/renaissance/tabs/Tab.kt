@@ -18,9 +18,11 @@ enum class Tab(
     val content: @Composable (HomeScreen) -> Unit,
     val menu: ((HomeScreen) -> Unit)? = null,
     val menuIcon: LightIconConfiguration = LightIcons.ELLIPSES,
+    // when set, the bottom bar icon opens this screen instead of switching tabs
+    val opens: ((HomeScreen) -> Unit)? = null,
 ) {
     HOME("Home", TabIcon.Drawable(R.drawable.ic_home), { HomeTab(it) }, menu = { it.openSettings() }, menuIcon = LightIcons.SETTINGS),
     BROWSE("Browse", TabIcon.Sdk(LightIcons.LIST), { BrowseTab(it) }, menu = { it.openBrowseSettings() }),
     CAMPAIGNS("Campaigns", TabIcon.Sdk(LightIcons.LARGE_LIST), { CampaignsTab() }),
-    SCHEDULE("Schedule", TabIcon.Drawable(R.drawable.ic_calendar), { ScheduleTab() }),
+    SCHEDULE("Schedule", TabIcon.Drawable(R.drawable.ic_calendar), {}, opens = { it.openSchedule() }),
 }
