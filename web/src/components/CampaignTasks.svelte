@@ -90,6 +90,7 @@
 <section>
   {#if error}<p class="error">{error}</p>{/if}
   {#if tasks}
+    {#if tasks.length === 0 && !adding}<p class="muted">No tasks added</p>{/if}
     <ul>
       {#each current as t (t.id)}
         {@render row(t)}

@@ -67,7 +67,7 @@
 <section>
   {#if error}<p class="error">{error}</p>{/if}
   {#if habits}
-    {#if shown.length === 0 && !adding}<p class="muted">no habits yet</p>{/if}
+    {#if shown.length === 0 && !adding}<p class="muted">No habits added</p>{/if}
     <ul>
       {#each shown as h (h.id)}
         <li class={{ paused: h.status === 'paused' }}>

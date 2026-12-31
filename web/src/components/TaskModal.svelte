@@ -25,13 +25,13 @@
   import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice, useModalView } from '../lib/choice.svelte'
+  import { autogrow } from '../lib/autogrow'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
   const sideView = new Choice('view.task-window', [
     { id: 'checklist', label: 'subtasks' },
     { id: 'logs', label: 'logs' },
-    { id: 'links', label: 'links' },
   ])
   useModalView(sideView)
 
@@ -314,19 +314,25 @@
       </div>
     {/if}
 
+    <div class="stack">
+      <div class="links-head">
+        <span class="label">links ({linkCount})</span>
+        <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
+      </div>
+      <TaskLinks taskId={task.id} bind:blockedBy bind:related bind:adding={addingLink} onOpen={(t) => switchTo({ kind: 'task', task: t })} onOpenCampaign={(c) => switchTo({ kind: 'campaign', campaign: c })} />
+    </div>
+
     <label class="stack">
       <span class="label">notes</span>
-      <textarea bind:value={notes} rows="6"></textarea>
+      <textarea bind:value={notes} rows="1" placeholder="Enter note text" {@attach autogrow}></textarea>
     </label>
   </div>
 
   <div class="side">
     <div class="side-head">
-      <ChoiceControl label="view" choice={sideView} counts={{ links: linkCount }} />
+      <ChoiceControl label="view" choice={sideView} />
       {#if sideView.current === 'checklist'}
         <button type="button" class="plus" onclick={() => (addingItem = true)} aria-label="Add a subtask">+</button>
-      {:else if sideView.current === 'links'}
-        <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
       {:else if campaignId}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId, taskId: task.id, taskTitle: title })} aria-label="Add a log">+</button>
       {/if}
@@ -334,6 +340,7 @@
     <div class="side-body">
     {#if sideView.current === 'checklist'}
     <div class="checklist">
+      {#if checklist.length === 0 && !addingItem}<p class="muted empty">No subtasks added</p>{/if}
       <ul>
         {#each checklist as item, i (i)}
           <li>
@@ -383,8 +390,6 @@
         />
       {/if}
     </div>
-    {:else if sideView.current === 'links'}
-    <TaskLinks taskId={task.id} bind:blockedBy bind:related bind:adding={addingLink} onOpen={(t) => switchTo({ kind: 'task', task: t })} onOpenCampaign={(c) => switchTo({ kind: 'campaign', campaign: c })} />
     {:else}
     <CampaignLogs taskId={task.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}
@@ -400,13 +405,14 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 2.5rem;
   }
-  .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+  .fields { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
   .side-body { flex: 1; min-height: 0; padding-right: 0.75rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   .side-head { display: flex; justify-content: space-between; align-items: baseline; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
   .plus:hover { color: var(--fg); }
+  .links-head { display: flex; justify-content: space-between; align-items: baseline; }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
     .side { contain: none; min-height: 0; }
@@ -414,9 +420,10 @@
   }
   .timer-btn { font-variant-numeric: tabular-nums; }
   .small { font-size: 0.8rem; }
-  .dates { display: flex; flex-direction: column; gap: 0.6rem; }
+  .dates { display: flex; flex-direction: column; gap: 0.5rem; }
 
   .checklist { display: flex; flex-direction: column; gap: 0.5rem; }
+  .empty { margin: 0; }
   .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
   .checklist li { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; }
   /* a set due keeps its slot; otherwise due + remove float over the text end on hover */

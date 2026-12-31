@@ -101,7 +101,7 @@
       </ul>
     </section>
   {:else if !adding}
-    <p class="muted empty">-</p>
+    <p class="muted empty">No links added</p>
   {/if}
 </div>
 

@@ -35,6 +35,14 @@
   }
 
   const shownError = $derived(autosave?.error ?? error)
+
+  // a backdrop click: on the dialog itself but outside its box (its padding is inside)
+  let pressedOutside = false
+  function outside(e: MouseEvent): boolean {
+    if (e.target !== dialog) return false
+    const r = dialog.getBoundingClientRect()
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+  }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -43,7 +51,11 @@
   tabindex="-1"
   class={{ wide, tall }}
   onclose={closed}
-  onclick={(e) => e.target === dialog && dialog.close()}
+  onpointerdown={(e) => (pressedOutside = outside(e))}
+  onclick={(e) => {
+    if (pressedOutside && outside(e)) dialog.close()
+    pressedOutside = false
+  }}
   onkeydown={(e) => {
     if (e.key === 'Escape') {
       e.preventDefault()

@@ -94,6 +94,7 @@
 
   async function persist(): Promise<string | null | undefined> {
     if (deleted) return undefined
+    if (!base && fieldsKey() === untouched) return undefined
     if (journal && !note.trim()) return base ? 'needs a note' : undefined
     if (!journal && !campaignId) return base ? 'Pick a campaign.' : undefined
     if (minutes === undefined && !journal) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
@@ -129,6 +130,9 @@
     }
   }
 
+  const fieldsKey = () => JSON.stringify([journal, sensitive, campaignId, workedOn, duration, note, counterId, amountText])
+  // a new log closed untouched was a misclick: create nothing
+  const untouched = fieldsKey()
   const autosave = new Autosave(persist)
   watchChanges(() => JSON.stringify([journal, sensitive, campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
 

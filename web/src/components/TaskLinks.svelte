@@ -176,7 +176,7 @@
     </section>
   {/if}
   {#if !adding && !waits.length && !blocks.length && !blocksCampaigns.length && !relatedAll.length}
-    <p class="muted empty">-</p>
+    <p class="muted empty">No links added</p>
   {/if}
 </div>
 

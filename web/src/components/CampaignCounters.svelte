@@ -76,7 +76,7 @@
 <section>
   {#if error}<p class="error">{error}</p>{/if}
   {#if counters}
-    {#if counters.length === 0 && !adding}<p class="muted">no counters yet</p>{/if}
+    {#if counters.length === 0 && !adding}<p class="muted">No counters added</p>{/if}
     <ul>
       {#each counters as c (c.id)}
         <li>

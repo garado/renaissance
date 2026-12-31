@@ -38,7 +38,7 @@
   {:else if logs === null}
     <p class="muted">loading…</p>
   {:else if logs.length === 0}
-    <p class="muted">nothing logged yet</p>
+    <p class="muted">No logs added</p>
   {:else}
     <ul>
       {#each logs as log (log.id)}
@@ -51,7 +51,9 @@
             onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), onOpen(log))}
           >
             <span class="day muted">{shortDate(log.worked_on)}</span>
+            {#if !taskId || running(log) || log.minutes || (log.amount && log.counter_name)}
             <span class={['name', { bare: taskId }]}>{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="muted dur">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
+            {/if}
             {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
           </div>
         </li>
@@ -73,10 +75,11 @@
     gap: 0.6rem;
   }
   .entry { display: grid; grid-template-columns: 4rem minmax(0, 1fr); column-gap: 0.6rem; align-items: baseline; cursor: pointer; }
-  .day { font-size: 0.75rem; white-space: nowrap; }
+  .day { font-size: 0.75rem; white-space: nowrap; text-transform: capitalize; }
   .name { overflow-wrap: anywhere; font-weight: 700; }
   .name.bare .dur, .name.bare .running { margin-left: 0; }
   .name .dur, .name .running { font-weight: 400; }
+  .dur { font-size: 0.75rem; }
   .dur, .running { margin-left: 0.3em; }
   .running { color: var(--danger); }
   .note { grid-column: 2; font-size: 0.9rem; }

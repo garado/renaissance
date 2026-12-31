@@ -29,6 +29,7 @@
   import CampaignHabits from './CampaignHabits.svelte'
   import CampaignCounters from './CampaignCounters.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
+  import { autogrow } from '../lib/autogrow'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
@@ -46,7 +47,6 @@
     { id: 'habits', label: 'habits' },
     { id: 'counters', label: 'counters' },
     { id: 'logs', label: 'logs' },
-    { id: 'links', label: 'links' },
   ])
   useModalView(sideView)
 
@@ -225,9 +225,17 @@
     <FuzzyDateInput value={dueOn || null} label="Due" onChange={(v) => (dueOn = v ?? '')} />
   </div>
 
+  <div class="stack">
+    <div class="links-head">
+      <span class="label">links ({blockedBy.length})</span>
+      <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
+    </div>
+    <CampaignLinks campaignId={campaign.id} bind:blockedBy bind:adding={addingLink} onOpen={(task) => switchTo({ kind: 'task', task })} />
+  </div>
+
   <label class="stack">
     <span class="label">description</span>
-    <textarea bind:value={description} rows="4"></textarea>
+    <textarea bind:value={description} rows="1" placeholder="enter description text" {@attach autogrow}></textarea>
   </label>
 
   <button type="button" class="more" onclick={() => more.flip()}>
@@ -292,15 +300,13 @@
   </div>
   <div class="side">
     <div class="side-head">
-      <ChoiceControl label="view" choice={sideView} counts={{ tasks: taskCount, habits: habitCount, counters: counterCount, links: blockedBy.length }} />
+      <ChoiceControl label="view" choice={sideView} counts={{ tasks: taskCount, habits: habitCount, counters: counterCount }} />
       {#if sideView.current === 'tasks'}
         <button type="button" class="plus" onclick={() => (addingTask = true)} aria-label="Add a task">+</button>
       {:else if sideView.current === 'habits'}
         <button type="button" class="plus" onclick={() => (addingHabit = true)} aria-label="Add a habit">+</button>
       {:else if sideView.current === 'counters'}
         <button type="button" class="plus" onclick={() => (addingCounter = true)} aria-label="Add a counter">+</button>
-      {:else if sideView.current === 'links'}
-        <button type="button" class="plus" onclick={() => (addingLink = true)} aria-label="Add a link">+</button>
       {:else}
         <button type="button" class="plus" onclick={() => switchTo({ kind: 'new-log', campaignId: campaign.id })} aria-label="Add a log">+</button>
       {/if}
@@ -318,8 +324,6 @@
         onOpen={(counter) => switchTo({ kind: 'counter', counter })}
         onLog={(counter) => switchTo({ kind: 'new-log', campaignId: campaign.id, counterId: counter.id })}
       />
-    {:else if sideView.current === 'links'}
-      <CampaignLinks campaignId={campaign.id} bind:blockedBy bind:adding={addingLink} onOpen={(task) => switchTo({ kind: 'task', task })} />
     {:else}
       <CampaignLogs campaignId={campaign.id} onOpen={(log) => switchTo({ kind: 'log', log })} />
     {/if}
@@ -345,7 +349,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 2.5rem;
   }
-  .fields { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  .fields { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
   .more { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.8rem; color: var(--muted); }
   .more:hover { color: var(--fg); }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
@@ -354,6 +358,7 @@
   .side-head { display: flex; justify-content: space-between; align-items: baseline; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
   .plus:hover { color: var(--fg); }
+  .links-head { display: flex; justify-content: space-between; align-items: baseline; }
   @media (max-width: 48rem) {
     .cols { grid-template-columns: minmax(0, 1fr); }
     .side { contain: none; min-height: 0; }
