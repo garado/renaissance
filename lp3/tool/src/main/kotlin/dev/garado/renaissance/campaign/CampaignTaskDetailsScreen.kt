@@ -98,7 +98,7 @@ class CampaignTaskDetailsScreen(
                             }
                         }
 
-                        val logging = running?.taskId == task.id
+                        val logging = running?.log?.taskId == task.id
                         LightBottomBar(
                             items = listOf(
                                 LightBarButton.Text(

@@ -34,6 +34,10 @@ import dev.garado.renaissance.data.AppData
 import dev.garado.renaissance.browse.BrowseSettingsScreen
 import dev.garado.renaissance.browse.BrowseSettingsStore
 import dev.garado.renaissance.tabs.Tab
+import dev.garado.renaissance.tabs.TabIcon
+import dev.garado.renaissance.ui.TintPainter
+import dev.garado.renaissance.worklog.WorkLogsScreen
+import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +50,7 @@ import kotlinx.coroutines.launch
 class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>() {
     private val api = Api()
 
-    private val _tab = MutableStateFlow(Tab.BROWSE)
+    private val _tab = MutableStateFlow(Tab.HOME)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
 
     val server: StateFlow<ServerConfig?> = store.config.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -137,13 +141,17 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
         navigateTo(screenFactory = { CampaignDetailsScreen(it, campaign.id, viewModel.data) })
     }
 
+    fun openWorkLogs() {
+        navigateTo(screenFactory = { WorkLogsScreen(it, viewModel.data) })
+    }
+
     @Composable
     override fun Content() {
         val tab by viewModel.tab.collectAsState()
-        val homeView by browseSettings.view.collectAsState(initial = null)
+        val browseView by browseSettings.view.collectAsState(initial = null)
         val themeColors by LightThemeController.colors.collectAsState()
         // the browse tab is titled by its view (Campaigns / Fronts)
-        val title = if (tab == Tab.BROWSE) homeView?.label ?: tab.label else tab.label
+        val title = if (tab == Tab.BROWSE) browseView?.label ?: tab.label else tab.label
 
         LightTheme(colors = themeColors) {
             Column(
@@ -166,13 +174,21 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                     tab.content(this@HomeScreen)
                 }
 
+                val iconColor = LightThemeTokens.colors.content
                 LightBottomBar(
                     items = Tab.entries.map { t ->
-                        LightBarButton.LightIcon(
-                            icon = t.icon,
-                            contentDescription = t.label,
-                            onClick = { viewModel.select(t) },
-                        )
+                        when (val icon = t.icon) {
+                            is TabIcon.Sdk -> LightBarButton.LightIcon(
+                                icon = icon.icon,
+                                contentDescription = t.label,
+                                onClick = { viewModel.select(t) },
+                            )
+                            is TabIcon.Drawable -> LightBarButton.Icon(
+                                painter = TintPainter(painterResource(icon.id), iconColor),
+                                contentDescription = t.label,
+                                onClick = { viewModel.select(t) },
+                            )
+                        }
                     },
                 )
             }

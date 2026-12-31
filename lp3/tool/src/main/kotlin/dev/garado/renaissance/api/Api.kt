@@ -76,21 +76,29 @@ class Api {
             expectSuccess = true
         }.body()
 
-    // the running timer's log, or null. throws on failure.
-    suspend fun timer(config: ServerConfig): WorkLog? =
+    // the running timer, or null. throws on failure.
+    suspend fun timer(config: ServerConfig): RunningTimer? =
         client.get("${config.url}/api/timer") {
             bearerAuth(config.token)
             expectSuccess = true
-        }.body<TimerResponse>().running?.log
+        }.body<TimerResponse>().running
 
     // the server stops any other running timer first
-    suspend fun startTimer(config: ServerConfig, taskId: String): WorkLog? =
+    suspend fun startTimer(config: ServerConfig, taskId: String): RunningTimer? =
         client.post("${config.url}/api/timer/start") {
             bearerAuth(config.token)
             expectSuccess = true
             contentType(ContentType.Application.Json)
             setBody(TimerStart(taskId))
-        }.body<TimerResponse>().running?.log
+        }.body<TimerResponse>().running
+
+    // work logs since [from] (YYYY-MM-DD), newest day first. throws on failure.
+    suspend fun workLogs(config: ServerConfig, from: String): List<WorkLog> =
+        client.get("${config.url}/api/work-logs") {
+            bearerAuth(config.token)
+            expectSuccess = true
+            url.parameters.append("from", from)
+        }.body()
 
     suspend fun stopTimer(config: ServerConfig) {
         client.post("${config.url}/api/timer/stop") {

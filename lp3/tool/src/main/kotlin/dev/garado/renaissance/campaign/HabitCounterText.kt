@@ -2,6 +2,7 @@ package dev.garado.renaissance.campaign
 
 import dev.garado.renaissance.api.Counter
 import dev.garado.renaissance.api.Habit
+import dev.garado.renaissance.dates.formatMinutes
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -23,18 +24,11 @@ private fun periodText(c: Counter): String? = when (c.period) {
 
 // 7, 2.5, or 1h 20m for time counters (minutes)
 private fun value(c: Counter, n: Double): String =
-    if (c.measure == "time") duration(n.roundToInt()) else num(n)
+    if (c.measure == "time") formatMinutes(n.roundToInt()) else num(n)
 
 private fun num(n: Double): String {
     val r = (n * 100).roundToLong() / 100.0
     return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
-}
-
-private fun duration(minutes: Int): String {
-    if (minutes <= 0) return "0m"
-    val h = minutes / 60
-    val m = minutes % 60
-    return listOfNotNull(if (h > 0) "${h}h" else null, if (m > 0) "${m}m" else null).joinToString(" ")
 }
 
 fun habitParts(h: Habit, today: LocalDate): List<String> {

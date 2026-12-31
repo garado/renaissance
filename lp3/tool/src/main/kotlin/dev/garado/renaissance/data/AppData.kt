@@ -5,7 +5,9 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.Task
+import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,9 +44,9 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
     private val _lists = MutableStateFlow<Loaded<AppLists>>(Loaded.Idle)
     val lists: StateFlow<Loaded<AppLists>> = _lists.asStateFlow()
 
-    // the running timer's log, loaded with the lists
-    private val _running = MutableStateFlow<WorkLog?>(null)
-    val running: StateFlow<WorkLog?> = _running.asStateFlow()
+    // the running timer, loaded with the lists
+    private val _running = MutableStateFlow<RunningTimer?>(null)
+    val running: StateFlow<RunningTimer?> = _running.asStateFlow()
 
     private var config: ServerConfig? = null
     private var job: Job? = null
@@ -92,15 +94,30 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
 
     // starts a work log on this task (stopping any other timer), or stops it if it's this task's. throws on failure.
     suspend fun toggleWorkLog(taskId: String) {
-        val config = config ?: error("not connected")
-        if (_running.value?.taskId == taskId) {
-            api.stopTimer(config)
-            _running.value = null
-        } else {
-            _running.value = api.startTimer(config, taskId)
+        if (_running.value?.log?.taskId == taskId) {
+            stopWorkLog()
+            return
         }
+        val config = config ?: error("not connected")
+        _running.value = api.startTimer(config, taskId)
+        refresh()
+    }
+
+    // stops whatever timer is running. throws on failure.
+    suspend fun stopWorkLog() {
+        val config = config ?: error("not connected")
+        api.stopTimer(config)
+        _running.value = null
         // a stopped log adds minutes to the campaign's time counters
         refresh()
+    }
+
+    // timed logs from the last [days] days, newest first. throws on failure.
+    suspend fun recentTimedLogs(today: LocalDate, days: Long = 30): List<WorkLog> {
+        val config = config ?: error("not connected")
+        return api.workLogs(config, today.minusDays(days).toString())
+            .filter { it.startedAt != null }
+            .sortedByDescending { it.startedAt }
     }
 
     // shows the change at once, then refreshes: the server may have made a repeat's next copy
