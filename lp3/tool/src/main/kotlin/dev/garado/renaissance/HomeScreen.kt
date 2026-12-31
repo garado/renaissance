@@ -27,6 +27,7 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.browse.FrontCampaignsScreen
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
+import dev.garado.renaissance.settings.SettingsScreen
 import dev.garado.renaissance.today.TodayScreen
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
@@ -125,8 +126,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     val browseSettings by lazy { BrowseSettingsStore(lightContext.dataStore) }
 
-    fun scan() {
-        navigateTo(screenFactory = { ScanScreen(it) }) { result -> viewModel.paired(result) }
+    fun openSettings() {
+        navigateTo(screenFactory = { SettingsScreen(it, viewModel) })
     }
 
     fun openBrowseSettings() {
@@ -167,7 +168,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                 LightTopBar(
                     center = LightTopBarCenter.Text(title),
                     rightButton = tab.menu?.let { menu ->
-                        LightBarButton.LightIcon(icon = LightIcons.ELLIPSES, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
+                        LightBarButton.LightIcon(icon = tab.menuIcon, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
                     },
                 )
 

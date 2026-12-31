@@ -17,10 +17,10 @@ enum class Tab(
     val icon: TabIcon,
     val content: @Composable (HomeScreen) -> Unit,
     val menu: ((HomeScreen) -> Unit)? = null,
+    val menuIcon: LightIconConfiguration = LightIcons.ELLIPSES,
 ) {
-    HOME("Home", TabIcon.Drawable(R.drawable.ic_home), { HomeTab(it) }),
+    HOME("Home", TabIcon.Drawable(R.drawable.ic_home), { HomeTab(it) }, menu = { it.openSettings() }, menuIcon = LightIcons.SETTINGS),
     BROWSE("Browse", TabIcon.Sdk(LightIcons.LIST), { BrowseTab(it) }, menu = { it.openBrowseSettings() }),
     CAMPAIGNS("Campaigns", TabIcon.Sdk(LightIcons.LARGE_LIST), { CampaignsTab() }),
     SCHEDULE("Schedule", TabIcon.Sdk(LightIcons.ALARM), { ScheduleTab() }),
-    SETTINGS("Settings", TabIcon.Sdk(LightIcons.SETTINGS), { SettingsTab(it) }),
 }
