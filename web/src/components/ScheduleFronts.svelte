@@ -2,6 +2,7 @@
   import BlockedMark from './BlockedMark.svelte'
   import type { components } from '../lib/api-types'
   import { addDays, formatDuration, localDateOf } from '../lib/dates'
+  import { isoWeekOf } from '../lib/fuzzy'
   import { pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
   import WorkLogModal from './WorkLogModal.svelte'
 
@@ -85,15 +86,19 @@
       .toLocaleDateString('en-GB', { day: 'numeric', month: withMonth ? 'short' : undefined, timeZone: 'UTC' })
       .toLowerCase()
 
-  function weekName(monday: string): string {
+  const weekRange = (monday: string) => `${short(monday, false)}–${short(addDays(monday, 6), false)}`
+
+  function weekTag(monday: string): string {
     const current = weekOf(scheduleState.today)
-    if (monday === current) return 'this week'
-    if (monday === addDays(current, -7)) return 'last week'
-    const sunday = addDays(monday, 6)
-    const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7)
-    const [m, d] = short(monday).split(' ').reverse()
-    return sameMonth ? `${m} ${d}–${short(sunday, false)}` : `${m} ${d}–${short(sunday).split(' ').reverse().join(' ')}`
+    if (monday === current) return 'This week'
+    if (monday === addDays(current, -7)) return 'Last week'
+    return `W${isoWeekOf(monday).week}`
   }
+
+  // month name above the first week of each month (weeks run newest first)
+  const monthOf = (monday: string) =>
+    new Date(`${monday}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+  const monthAbove = (i: number) => (i === 0 || monthOf(weeks[i]) !== monthOf(weeks[i - 1]) ? monthOf(weeks[i]) : null)
 
   const dayName = (date: string) =>
     new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }).toLowerCase()
@@ -117,15 +122,19 @@
   {#each columns as col (col.id)}
     <div class="head front" style:--c={col.color}>
       <span class="name">{col.name}</span>
-      <span class="total">{totals.get(col.id ?? '') ? formatDuration(totals.get(col.id ?? '')!) : '—'}</span>
+      <span class="total">{totals.get(col.id ?? '') ? formatDuration(totals.get(col.id ?? '')!) : ''}</span>
     </div>
   {/each}
 
-  {#each weeks as week (week)}
-    <div class={['week', { current: week === weekOf(scheduleState.today) }]}>{weekName(week)}</div>
+  {#each weeks as week, i (week)}
+    {#if monthAbove(i)}<div class="month">{monthAbove(i)}</div>{/if}
+    <div class={['week', { current: week === weekOf(scheduleState.today) }]}>
+      <span class="range">{weekRange(week)}</span>
+      <span class="tag">{weekTag(week)}</span>
+    </div>
     {#each columns as col (col.id)}
       {#if cells.get(key(week, col.id))}
-        <div class="cell">
+        <div class={['cell', { current: week === weekOf(scheduleState.today) }]}>
         <button class="summary" style:--c={col.color} onclick={() => toggle(key(week, col.id))}>
           <span class="time">
             <span class="bar" style:width="{(100 * cells.get(key(week, col.id))!.minutes) / most}%"></span>
@@ -159,7 +168,7 @@
         {/if}
         </div>
       {:else}
-        <div class="cell empty">—</div>
+        <div class={['cell', 'empty', { current: week === weekOf(scheduleState.today) }]}></div>
       {/if}
     {/each}
   {/each}
@@ -176,7 +185,7 @@
 <style>
   .grid {
     display: grid;
-    grid-template-columns: 6.5rem repeat(var(--cols), minmax(0, 1fr));
+    grid-template-columns: 7.5rem repeat(var(--cols), minmax(0, 1fr));
     column-gap: 1rem;
   }
 
@@ -186,7 +195,7 @@
     z-index: 2;
     background: var(--bg);
     padding: 0.3rem 0 0.4rem;
-    border-bottom: 1px solid var(--border-strong);
+    box-shadow: 0.5rem 0 0 var(--bg), -0.5rem 0 0 var(--bg);
   }
   .front {
     display: flex;
@@ -200,18 +209,29 @@
 
   .week {
     grid-column: 1;
-    font-size: 0.8rem;
-    color: var(--muted);
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
     padding: 0.6rem 0;
     white-space: nowrap;
-    border-bottom: 1px solid var(--border);
   }
-  .week.current { color: var(--fg); }
+  .range { font-variant-numeric: tabular-nums; }
+  .tag { font-size: 0.75rem; color: var(--muted); }
+  .week.current .range { font-weight: 700; }
+  .week.current .tag { color: var(--fg); }
+  .month { grid-column: 1 / -1; padding: 0.3rem 0 0; font-weight: 700; border-top: 1px solid var(--border); }
+  .head + .month { border-top: none; }
+
+  /* this week's row tinted like today in the timeline; opaque so the gap-filling shadows can overlap */
+  .current {
+    --tint: color-mix(in srgb, var(--accent) 14%, var(--bg));
+    background: var(--tint);
+    box-shadow: 0.5rem 0 0 var(--tint), -0.5rem 0 0 var(--tint);
+  }
 
   .cell {
     padding: 0.6rem 0;
     min-width: 0;
-    border-bottom: 1px solid var(--border);
   }
   .cell.empty { color: var(--muted); }
   .summary {

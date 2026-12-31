@@ -1,15 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { addDays, clockTime, localDateOf } from '../lib/dates'
+  import { addDays, localDateOf } from '../lib/dates'
   import { loadAtEdges } from '../lib/edge-scroll'
   import { futureEntries, pastEntries, scheduleState, type Entry } from '../lib/schedule.svelte'
   import ScheduleItem from './ScheduleItem.svelte'
   import { jumpRows, usePageKeys } from '../lib/page-keys.svelte'
   import { glide } from '../lib/scroll-anim'
 
-  type Row =
-    | { type: 'day'; key: string; date: string; part: 'past' | 'future' | 'all'; items: Entry[]; label: string; month: string | null }
-    | { type: 'now'; key: string }
+  type Row = { key: string; date: string; items: Entry[]; num: string; wd: string; month: string | null }
 
   let scroller = $state<HTMLElement>()
 
@@ -20,28 +18,19 @@
     const future = futureEntries(items, today)
     const out: Row[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {
-      const base = { type: 'day' as const, date, label: dayLabel(date), month: monthLabel(date) }
-      if (date === today) {
-        out.push({ ...base, key: `${date}:past`, part: 'past', items: past.get(date) ?? [] })
-        out.push({ type: 'now', key: 'now' })
-        const later = future.get(date) ?? []
-        if (later.length > 0) out.push({ ...base, key: `${date}:future`, part: 'future', items: later, month: null })
-      } else {
-        const list = date < today ? past.get(date) : future.get(date)
-        out.push({ ...base, key: date, part: 'all', items: list ?? [] })
-      }
+      // today: what's done, then what's still to come
+      const list = date < today ? past.get(date) : date > today ? future.get(date) : [...(past.get(date) ?? []), ...(future.get(date) ?? [])]
+      out.push({ key: date, date, num: String(Number(date.slice(8))), wd: weekday(date), month: monthLabel(date), items: list ?? [] })
     }
     return out
   })
 
-  function dayLabel(date: string): string {
-    const d = new Date(`${date}T00:00:00Z`)
-    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).toLowerCase()
-  }
+  const weekday = (date: string) =>
+    new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })
 
   function monthLabel(date: string): string | null {
     if (!date.endsWith('-01') && date !== scheduleState.from) return null
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
   }
 
   let centred = false
@@ -69,21 +58,22 @@
 
 <div class="timeline" bind:this={scroller} onscroll={() => scroller && loadAtEdges(scroller, 'y')}>
   {#each rows as row (row.key)}
-    {#if row.type === 'now'}
-      <div class="now" data-now>now <span class="muted">{scheduleState.now ? clockTime(scheduleState.now) : ''}</span></div>
-    {:else}
-      {#if row.month}<div class="month label">{row.month}</div>{/if}
-      <section data-jump data-today={row.date === scheduleState.today && row.part !== 'future' ? '' : undefined} class={['day', { empty: row.items.length === 0, future: row.date > scheduleState.today || row.part === 'future' }]}>
-        <span class={['date', { today: row.date === scheduleState.today && row.part !== 'future' }]}>
-          {#if row.part === 'future'}later today{:else if row.date === scheduleState.today}today{:else}{row.label}{/if}
-        </span>
-        <div class="items">
-          {#each row.items as entry (entry.key)}
-            <ScheduleItem {entry} />
-          {/each}
-        </div>
-      </section>
-    {/if}
+    {#if row.month}<div class="month">{row.month}</div>{/if}
+    <section
+      data-jump
+      data-today={row.date === scheduleState.today ? '' : undefined}
+      class={['day', { empty: row.items.length === 0, today: row.date === scheduleState.today, future: row.date > scheduleState.today }]}
+    >
+      <span class="date">
+        <span class="num">{row.num}</span>
+        <span class="wd">{row.date === scheduleState.today ? 'Today' : row.wd}</span>
+      </span>
+      <div class="items">
+        {#each row.items as entry (entry.key)}
+          <ScheduleItem {entry} />
+        {/each}
+      </div>
+    </section>
   {/each}
 </div>
 
@@ -95,32 +85,30 @@
     scrollbar-color: var(--border-strong) transparent;
   }
 
-  .month { padding: 1.2rem 0 0.3rem; }
+  .month { padding: 1.2rem 0 0.3rem; font-weight: 700; }
 
   .day {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr);
     gap: 1rem;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--border);
+    padding: 0.5rem 0.4rem;
   }
-  .day.empty { padding: 0.05rem 0; }
-  .empty .date { color: var(--muted); font-size: 0.8rem; }
-  .date.today { text-decoration: underline; text-underline-offset: 0.25em; }
-  .future .date { color: var(--muted); }
+  .day:not(.empty, .future) { border-top: 1px solid var(--border); }
+  .day.empty { padding-block: 0.05rem; }
+  .day.today { padding-block: 0.5rem; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .date { display: flex; align-items: baseline; gap: 0.5rem; }
+  .num { width: 1.4rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .wd { font-size: 0.75rem; color: var(--muted); }
+  .today .num { font-weight: 700; }
+  .today .wd { color: var(--fg); }
+  .future .num { color: var(--muted); }
 
+  /* same columns on every day, stretched to the full width */
   .items {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
     gap: 0.5rem 1.5rem;
   }
-  .items > :global(*) { width: 15rem; }
+  .items > :global(*) { min-width: 0; }
   .future .items { opacity: 0.75; }
-
-  .now {
-    border-top: 1px solid var(--fg);
-    margin: 0.5rem 0;
-    padding-top: 0.3rem;
-    font-size: 0.8rem;
-  }
 </style>
