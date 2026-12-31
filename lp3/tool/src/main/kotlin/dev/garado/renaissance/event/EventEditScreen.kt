@@ -1,5 +1,6 @@
 package dev.garado.renaissance.event
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -205,7 +206,7 @@ class EventEditScreen(
                         placeholder = "Add notes",
                     )
                     (error ?: if (confirmingDelete) "Tap delete again to delete" else null)?.let {
-                        LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))
+                        LightText(text = it, variant = LightTextVariant.Detail, lineHeight = TightLineHeight, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))
                     }
                 }
                 LightBottomBar(

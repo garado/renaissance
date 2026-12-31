@@ -1,5 +1,6 @@
 package dev.garado.renaissance.today
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,7 +81,7 @@ fun DayList(
     }
     LazyColumn(modifier = modifier) {
         error?.let { e ->
-            item(key = "error") { LightText(text = e, variant = LightTextVariant.Detail, lighten = true) }
+            item(key = "error") { LightText(text = e, variant = LightTextVariant.Detail, lighten = true, lineHeight = TightLineHeight) }
         }
         itemsIndexed(events, key = { _, e -> "event-${e.id}" }) { i, e ->
             Box(Modifier.padding(top = if (i == 0) 0f.gridUnitsAsDp() else row)) { TodayEventRow(e, day, zone) { onOpenEvent(e) } }

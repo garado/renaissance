@@ -23,6 +23,7 @@ fun MetaLine(progress: String?, parts: List<String>, modifier: Modifier = Modifi
             text = listOfNotNull(progress, *parts.toTypedArray()).joinToString(" · "),
             variant = LightTextVariant.Detail,
             lighten = true,
+            lineHeight = TightLineHeight,
         )
     }
 }

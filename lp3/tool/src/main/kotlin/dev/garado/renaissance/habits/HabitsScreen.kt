@@ -1,5 +1,6 @@
 package dev.garado.renaissance.habits
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +81,7 @@ class HabitsScreen(
                         center = LightTopBarCenter.Text("Habits"),
                     )
                     LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 1f.gridUnitsAsDp())) {
-                        error?.let { e -> item(key = "error") { LightText(text = e, variant = LightTextVariant.Detail, lighten = true) } }
+                        error?.let { e -> item(key = "error") { LightText(text = e, variant = LightTextVariant.Detail, lighten = true, lineHeight = TightLineHeight) } }
                         itemsIndexed(items, key = { _, it -> it.habit.id }) { i, item ->
                             Box(Modifier.padding(top = if (i == 0) 0f.gridUnitsAsDp() else row)) {
                                 TodayRow(

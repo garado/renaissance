@@ -1,5 +1,6 @@
 package dev.garado.renaissance.campaign
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,7 @@ class CampaignTaskDetailsScreen(
                                 item(key = "notes") {
                                     Column(modifier = Modifier.padding(top = row)) {
                                         SectionLabel("Notes")
-                                        LightText(text = notes, variant = LightTextVariant.Copy, modifier = Modifier.padding(top = underLabel))
+                                        LightText(text = notes, variant = LightTextVariant.Copy, lineHeight = TightLineHeight, modifier = Modifier.padding(top = underLabel))
                                     }
                                 }
                             }

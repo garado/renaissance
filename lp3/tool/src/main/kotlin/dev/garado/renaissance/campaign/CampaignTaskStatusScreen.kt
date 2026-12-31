@@ -1,5 +1,6 @@
 package dev.garado.renaissance.campaign
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,7 +92,7 @@ class CampaignTaskStatusScreen(
                             Underlined(label, selected = task?.status == value)
                         }
                     }
-                    error?.let { LightText(text = it, variant = LightTextVariant.Detail, lighten = true) }
+                    error?.let { LightText(text = it, variant = LightTextVariant.Detail, lighten = true, lineHeight = TightLineHeight) }
                 }
             }
         }

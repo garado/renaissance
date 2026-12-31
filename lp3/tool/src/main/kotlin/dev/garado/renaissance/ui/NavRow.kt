@@ -19,7 +19,7 @@ fun NavRow(label: String, parts: List<String> = emptyList(), onClick: (() -> Uni
             .let { if (onClick != null) it.lightClickable(onClick = onClick) else it },
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            LightText(text = label, variant = LightTextVariant.Copy)
+            LightText(text = label, variant = LightTextVariant.Copy, lineHeight = TightLineHeight)
             MetaLine(null, parts)
         }
         Chevron()

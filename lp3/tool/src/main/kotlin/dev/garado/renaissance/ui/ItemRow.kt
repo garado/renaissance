@@ -10,7 +10,7 @@ import com.thelightphone.sdk.ui.LightTextVariant
 @Composable
 fun ItemRow(title: String, parts: List<String>, progress: String? = null) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        LightText(text = title, variant = LightTextVariant.Copy)
+        LightText(text = title, variant = LightTextVariant.Copy, lineHeight = TightLineHeight)
         MetaLine(progress, parts)
     }
 }

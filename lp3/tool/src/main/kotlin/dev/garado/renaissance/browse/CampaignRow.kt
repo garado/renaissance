@@ -1,5 +1,6 @@
 package dev.garado.renaissance.browse
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ fun CampaignRow(campaign: Campaign, meta: CampaignMeta, onClick: () -> Unit) {
             LightText(
                 text = campaign.name,
                 variant = LightTextVariant.Copy,
+                lineHeight = TightLineHeight,
                 lighten = campaign.dormant,
                 modifier = Modifier.weight(1f, fill = false),
             )

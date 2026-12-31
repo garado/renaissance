@@ -1,5 +1,6 @@
 package dev.garado.renaissance.event
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ class EventNotesScreen(
                         LightText(
                             text = notes,
                             variant = LightTextVariant.Copy,
+                            lineHeight = TightLineHeight,
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState())

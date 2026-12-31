@@ -1,5 +1,6 @@
 package dev.garado.renaissance.worklog
 
+import dev.garado.renaissance.ui.TightLineHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -153,7 +154,7 @@ class NewLogScreen(
                         modifier = gap,
                     )
                     error?.let {
-                        LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))
+                        LightText(text = it, variant = LightTextVariant.Detail, lineHeight = TightLineHeight, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))
                     }
                 }
                 LightBottomBar(
