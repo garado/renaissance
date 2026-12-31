@@ -180,7 +180,7 @@
   .d { display: flex; flex-direction: column; align-items: center; font-size: 0.65rem; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
   /* darker where events stack, up to 3 */
   .d.spanned {
-    --band: color-mix(in srgb, var(--accent) calc(var(--n) * 18%), transparent);
+    --band: color-mix(in srgb, var(--accent) calc(var(--n) * var(--tint-step)), transparent);
     background: var(--band);
     /* 1px past the cell top and bottom, without moving the layout */
     box-shadow: 0 -1px 0 var(--band), 0 1px 0 var(--band);

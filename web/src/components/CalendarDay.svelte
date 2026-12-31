@@ -332,7 +332,7 @@
   .ev.item.done, .bar.item.done { color: var(--muted); text-decoration: line-through; }
   .bar { margin: 0 0.6rem; align-items: center; }
   .bar.allday { background: var(--bg-raised); }
-  .bar.item { background: color-mix(in srgb, var(--c) 22%, transparent); border-left: 2px solid var(--c); }
+  .bar.item { background: color-mix(in srgb, var(--c) var(--bar-tint), transparent); border-left: 2px solid var(--c); }
   .bar:hover { filter: brightness(1.15); }
   /* while dragging, bars let the drop through to the column under them */
   .scroller.dragging .bar { pointer-events: none; }

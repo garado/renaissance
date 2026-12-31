@@ -344,7 +344,7 @@
     padding: 0 0.3rem;
   }
   .bar.allday { background: var(--bg-raised); }
-  .bar.item { background: color-mix(in srgb, var(--c) 22%, transparent); border-left: 2px solid var(--c); }
+  .bar.item { background: color-mix(in srgb, var(--c) var(--bar-tint), transparent); border-left: 2px solid var(--c); }
   .bar.item.done { color: var(--muted); text-decoration: line-through; }
   .bar:hover { filter: brightness(1.15); }
   /* while dragging, bars let the drop through to the day under them */
