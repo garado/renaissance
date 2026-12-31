@@ -15,7 +15,7 @@ fun HomeTab(screen: HomeScreen) {
 
     when (view) {
         HomeView.CAMPAIGNS -> CampaignsList(lists, screen::openCampaign)
-        HomeView.FRONTS -> FrontsList(lists)
+        HomeView.FRONTS -> FrontsList(lists, screen::openFront)
         null -> {}
     }
 }
