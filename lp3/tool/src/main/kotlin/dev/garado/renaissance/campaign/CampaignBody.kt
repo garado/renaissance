@@ -20,7 +20,7 @@ import java.time.LocalDate
 // counters, habits, then tasks. the labels show only when there's more than tasks.
 // a campaign with none of them is handled by the screen (EmptyNote).
 @Composable
-fun CampaignBody(campaign: Campaign, tasks: List<Task>, today: LocalDate) {
+fun CampaignBody(campaign: Campaign, tasks: List<Task>, today: LocalDate, onOpenTask: (Task) -> Unit) {
     val labelled = campaign.counters.isNotEmpty() || campaign.habits.isNotEmpty()
     val row = 1f.gridUnitsAsDp()
     val underLabel = 0.25f.gridUnitsAsDp()
@@ -47,7 +47,7 @@ fun CampaignBody(campaign: Campaign, tasks: List<Task>, today: LocalDate) {
         if (tasks.isEmpty()) {
             item(key = "no-tasks") { Box(Modifier.padding(top = underLabel)) { Note("No tasks") } }
         } else {
-            rows(tasks, { "task-${it.id}" }) { TaskRow(it, taskMeta(it, today)) }
+            rows(tasks, { "task-${it.id}" }) { TaskRow(it, taskMeta(it, today)) { onOpenTask(it) } }
         }
     }
 }

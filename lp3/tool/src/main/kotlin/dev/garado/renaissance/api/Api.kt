@@ -8,9 +8,29 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+@Serializable
+private data class TaskStatusPatch(val status: String, val version: Int)
+
+// error responses: { error: { code, message, details } }; a 409 has details.current
+@Serializable
+private data class ErrorBody(val error: ErrorInfo)
+
+@Serializable
+private data class ErrorInfo(val code: String = "", val details: ErrorDetails? = null)
+
+@Serializable
+private data class ErrorDetails(val current: Task? = null)
 
 enum class ConnectionStatus(val label: String) {
     UNPAIRED("Not connected"),
@@ -55,6 +75,46 @@ class Api {
             bearerAuth(config.token)
             expectSuccess = true
         }.body()
+
+    // the running timer's log, or null. throws on failure.
+    suspend fun timer(config: ServerConfig): WorkLog? =
+        client.get("${config.url}/api/timer") {
+            bearerAuth(config.token)
+            expectSuccess = true
+        }.body<TimerResponse>().running?.log
+
+    // the server stops any other running timer first
+    suspend fun startTimer(config: ServerConfig, taskId: String): WorkLog? =
+        client.post("${config.url}/api/timer/start") {
+            bearerAuth(config.token)
+            expectSuccess = true
+            contentType(ContentType.Application.Json)
+            setBody(TimerStart(taskId))
+        }.body<TimerResponse>().running?.log
+
+    suspend fun stopTimer(config: ServerConfig) {
+        client.post("${config.url}/api/timer/stop") {
+            bearerAuth(config.token)
+            expectSuccess = true
+        }
+    }
+
+    // PATCH /tasks/{id} with the task's version. if someone else changed it first (409),
+    // retries once on top of the current version the server sends back. throws on failure.
+    suspend fun setTaskStatus(config: ServerConfig, task: Task, status: String): Task {
+        suspend fun send(version: Int) = client.patch("${config.url}/api/tasks/${task.id}") {
+            bearerAuth(config.token)
+            contentType(ContentType.Application.Json)
+            setBody(TaskStatusPatch(status, version))
+        }
+        val res = send(task.version)
+        if (res.status == HttpStatusCode.Conflict) {
+            val current = res.body<ErrorBody>().error.details?.current ?: error("conflict")
+            return send(current.version).also { check(it.status.isSuccess()) { "HTTP ${it.status.value}" } }.body()
+        }
+        check(res.status.isSuccess()) { "HTTP ${res.status.value}" }
+        return res.body()
+    }
 
     fun close() = client.close()
 }
