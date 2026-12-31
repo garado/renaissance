@@ -20,6 +20,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.dates.formatElapsed
+import dev.garado.renaissance.ui.TightLineHeight
 import kotlinx.coroutines.delay
 import java.time.Instant
 
@@ -47,6 +48,7 @@ fun CurrentWorkLog(running: RunningTimer?, onOpen: () -> Unit, onStop: () -> Uni
             LightText(
                 text = text,
                 variant = LightTextVariant.Copy,
+                lineHeight = TightLineHeight,
                 modifier = Modifier.weight(1f).lightClickable(onClick = onOpen),
             )
             if (running != null) {

@@ -17,6 +17,7 @@ fun InfoField(label: String, value: String, modifier: Modifier = Modifier, onCli
         LightText(
             text = value,
             variant = LightTextVariant.Copy,
+            lineHeight = TightLineHeight,
             modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
         )
     }

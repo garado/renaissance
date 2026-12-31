@@ -47,6 +47,7 @@ fun HomeTab(screen: HomeScreen) {
     }
     val habits = remember(lists) { lists?.let { habitSummary(habitItems(it.campaigns, today)) } ?: "-" }
     val row = 1f.gridUnitsAsDp()
+    val section = 1.5f.gridUnitsAsDp()
     val underLabel = 0.25f.gridUnitsAsDp()
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -65,7 +66,7 @@ fun HomeTab(screen: HomeScreen) {
             },
         )
 
-        Box(Modifier.padding(top = row)) { SectionLabel("Events today") }
+        Box(Modifier.padding(top = section)) { SectionLabel("Events today") }
         if (events.isEmpty()) {
             LightText(text = "None", variant = LightTextVariant.Copy, modifier = Modifier.padding(top = underLabel))
         }
@@ -75,7 +76,7 @@ fun HomeTab(screen: HomeScreen) {
             }
         }
 
-        InfoField("Tasks today", tasks, Modifier.padding(top = row), onClick = { screen.openToday() })
-        InfoField("Habits", habits, Modifier.padding(top = row), onClick = { screen.openHabits() })
+        InfoField("Tasks today", tasks, Modifier.padding(top = section), onClick = { screen.openToday() })
+        InfoField("Habits", habits, Modifier.padding(top = section), onClick = { screen.openHabits() })
     }
 }
