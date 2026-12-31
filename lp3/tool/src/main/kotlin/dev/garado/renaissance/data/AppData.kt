@@ -132,6 +132,12 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         refresh()
     }
 
+    // empty when there's no calendar
+    suspend fun eventsBetween(from: LocalDate, to: LocalDate): List<CalendarEvent> {
+        val config = config ?: return emptyList()
+        return orEmpty { api.calendarEvents(config, from.toString(), to.toString()) }
+    }
+
     suspend fun recentTimedLogs(today: LocalDate, days: Long = 30): List<WorkLog> {
         val config = config ?: error("not connected")
         return api.workLogs(config, today.minusDays(days).toString())

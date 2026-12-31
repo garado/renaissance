@@ -150,7 +150,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
     }
 
     fun openSchedule() {
-        navigateTo(screenFactory = { ScheduleScreen(it) })
+        navigateTo(screenFactory = { ScheduleScreen(it, viewModel.data) })
     }
 
     fun openWorkLogs() {

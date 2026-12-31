@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,16 +24,32 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.garado.renaissance.api.CalendarEvent
+import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.Loaded
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
-class ScheduleScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Unit>(sealedActivity) {
+class ScheduleScreen(
+    sealedActivity: SealedLightActivity,
+    private val data: AppData,
+) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
+        val loaded by data.lists.collectAsState()
         val today = remember { LocalDate.now() }
+        val zone = remember { ZoneId.systemDefault() }
         var month by remember { mutableStateOf(YearMonth.from(today)) }
+        var events by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
+
+        LaunchedEffect(month) {
+            events = data.eventsBetween(month.atDay(1), month.atEndOfMonth())
+        }
+        val lists = (loaded as? Loaded.Ok)?.value
+        val marks = remember(lists, events) { dayMarks(lists, events, zone) }
 
         LightTheme(colors = themeColors) {
             Column(
@@ -46,7 +63,7 @@ class ScheduleScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Un
                     rightButton = LightBarButton.LightIcon(icon = LightIcons.ARROW_RIGHT, contentDescription = "Next month", onClick = { month = month.plusMonths(1) }),
                 )
                 Box(modifier = Modifier.weight(1f).padding(start = 1f.gridUnitsAsDp(), end = 1f.gridUnitsAsDp(), top = 1.5f.gridUnitsAsDp())) {
-                    MonthGrid(month, today)
+                    MonthGrid(month, today, marks)
                 }
                 LightBottomBar(
                     items = listOf(

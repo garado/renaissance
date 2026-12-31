@@ -6,6 +6,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+// GET /calendar-events: { configured, events }
+@Serializable
+internal data class CalendarEvents(val configured: Boolean = false, val events: List<CalendarEvent> = emptyList())
+
 @Serializable
 data class CalendarEvent(
     val id: String,

@@ -99,7 +99,7 @@ class Api {
             expectSuccess = true
             url.parameters.append("from", from)
             url.parameters.append("to", to)
-        }.body()
+        }.body<CalendarEvents>().events
 
     suspend fun stopTimer(config: ServerConfig) {
         client.post("${config.url}/api/timer/stop") {
