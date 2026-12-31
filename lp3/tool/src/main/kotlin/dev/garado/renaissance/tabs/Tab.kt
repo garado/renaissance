@@ -9,8 +9,10 @@ enum class Tab(
     val label: String,
     val icon: LightIconConfiguration,
     val content: @Composable (HomeScreen) -> Unit,
+    // shown as ... in the top right when set
+    val menu: ((HomeScreen) -> Unit)? = null,
 ) {
-    HOME("Home", LightIcons.LIST, { HomeTab() }),
+    HOME("Home", LightIcons.LIST, { HomeTab(it) }, menu = { it.openHomeSettings() }),
     CAMPAIGNS("Campaigns", LightIcons.LARGE_LIST, { CampaignsTab() }),
     SCHEDULE("Schedule", LightIcons.ALARM, { ScheduleTab() }),
     SETTINGS("Settings", LightIcons.SETTINGS, { SettingsTab(it) }),

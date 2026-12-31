@@ -15,6 +15,7 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -25,6 +26,9 @@ import dev.garado.renaissance.api.Api
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
+import dev.garado.renaissance.home.HomeData
+import dev.garado.renaissance.home.HomeSettingsScreen
+import dev.garado.renaissance.home.HomeSettingsStore
 import dev.garado.renaissance.tabs.Tab
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -48,6 +52,8 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
 
     private val _pairError = MutableStateFlow<String?>(null)
     val pairError: StateFlow<String?> = _pairError.asStateFlow()
+
+    val home = HomeData(api, viewModelScope)
 
     // only the latest check may write the status
     private var checkJob: Job? = null
@@ -80,6 +86,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
 
     private fun check(config: ServerConfig?) {
         checkJob?.cancel()
+        home.clear()
         if (config == null) {
             _status.value = ConnectionStatus.UNPAIRED
             return
@@ -89,6 +96,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
             val result = api.check(config)
             ensureActive()
             _status.value = result
+            if (result == ConnectionStatus.CONNECTED) home.load(config)
         }
     }
 
@@ -107,8 +115,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     override fun createViewModel() = HomeScreenViewModel(ServerStore(lightContext.dataStore))
 
+    val homeSettings by lazy { HomeSettingsStore(lightContext.dataStore) }
+
     fun scan() {
         navigateTo(screenFactory = { ScanScreen(it) }) { result -> viewModel.paired(result) }
+    }
+
+    fun openHomeSettings() {
+        navigateTo(screenFactory = { HomeSettingsScreen(it, homeSettings) })
     }
 
     @Composable
@@ -122,7 +136,12 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text(tab.label))
+                LightTopBar(
+                    center = LightTopBarCenter.Text(tab.label),
+                    rightButton = tab.menu?.let { menu ->
+                        LightBarButton.LightIcon(icon = LightIcons.ELLIPSES, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
+                    },
+                )
 
                 Column(
                     modifier = Modifier
