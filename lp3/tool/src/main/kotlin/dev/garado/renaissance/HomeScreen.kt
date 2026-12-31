@@ -23,6 +23,9 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.api.Api
+import dev.garado.renaissance.api.Campaign
+import dev.garado.renaissance.api.Task
+import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
@@ -123,6 +126,10 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     fun openHomeSettings() {
         navigateTo(screenFactory = { HomeSettingsScreen(it, homeSettings) })
+    }
+
+    fun openCampaign(campaign: Campaign, tasks: List<Task>) {
+        navigateTo(screenFactory = { CampaignDetailsScreen(it, campaign, tasks) })
     }
 
     @Composable

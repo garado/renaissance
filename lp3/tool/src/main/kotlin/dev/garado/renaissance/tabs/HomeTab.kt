@@ -14,7 +14,7 @@ fun HomeTab(screen: HomeScreen) {
     val lists by screen.viewModel.home.lists.collectAsState()
 
     when (view) {
-        HomeView.CAMPAIGNS -> CampaignsList(lists)
+        HomeView.CAMPAIGNS -> CampaignsList(lists, screen::openCampaign)
         HomeView.FRONTS -> FrontsList(lists)
         null -> {}
     }

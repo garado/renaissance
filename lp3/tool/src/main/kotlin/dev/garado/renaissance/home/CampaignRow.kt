@@ -11,18 +11,19 @@ import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
 import dev.garado.renaissance.R
 import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.ui.InlineIcon
+import dev.garado.renaissance.ui.MetaLine
 
 // name (+ blocked / dormant marks), then a smaller line: progress · dates
 @Composable
-fun CampaignRow(campaign: Campaign, meta: CampaignMeta) {
+fun CampaignRow(campaign: Campaign, meta: CampaignMeta, onClick: () -> Unit) {
     val copy = LightThemeTokens.typography.copy
-    val detail = LightThemeTokens.typography.detail
     val gap = 0.25f.gridUnitsAsDp()
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().lightClickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LightText(
                 text = campaign.name,
@@ -37,17 +38,6 @@ fun CampaignRow(campaign: Campaign, meta: CampaignMeta) {
                 InlineIcon(R.drawable.ic_dormant, copy, Modifier.padding(start = gap), lighten = true, contentDescription = "Dormant")
             }
         }
-        if (!meta.isEmpty) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = gap)) {
-                if (meta.progress != null) {
-                    InlineIcon(R.drawable.ic_progress, detail, Modifier.padding(end = gap), scale = 0.9f, lighten = true)
-                }
-                LightText(
-                    text = listOfNotNull(meta.progress, *meta.parts.toTypedArray()).joinToString(" · "),
-                    variant = LightTextVariant.Detail,
-                    lighten = true,
-                )
-            }
-        }
+        MetaLine(meta.progress, meta.parts)
     }
 }

@@ -6,12 +6,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.garado.renaissance.api.Campaign
+import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.ui.Note
 import java.time.LocalDate
 
-// home tab, campaigns view: every live campaign, no navigation yet
+// home tab, campaigns view: every live campaign; tapping one opens it
 @Composable
-fun CampaignsList(data: Loaded<HomeLists>) {
+fun CampaignsList(data: Loaded<HomeLists>, onOpen: (Campaign, List<Task>) -> Unit) {
     when (data) {
         Loaded.Idle -> Note("Not connected")
         Loaded.Loading -> Note("Loading")
@@ -24,7 +26,7 @@ fun CampaignsList(data: Loaded<HomeLists>) {
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
                     items(lists.campaigns, key = { it.id }) { c ->
-                        CampaignRow(c, campaignMeta(c, lists.tasks, today))
+                        CampaignRow(c, campaignMeta(c, lists.tasks, today)) { onOpen(c, lists.tasks) }
                     }
                 }
             }
