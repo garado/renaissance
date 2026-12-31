@@ -389,6 +389,7 @@
   .ev:hover { color: var(--muted); }
   .ev .t { color: var(--muted); margin-right: 0.3rem; font-variant-numeric: tabular-nums; }
   .ev.item { border-left: 2px solid var(--c); padding-left: 0.3rem; display: flex; }
+  .ev.item :global(.blocked) { align-self: center; }
   /* the title shortens first so "due" stays visible */
   .ev.item .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .ev .t.after { flex: none; margin: 0 0 0 auto; padding-left: 0.3rem; }

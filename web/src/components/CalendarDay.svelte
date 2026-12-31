@@ -328,6 +328,7 @@
   .ev.allday { background: var(--bg-raised); }
   .scroller :global(.ev-icon) { flex: none; align-self: center; color: var(--muted); }
   .ev.item { border-left: 2px solid var(--c); flex-wrap: wrap; row-gap: 0; }
+  .ev.item :global(.blocked) { align-self: center; }
   .camp { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; color: var(--muted); }
   .ev.item.done, .bar.item.done { color: var(--muted); text-decoration: line-through; }
   .bar { margin: 0 0.6rem; align-items: center; }
