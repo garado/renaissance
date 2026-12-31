@@ -18,7 +18,6 @@
     const future = futureEntries(items, today)
     const out: Row[] = []
     for (let date = from; date <= to; date = addDays(date, 1)) {
-      // today: what's done, then what's still to come
       const list = date < today ? past.get(date) : date > today ? future.get(date) : [...(past.get(date) ?? []), ...(future.get(date) ?? [])]
       out.push({ key: date, date, num: String(Number(date.slice(8))), wd: weekday(date), month: monthLabel(date), items: list ?? [] })
     }
@@ -103,7 +102,6 @@
   .today .wd { color: var(--fg); }
   .future .num { color: var(--muted); }
 
-  /* same columns on every day, stretched to the full width */
   .items {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));

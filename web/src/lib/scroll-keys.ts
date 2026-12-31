@@ -1,8 +1,5 @@
 import { glide } from './scroll-anim'
 
-// gg / G: jump the scroll box under the pointer to its top or bottom;
-// with none under the pointer, every scroll box in the open window (or page)
-
 let pointer: { x: number; y: number } | null = null
 window.addEventListener('pointermove', (e) => (pointer = { x: e.clientX, y: e.clientY }), { passive: true })
 

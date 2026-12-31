@@ -149,7 +149,6 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
-  /* scrolls up/down with no scrollbar; the outer box scrolls sideways */
   .track {
     height: 100%;
     width: max-content;

@@ -59,8 +59,6 @@
         loading = false
       }
     })()
-    // fetch calendar events from one year ago to one year from now.
-    // this runs separately from the fetch above, so the other results show even if the calendar server is slow
 
     const now = today()
     void call(api.GET('/calendar-events', { params: { query: { from: addDays(now, -365), to: addDays(now, 365) } } }))
@@ -70,7 +68,6 @@
 
   const dayOf = (e: CalendarEvent) => (e.all_day ? e.start : localDateOf(e.start))
 
-  // show each repeating event once: its next occurrence, or its most recent if none are upcoming
   function oneEach(list: CalendarEvent[], now: string): CalendarEvent[] {
     const byBase = new Map<string, CalendarEvent>()
     for (const e of list) {

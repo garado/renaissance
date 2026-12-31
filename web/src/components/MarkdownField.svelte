@@ -3,7 +3,6 @@
   import { autogrow } from '../lib/autogrow'
   import Markdown from './Markdown.svelte'
 
-  // a textarea that shows rendered markdown until it's clicked or tabbed into
   let {
     value = $bindable(),
     placeholder = '',
@@ -16,13 +15,11 @@
   const rendered = $derived(!editing && value.trim() !== '')
 
   function edit(e: MouseEvent) {
-    // links open; anything else starts editing
     if (disabled || (e.target as HTMLElement).closest('a')) return
     e.preventDefault()
     editing = true
   }
 
-  // only on mount: clicking into an open textarea must keep its caret
   function focus(el: HTMLTextAreaElement) {
     if (!untrack(() => editing)) return
     el.focus()

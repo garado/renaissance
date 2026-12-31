@@ -95,7 +95,6 @@
     return `W${isoWeekOf(monday).week}`
   }
 
-  // month name above the first week of each month (weeks run newest first)
   const monthOf = (monday: string) =>
     new Date(`${monday}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
   const monthAbove = (i: number) => (i === 0 || monthOf(weeks[i]) !== monthOf(weeks[i - 1]) ? monthOf(weeks[i]) : null)
@@ -222,7 +221,6 @@
   .month { grid-column: 1 / -1; padding: 0.3rem 0 0; font-weight: 700; border-top: 1px solid var(--border); }
   .head + .month { border-top: none; }
 
-  /* this week's row tinted like today in the timeline; opaque so the gap-filling shadows can overlap */
   .current {
     --tint: color-mix(in srgb, var(--accent) 14%, var(--bg));
     background: var(--tint);

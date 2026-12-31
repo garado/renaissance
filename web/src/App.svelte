@@ -75,7 +75,6 @@
 
   $effect(() => {
     if (!hasToken) return
-    // time of the first g of gg
     let gAt = 0
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
