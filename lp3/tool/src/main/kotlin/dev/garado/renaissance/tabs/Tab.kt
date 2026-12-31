@@ -22,5 +22,5 @@ enum class Tab(
     HOME("Home", TabIcon.Drawable(R.drawable.ic_home), { HomeTab(it) }, menu = { it.openSettings() }, menuIcon = LightIcons.SETTINGS),
     BROWSE("Browse", TabIcon.Sdk(LightIcons.LIST), { BrowseTab(it) }, menu = { it.openBrowseSettings() }),
     CAMPAIGNS("Campaigns", TabIcon.Sdk(LightIcons.LARGE_LIST), { CampaignsTab() }),
-    SCHEDULE("Schedule", TabIcon.Sdk(LightIcons.ALARM), { ScheduleTab() }),
+    SCHEDULE("Schedule", TabIcon.Drawable(R.drawable.ic_calendar), { ScheduleTab() }),
 }
