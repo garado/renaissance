@@ -33,6 +33,8 @@ import dev.garado.renaissance.today.TodayScreen
 import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.event.EventDetailsScreen
 import dev.garado.renaissance.habits.HabitsScreen
+import dev.garado.renaissance.campaign.CampaignTaskDetailsScreen
+import androidx.compose.runtime.mutableStateOf
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
@@ -130,6 +132,28 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     val browseSettings by lazy { BrowseSettingsStore(lightContext.dataStore) }
 
+    // on the shell, not in remember: the text editor takes this screen out of composition
+    val searchQuery = mutableStateOf("")
+
+    private var previousTab = Tab.HOME
+
+    // a bottom bar tap
+    private fun open(tab: Tab) {
+        val opens = tab.opens
+        if (opens != null) {
+            opens(this)
+            return
+        }
+        if (viewModel.tab.value != tab) previousTab = viewModel.tab.value
+        viewModel.select(tab)
+        tab.onSelect?.invoke(this)
+    }
+
+    // back to the tab before search
+    fun leaveSearch() {
+        viewModel.select(if (previousTab == Tab.SEARCH) Tab.HOME else previousTab)
+    }
+
     fun openSettings() {
         navigateTo(screenFactory = { SettingsScreen(it, viewModel) })
     }
@@ -138,14 +162,20 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
         navigateTo(screenFactory = { BrowseSettingsScreen(it, browseSettings) })
     }
 
-    fun openFront(front: Front) {
-        navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.data, browseSettings) })
+    fun openFront(front: Front) = openFrontById(front.id)
+
+    fun openFrontById(frontId: String) {
+        navigateTo(screenFactory = { FrontCampaignsScreen(it, frontId, viewModel.data, browseSettings) })
     }
 
     fun openCampaign(campaign: Campaign) = openCampaignById(campaign.id)
 
     fun openCampaignById(campaignId: String) {
         navigateTo(screenFactory = { CampaignDetailsScreen(it, campaignId, viewModel.data) })
+    }
+
+    fun openTask(taskId: String) {
+        navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, taskId, viewModel.data) })
     }
 
     fun openToday() {
@@ -181,12 +211,17 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(
-                    center = LightTopBarCenter.Text(title),
-                    rightButton = tab.menu?.let { menu ->
-                        LightBarButton.LightIcon(icon = tab.menuIcon, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
-                    },
-                )
+                val topBar = tab.topBar
+                if (topBar != null) {
+                    topBar(this@HomeScreen)
+                } else {
+                    LightTopBar(
+                        center = LightTopBarCenter.Text(title),
+                        rightButton = tab.menu?.let { menu ->
+                            LightBarButton.LightIcon(icon = tab.menuIcon, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
+                        },
+                    )
+                }
 
                 Column(
                     modifier = Modifier
@@ -203,12 +238,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                             is TabIcon.Sdk -> LightBarButton.LightIcon(
                                 icon = icon.icon,
                                 contentDescription = t.label,
-                                onClick = { t.opens?.invoke(this@HomeScreen) ?: viewModel.select(t) },
+                                sizeUnits = icon.size,
+                                onClick = { open(t) },
                             )
                             is TabIcon.Drawable -> LightBarButton.Icon(
                                 painter = TintPainter(painterResource(icon.id), iconColor),
                                 contentDescription = t.label,
-                                onClick = { t.opens?.invoke(this@HomeScreen) ?: viewModel.select(t) },
+                                sizeUnits = icon.size,
+                                onClick = { open(t) },
                             )
                         }
                     },
