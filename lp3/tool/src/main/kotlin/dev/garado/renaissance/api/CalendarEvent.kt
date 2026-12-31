@@ -16,6 +16,16 @@ data class CalendarEventPatch(
     val notes: String,
 )
 
+@Serializable
+data class CalendarEventCreate(
+    val id: String,
+    val title: String,
+    @SerialName("all_day") val allDay: Boolean,
+    val start: String,
+    val end: String,
+    val notes: String,
+)
+
 // the event changed on the calendar server since it was loaded
 class EventConflict : Exception("changed elsewhere")
 

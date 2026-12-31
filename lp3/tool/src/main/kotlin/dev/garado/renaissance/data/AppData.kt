@@ -7,6 +7,7 @@ import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.api.TaskPatch
 import dev.garado.renaissance.api.CalendarEvent
+import dev.garado.renaissance.api.CalendarEventCreate
 import dev.garado.renaissance.api.CalendarEventPatch
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
@@ -135,6 +136,14 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         api.stopTimer(config)
         _running.value = null
         refresh()
+    }
+
+    suspend fun createEvent(event: CalendarEventCreate): CalendarEvent {
+        val config = config ?: error("not connected")
+        val created = api.createCalendarEvent(config, event)
+        _eventsVersion.update { it + 1 }
+        refresh()
+        return created
     }
 
     suspend fun saveEvent(id: String, patch: CalendarEventPatch): CalendarEvent {

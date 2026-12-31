@@ -26,6 +26,7 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.event.EventEditScreen
 import dev.garado.renaissance.data.Loaded
 import java.time.LocalDate
 import java.time.YearMonth
@@ -76,8 +77,10 @@ class ScheduleScreen(
                     items = listOf(
                         LightBarButton.LightIcon(icon = LightIcons.BACK, contentDescription = "Back", onClick = { goBack() }),
                         LightBarButton.Text(text = "VIEW TODAY", onClick = { openDay(today) }),
-                        // adding events comes later
-                        LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add", sizeUnits = 1.5f, onClick = {}),
+                        LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add event", sizeUnits = 1.5f, onClick = {
+                            val day = if (YearMonth.from(today) == month) today else month.atDay(1)
+                            navigateTo(screenFactory = { EventEditScreen(it, null, data, day) })
+                        }),
                     ),
                 )
             }

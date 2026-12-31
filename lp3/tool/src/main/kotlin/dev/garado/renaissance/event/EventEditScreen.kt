@@ -37,6 +37,8 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.api.EventConflict
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.ulid
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -48,16 +50,21 @@ sealed interface EventEdit {
 
 private val FULL_UNDERLINE = LightTextFieldUnderlineStyle(widthFraction = 1f)
 
+// event null: a new event on [day]
 class EventEditScreen(
     sealedActivity: SealedLightActivity,
-    private val event: CalendarEvent,
+    private val event: CalendarEvent?,
     private val data: AppData,
+    day: LocalDate = LocalDate.now(),
 ) : SimpleLightScreen<EventEdit>(sealedActivity) {
 
     private val zone = ZoneId.systemDefault()
 
+    // made once, so a retried create doesn't make a second event
+    private val newId = ulid()
+
     // on the screen, not in remember: the text editor takes this screen out of composition
-    private var form by mutableStateOf(eventForm(event, zone))
+    private var form by mutableStateOf(event?.let { eventForm(it, zone) } ?: newEventForm(day))
     private var error by mutableStateOf<String?>(null)
     private var confirmingDelete by mutableStateOf(false)
     private var busy by mutableStateOf(false)
@@ -74,15 +81,24 @@ class EventEditScreen(
         val scope = rememberCoroutineScope()
 
         fun save() {
-            val patch = form.patch(event.etag, zone).getOrElse {
-                error = it.message
-                return
+            val write: suspend () -> CalendarEvent = if (event == null) {
+                val create = form.create(newId, zone).getOrElse {
+                    error = it.message
+                    return
+                }
+                ({ data.createEvent(create) })
+            } else {
+                val patch = form.patch(event.etag, zone).getOrElse {
+                    error = it.message
+                    return
+                }
+                ({ data.saveEvent(event.id, patch) })
             }
             busy = true
             error = null
             scope.launch {
                 try {
-                    goBack(EventEdit.Saved(data.saveEvent(event.id, patch)))
+                    goBack(EventEdit.Saved(write()))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: EventConflict) {
@@ -96,6 +112,7 @@ class EventEditScreen(
         }
 
         fun delete() {
+            val event = event ?: return
             if (!confirmingDelete) {
                 confirmingDelete = true
                 return
@@ -121,7 +138,7 @@ class EventEditScreen(
 
         LightTheme(colors = themeColors) {
             Column(modifier = Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-                LightTopBar(center = LightTopBarCenter.Text("Edit event"))
+                LightTopBar(center = LightTopBarCenter.Text(if (event == null) "New event" else "Edit event"))
                 val gap = Modifier.padding(top = 1.75f.gridUnitsAsDp())
                 LightScrollView(modifier = Modifier.weight(1f).padding(start = 2f.gridUnitsAsDp())) {
                     LightTextField(
@@ -191,7 +208,7 @@ class EventEditScreen(
                 }
                 LightBottomBar(
                     items = listOf(
-                        LightBarButton.LightIcon(icon = LightIcons.TRASH, contentDescription = "Delete", enabled = !busy, onClick = ::delete),
+                        if (event == null) null else LightBarButton.LightIcon(icon = LightIcons.TRASH, contentDescription = "Delete", enabled = !busy, onClick = ::delete),
                         LightBarButton.LightIcon(icon = LightIcons.CLOSE, contentDescription = "Cancel", onClick = { goBack() }),
                         LightBarButton.LightIcon(icon = LightIcons.ACCEPT, contentDescription = "Save", enabled = !busy, onClick = ::save),
                     ),

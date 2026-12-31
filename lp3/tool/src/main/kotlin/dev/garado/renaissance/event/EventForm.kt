@@ -1,6 +1,7 @@
 package dev.garado.renaissance.event
 
 import dev.garado.renaissance.api.CalendarEvent
+import dev.garado.renaissance.api.CalendarEventCreate
 import dev.garado.renaissance.api.CalendarEventPatch
 import java.time.Instant
 import java.time.LocalDate
@@ -36,7 +37,13 @@ data class EventForm(
         }
         CalendarEventPatch(etag, title.trim(), allDay, s, e, notes)
     }
+
+    fun create(id: String, zone: ZoneId): Result<CalendarEventCreate> =
+        patch("", zone).map { CalendarEventCreate(id, it.title, it.allDay, it.start, it.end, it.notes) }
 }
+
+fun newEventForm(day: LocalDate): EventForm =
+    EventForm("", day, day, LocalTime.of(9, 0), LocalTime.of(10, 0), false, "")
 
 fun eventForm(e: CalendarEvent, zone: ZoneId): EventForm {
     if (e.allDay) {

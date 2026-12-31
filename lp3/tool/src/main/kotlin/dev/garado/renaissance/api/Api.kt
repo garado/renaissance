@@ -111,6 +111,17 @@ class Api {
             url.parameters.append("to", to)
         }.body<CalendarEvents>().events
 
+    // repeating a create with the same id returns the first one (200)
+    suspend fun createCalendarEvent(config: ServerConfig, event: CalendarEventCreate): CalendarEvent {
+        val res = client.post("${config.url}/api/calendar-events") {
+            bearerAuth(config.token)
+            contentType(ContentType.Application.Json)
+            setBody(event)
+        }
+        if (!res.status.isSuccess()) throw failure(res)
+        return res.body()
+    }
+
     // throws EventConflict on a 409, else on any failure
     suspend fun updateCalendarEvent(config: ServerConfig, id: String, patch: CalendarEventPatch): CalendarEvent {
         val res = client.patch("${config.url}/api/calendar-events/${id.encodeURLPathPart()}") {

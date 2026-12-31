@@ -110,5 +110,5 @@ private val CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 fun eventWhen(e: CalendarEvent, day: LocalDate, zone: ZoneId): String {
     if (e.allDay) return "all day"
     val start = runCatching { Instant.parse(e.start).atZone(zone) }.getOrNull() ?: return ""
-    return if (start.toLocalDate() == day) start.format(CLOCK).lowercase() else ""
+    return if (start.toLocalDate() == day) start.format(CLOCK) else ""
 }

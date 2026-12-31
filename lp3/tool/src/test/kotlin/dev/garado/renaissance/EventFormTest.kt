@@ -3,6 +3,7 @@ package dev.garado.renaissance
 import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.event.eventForm
 import dev.garado.renaissance.event.formatTime
+import dev.garado.renaissance.event.newEventForm
 import dev.garado.renaissance.event.parseDate
 import dev.garado.renaissance.event.parseTime
 import java.time.LocalDate
@@ -41,6 +42,15 @@ class EventFormTest {
         assertEquals("2027-01-04T10:00:00Z", patch.end)
         assertEquals(false, patch.allDay)
         assertEquals("\"1\"", patch.etag)
+    }
+
+    @Test
+    fun `new event on a day`() {
+        val form = newEventForm(LocalDate.of(2027, 1, 4)).copy(title = "Dentist")
+        val create = form.create("01KDP0000000000000000000AA", utc).getOrThrow()
+        assertEquals("2027-01-04T09:00:00Z" to "2027-01-04T10:00:00Z", create.start to create.end)
+        assertEquals("Dentist", create.title)
+        assertTrue(newEventForm(LocalDate.of(2027, 1, 4)).create("x", utc).isFailure) // no title yet
     }
 
     @Test

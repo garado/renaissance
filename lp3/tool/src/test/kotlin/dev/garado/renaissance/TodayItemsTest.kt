@@ -117,7 +117,7 @@ class TodayItemsTest {
             CalendarEvent("c", "Late night", false, "2026-12-29T23:00:00Z", "2026-12-30T00:00:00Z"), // ends at midnight
         )
         assertEquals(listOf("Holiday", "Standup"), eventsOn(events, day, utc).map { it.title })
-        assertEquals("9:00 am", eventWhen(events[0], day, utc))
+        assertEquals("9:00 AM", eventWhen(events[0], day, utc))
         assertEquals("all day", eventWhen(events[1], day, utc))
     }
 }

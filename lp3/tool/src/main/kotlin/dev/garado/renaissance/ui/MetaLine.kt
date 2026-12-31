@@ -12,10 +12,10 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.R
 
 @Composable
-fun MetaLine(progress: String?, parts: List<String>, modifier: Modifier = Modifier) {
+fun MetaLine(progress: String?, parts: List<String>, modifier: Modifier = Modifier, top: Float = 0.25f) {
     if (progress == null && parts.isEmpty()) return
     val gap = 0.25f.gridUnitsAsDp()
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.padding(top = gap)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.padding(top = top.gridUnitsAsDp())) {
         if (progress != null) {
             InlineIcon(R.drawable.ic_progress, LightThemeTokens.typography.detail, Modifier.padding(end = gap), scale = 0.9f, lighten = true)
         }

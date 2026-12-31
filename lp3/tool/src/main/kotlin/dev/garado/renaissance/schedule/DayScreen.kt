@@ -28,6 +28,7 @@ import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.campaign.CampaignTaskDetailsScreen
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.event.EventEditScreen
 import dev.garado.renaissance.event.EventDetailsScreen
 import dev.garado.renaissance.today.DayList
 import java.time.LocalDate
@@ -76,8 +77,9 @@ class DayScreen(
                     items = listOf(
                         LightBarButton.LightIcon(icon = LightIcons.BACK, contentDescription = "Back", onClick = { goBack(YearMonth.from(day)) }),
                         LightBarButton.Text(text = "VIEW MONTH", onClick = { goBack(YearMonth.from(day)) }),
-                        // adding events comes later
-                        LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add", sizeUnits = 1.5f, onClick = {}),
+                        LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add event", sizeUnits = 1.5f, onClick = {
+                            navigateTo(screenFactory = { EventEditScreen(it, null, data, day) })
+                        }),
                     ),
                 )
             }

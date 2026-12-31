@@ -31,6 +31,7 @@ private fun TodayRow(
     onMark: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     markTop: Float = 0.25f,
+    metaTop: Float = 0.25f,
 ) {
     val copy = LightThemeTokens.typography.copy
     val markBox = Modifier
@@ -44,7 +45,7 @@ private fun TodayRow(
         }
         Column(modifier = Modifier.weight(1f).let { if (onClick != null) it.lightClickable(onClick = onClick) else it }) {
             LightText(text = title, variant = LightTextVariant.Copy, lineHeight = TightLineHeight, lighten = done, strikethrough = done)
-            MetaLine(null, parts)
+            MetaLine(null, parts, top = metaTop)
         }
     }
 }
@@ -71,5 +72,6 @@ fun TodayEventRow(event: CalendarEvent, day: LocalDate, zone: ZoneId, onClick: (
         R.drawable.ic_calendar, event.title.ifEmpty { "-" }, listOf(eventWhen(event, day, zone)).filter { it.isNotEmpty() },
         onClick = onClick,
         markTop = 0.4f,
+        metaTop = 0f,
     )
 }
