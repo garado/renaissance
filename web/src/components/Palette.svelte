@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { Campaign, Front, Task } from '../lib/api'
+  import type { CalendarEvent } from '../lib/calendar-events.svelte'
 
   export interface Command {
     label: string
@@ -10,12 +11,14 @@
     | { kind: 'campaign'; campaign: Campaign }
     | { kind: 'task'; task: Task }
     | { kind: 'front'; front: Front }
+    | { kind: 'calendar-event'; event: CalendarEvent; day: string }
 </script>
 
 <script lang="ts">
   import BlockedMark from './BlockedMark.svelte'
   import { api, call } from '../lib/api'
   import { errorMessage } from '../lib/session.svelte'
+  import { addDays, localDateOf, shortDate, today } from '../lib/dates'
 
   let { commands, onPick, onClose }: {
     commands: Command[]
@@ -39,6 +42,7 @@
   let fronts = $state<Front[]>([])
   let campaigns = $state<Campaign[]>([])
   let tasks = $state<Task[]>([])
+  let events = $state<CalendarEvent[]>([])
   let loading = $state(true)
   let error = $state<string | null>(null)
 
@@ -55,7 +59,28 @@
         loading = false
       }
     })()
+    // fetch calendar events from one year ago to one year from now.
+    // this runs separately from the fetch above, so the other results show even if the calendar server is slow
+
+    const now = today()
+    void call(api.GET('/calendar-events', { params: { query: { from: addDays(now, -365), to: addDays(now, 365) } } }))
+      .then((res) => (events = oneEach(res.events, now)))
+      .catch(() => {})
   })
+
+  const dayOf = (e: CalendarEvent) => (e.all_day ? e.start : localDateOf(e.start))
+
+  // show each repeating event once: its next occurrence, or its most recent if none are upcoming
+  function oneEach(list: CalendarEvent[], now: string): CalendarEvent[] {
+    const byBase = new Map<string, CalendarEvent>()
+    for (const e of list) {
+      const base = e.id.split('~')[0]
+      const had = byBase.get(base)
+      const better = !had || (dayOf(had) < now ? dayOf(e) > dayOf(had) : dayOf(e) >= now && dayOf(e) < dayOf(had))
+      if (better) byBase.set(base, e)
+    }
+    return [...byBase.values()]
+  }
 
   const frontName = (id: string | null | undefined) => fronts.find((f) => f.id === id)?.name ?? ''
   const campaignOf = (id: string | null) => campaigns.find((c) => c.id === id)
@@ -87,6 +112,11 @@
       key: task.id, title: task.title, hint: `task · ${campaignOf(task.campaign_id)?.name ?? 'inbox'}`,
       closed: task.status === 'done' || task.status === 'dropped', rank: 3,
       run: () => pick({ kind: 'task', task }),
+    })),
+    ...events.map((event) => ({
+      key: `event:${event.id}`, title: event.title, hint: `event · ${shortDate(dayOf(event))}`,
+      closed: dayOf(event) < today(), rank: 4,
+      run: () => pick({ kind: 'calendar-event', event, day: dayOf(event) }),
     })),
   ])
 
@@ -133,7 +163,7 @@
 >
   <input
     bind:value={query}
-    placeholder="search campaigns, tasks, fronts, commands"
+    placeholder="search campaigns, tasks, fronts, events, commands"
     aria-label="Search"
     role="combobox"
     aria-expanded="true"
