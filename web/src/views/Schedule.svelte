@@ -4,15 +4,10 @@
   import ScheduleFronts from '../components/ScheduleFronts.svelte'
   import ScheduleTimeline from '../components/ScheduleTimeline.svelte'
   import ScheduleCalendar from '../components/ScheduleCalendar.svelte'
-  import { calendarZoom } from '../lib/calendar.svelte'
-  import { Choice, usePageView } from '../lib/choice.svelte'
+  import { calendarZoom, scheduleView as view } from '../lib/calendar.svelte'
+  import { usePageView } from '../lib/choice.svelte'
   import { scheduleState } from '../lib/schedule.svelte'
 
-  const view = new Choice('view.schedule', [
-    { id: 'timeline', label: 'timeline' },
-    { id: 'front', label: 'front' },
-    { id: 'calendar', label: 'calendar' },
-  ])
   usePageView(view)
 
   $effect(() => {

@@ -1,7 +1,22 @@
 import { Choice } from './choice.svelte'
 import { addDays, today } from './dates'
 
-export const calendarZoom = new Choice('zoom.calendar', [
+export const scheduleView = new Choice('view.schedule', [
+  { id: 'timeline', label: 'timeline' },
+  { id: 'front', label: 'front' },
+  { id: 'calendar', label: 'calendar' },
+])
+
+// schedule → calendar → day view on `day`
+export function openScheduleDay(day: string): void {
+  calendar.day = day
+  calendar.focus = `${day.slice(0, 7)}-01`
+  calendarZoom.set('day')
+  scheduleView.set('calendar')
+  location.hash = '#/schedule'
+}
+
+export const calendarZoom =new Choice('zoom.calendar', [
   { id: 'day', label: 'day' },
   { id: 'month', label: 'month' },
   { id: 'year', label: 'year' },

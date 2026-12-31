@@ -21,6 +21,7 @@
   import TimerIcon from 'phosphor-svelte/lib/TimerIcon'
   import { timerState, type WorkLog } from '../lib/timer.svelte'
   import { daysOf, type CalendarEvent } from '../lib/calendar-events.svelte'
+  import { openScheduleDay } from '../lib/calendar.svelte'
 
   let today = $state('')
   const fronts = $derived(store.fronts)
@@ -364,7 +365,7 @@
   <p class="muted">loading…</p>
 {:else if loaded}
 <div class="home">
-  <h1 class="focus-title">{dateTitle}</h1>
+  <h1 class="focus-title"><button type="button" class="date-link" onclick={() => openScheduleDay(localToday())}>{dateTitle}</button></h1>
   {#if backupWarning}<a class="error backup" href="#/settings">{backupWarning}</a>{/if}
   <div class="now-row">
   <div class="days-col">
@@ -461,6 +462,8 @@
 
 <style>
   .focus-title { font-size: 2rem; font-weight: 400; margin: 0 0 0.25rem; }
+  .date-link { font: inherit; padding: 0; text-align: left; }
+  .date-link:hover { color: var(--muted); }
   .focus-title.ahead { font-size: 1.75rem; }
   .month-label { padding-left: 0.75rem; padding-bottom: 0.3rem; }
   .home { flex: 1; display: flex; flex-direction: column; }
