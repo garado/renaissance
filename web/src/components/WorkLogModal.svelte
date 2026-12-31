@@ -12,6 +12,7 @@
   import CampaignPicker from './CampaignPicker.svelte'
   import { timerState } from '../lib/timer.svelte'
   import { tip } from '../lib/tooltip.svelte'
+  import { autogrow } from '../lib/autogrow'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -169,7 +170,7 @@
 </script>
 
 <Modal wide label={start ? "Edit work log" : "Log work"} {onClose} onDelete={base ? remove : undefined} {autosave} {saving} error={saveError}>
-  <h2 class="title">{journal ? 'journal' : start ? 'edit work log' : 'log work'}</h2>
+  <h2 class="title">{journal ? 'journal' : start ? 'Edit work log' : 'log work'}</h2>
 
   {#if base && !timerState.running && timerState.resumable?.id === base.id}
     <div class="row">
@@ -244,7 +245,7 @@
 
   <label class="stack">
     <span class="label">note</span>
-    <textarea bind:value={note} rows="12" placeholder={journal ? '-' : 'optional'}></textarea>
+    <textarea bind:value={note} rows="1" placeholder={journal ? '-' : 'optional'} {@attach autogrow}></textarea>
   </label>
 </Modal>
 
