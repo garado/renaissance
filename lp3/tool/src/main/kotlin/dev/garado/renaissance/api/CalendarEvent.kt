@@ -17,6 +17,7 @@ data class CalendarEvent(
     @SerialName("all_day") val allDay: Boolean = false,
     val start: String,
     val end: String,
+    val notes: String = "",
 ) {
     // a timed event ending at midnight doesn't touch the next day
     fun days(zone: ZoneId): List<LocalDate> {

@@ -22,6 +22,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.campaign.CampaignTaskDetailsScreen
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.event.EventDetailsScreen
 import java.time.LocalDate
 
 class TodayScreen(
@@ -45,6 +46,7 @@ class TodayScreen(
                     data, today, events,
                     onOpenTask = { id -> navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, id, data) }) },
                     onOpenCampaign = { id -> navigateTo(screenFactory = { CampaignDetailsScreen(it, id, data) }) },
+                    onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e) }) },
                     modifier = Modifier.weight(1f).padding(horizontal = 1f.gridUnitsAsDp()),
                 )
             }

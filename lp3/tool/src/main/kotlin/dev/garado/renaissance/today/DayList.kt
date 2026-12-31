@@ -32,6 +32,7 @@ fun DayList(
     dayEvents: List<CalendarEvent>,
     onOpenTask: (String) -> Unit,
     onOpenCampaign: (String) -> Unit,
+    onOpenEvent: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val loaded by data.lists.collectAsState()
@@ -81,7 +82,7 @@ fun DayList(
             item(key = "error") { LightText(text = e, variant = LightTextVariant.Detail, lighten = true) }
         }
         itemsIndexed(events, key = { _, e -> "event-${e.id}" }) { i, e ->
-            Box(Modifier.padding(top = if (i == 0) 0f.gridUnitsAsDp() else row)) { TodayEventRow(e, day, zone) }
+            Box(Modifier.padding(top = if (i == 0) 0f.gridUnitsAsDp() else row)) { TodayEventRow(e, day, zone) { onOpenEvent(e) } }
         }
         itemsIndexed(items, key = { _, it -> "item-${it.key}" }) { i, item ->
             Box(Modifier.padding(top = if (i == 0 && events.isEmpty()) 0f.gridUnitsAsDp() else row)) {

@@ -66,9 +66,10 @@ fun TodayItemRow(item: TodayItem, onTick: (() -> Unit)?, onClick: () -> Unit) {
 }
 
 @Composable
-fun TodayEventRow(event: CalendarEvent, day: LocalDate, zone: ZoneId) {
+fun TodayEventRow(event: CalendarEvent, day: LocalDate, zone: ZoneId, onClick: () -> Unit) {
     TodayRow(
         R.drawable.ic_calendar, event.title.ifEmpty { "-" }, listOf(eventWhen(event, day, zone)).filter { it.isNotEmpty() },
+        onClick = onClick,
         markTop = 0.4f,
     )
 }

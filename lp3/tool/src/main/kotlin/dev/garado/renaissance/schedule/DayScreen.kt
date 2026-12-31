@@ -28,6 +28,7 @@ import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.campaign.CampaignTaskDetailsScreen
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.event.EventDetailsScreen
 import dev.garado.renaissance.today.DayList
 import java.time.LocalDate
 import java.time.YearMonth
@@ -65,6 +66,7 @@ class DayScreen(
                         data, day, events,
                         onOpenTask = { id -> navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, id, data) }) },
                         onOpenCampaign = { id -> navigateTo(screenFactory = { CampaignDetailsScreen(it, id, data) }) },
+                        onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e) }) },
                     )
                 }
                 LightBottomBar(
