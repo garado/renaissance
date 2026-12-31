@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkdownField from './MarkdownField.svelte'
   import BlockedMark from './BlockedMark.svelte'
   import type { components } from '../lib/api-types'
   import { localDateOf, today } from '../lib/dates'
@@ -29,7 +30,6 @@
   import CampaignHabits from './CampaignHabits.svelte'
   import CampaignCounters from './CampaignCounters.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
-  import { autogrow } from '../lib/autogrow'
   import TimeRow from './TimeRow.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
@@ -238,7 +238,7 @@
 
   <label class="stack">
     <span class="label">description</span>
-    <textarea bind:value={description} rows="1" placeholder="Enter description text" {@attach autogrow}></textarea>
+    <MarkdownField bind:value={description} placeholder="Enter description text" />
   </label>
 
   <button type="button" class="more" onclick={() => more.flip()}>

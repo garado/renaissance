@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkdownField from './MarkdownField.svelte'
   import { api, call } from '../lib/api'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import { errorMessage, isConflict } from '../lib/session.svelte'
@@ -157,7 +158,7 @@
 
   <label class="stack">
     <span class="label">notes</span>
-    <textarea bind:value={notes} rows="4" placeholder="-" disabled={readOnly}></textarea>
+    <MarkdownField bind:value={notes} rows={4} placeholder="-" disabled={readOnly} />
   </label>
 </Modal>
 

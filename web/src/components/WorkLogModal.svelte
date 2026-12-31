@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkdownField from './MarkdownField.svelte'
   import type { components } from '../lib/api-types'
   import { api, call, type Campaign, type Front } from '../lib/api'
   import { formatDuration, parseDuration, today } from '../lib/dates'
@@ -12,7 +13,6 @@
   import CampaignPicker from './CampaignPicker.svelte'
   import { timerState } from '../lib/timer.svelte'
   import { tip } from '../lib/tooltip.svelte'
-  import { autogrow } from '../lib/autogrow'
   import { store } from '../lib/store.svelte'
   import Select, { type SelectOption } from './Select.svelte'
   import XIcon from 'phosphor-svelte/lib/XIcon'
@@ -275,7 +275,7 @@
 
   <label class="stack">
     <span class="label">note</span>
-    <textarea bind:value={note} rows="1" placeholder={journal ? '-' : 'optional'} {@attach autogrow}></textarea>
+    <MarkdownField bind:value={note} placeholder={journal ? '-' : 'optional'} />
   </label>
 </Modal>
 

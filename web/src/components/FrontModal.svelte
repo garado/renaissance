@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkdownField from './MarkdownField.svelte'
   import type { components } from '../lib/api-types'
   import type { Front } from '../lib/api'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
@@ -81,7 +82,7 @@
 
   <label class="stack">
     <span class="label">description</span>
-    <textarea bind:value={description} rows="4"></textarea>
+    <MarkdownField bind:value={description} rows={4} />
   </label>
 </Modal>
 

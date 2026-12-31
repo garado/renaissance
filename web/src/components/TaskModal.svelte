@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkdownField from './MarkdownField.svelte'
   import BlockedMark from './BlockedMark.svelte'
   import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon'
   import { entryLabel, entryPeriod, parseEntry } from '../lib/fuzzy'
@@ -24,7 +25,6 @@
   import { tip } from '../lib/tooltip.svelte'
   import ChoiceControl from './ChoiceControl.svelte'
   import { Choice, useModalView } from '../lib/choice.svelte'
-  import { autogrow } from '../lib/autogrow'
   import TimeRow from './TimeRow.svelte'
   import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon'
   import CampaignPicker from './CampaignPicker.svelte'
@@ -330,7 +330,7 @@
 
     <label class="stack">
       <span class="label">description</span>
-      <textarea bind:value={notes} rows="1" placeholder="Enter description text" {@attach autogrow}></textarea>
+      <MarkdownField bind:value={notes} placeholder="Enter description text" />
     </label>
   </div>
 
