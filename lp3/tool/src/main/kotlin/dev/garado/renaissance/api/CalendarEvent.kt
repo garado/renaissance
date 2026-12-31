@@ -6,6 +6,19 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+@Serializable
+data class CalendarEventPatch(
+    val etag: String,
+    val title: String,
+    @SerialName("all_day") val allDay: Boolean,
+    val start: String,
+    val end: String,
+    val notes: String,
+)
+
+// the event changed on the calendar server since it was loaded
+class EventConflict : Exception("changed elsewhere")
+
 // GET /calendar-events: { configured, events }
 @Serializable
 internal data class CalendarEvents(val configured: Boolean = false, val events: List<CalendarEvent> = emptyList())
@@ -18,6 +31,10 @@ data class CalendarEvent(
     val start: String,
     val end: String,
     val notes: String = "",
+    // sent back on edits and deletes
+    val etag: String = "",
+    // repeating events are read-only
+    val recurring: Boolean = false,
 ) {
     // a timed event ending at midnight doesn't touch the next day
     fun days(zone: ZoneId): List<LocalDate> {

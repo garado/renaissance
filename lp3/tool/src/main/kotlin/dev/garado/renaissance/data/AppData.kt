@@ -7,6 +7,7 @@ import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.api.TaskPatch
 import dev.garado.renaissance.api.CalendarEvent
+import dev.garado.renaissance.api.CalendarEventPatch
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
 import java.time.LocalDate
@@ -52,6 +53,10 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
 
     private val _todayLogs = MutableStateFlow<List<WorkLog>>(emptyList())
     val todayLogs: StateFlow<List<WorkLog>> = _todayLogs.asStateFlow()
+
+    // bumped on every event edit, so screens holding their own event lists refetch
+    private val _eventsVersion = MutableStateFlow(0)
+    val eventsVersion: StateFlow<Int> = _eventsVersion.asStateFlow()
 
     private val loggedHere = mutableMapOf<String, WorkLog>()
 
@@ -129,6 +134,21 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         val config = config ?: error("not connected")
         api.stopTimer(config)
         _running.value = null
+        refresh()
+    }
+
+    suspend fun saveEvent(id: String, patch: CalendarEventPatch): CalendarEvent {
+        val config = config ?: error("not connected")
+        val saved = api.updateCalendarEvent(config, id, patch)
+        _eventsVersion.update { it + 1 }
+        refresh()
+        return saved
+    }
+
+    suspend fun deleteEvent(event: CalendarEvent) {
+        val config = config ?: error("not connected")
+        api.deleteCalendarEvent(config, event)
+        _eventsVersion.update { it + 1 }
         refresh()
     }
 

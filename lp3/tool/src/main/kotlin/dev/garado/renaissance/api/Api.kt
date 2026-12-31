@@ -7,7 +7,9 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.http.encodeURLPathPart
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -24,7 +26,15 @@ import kotlinx.serialization.json.Json
 private data class ErrorBody(val error: ErrorInfo)
 
 @Serializable
-private data class ErrorInfo(val code: String = "", val details: ErrorDetails? = null)
+private data class ErrorInfo(val code: String = "", val message: String = "", val details: ErrorDetails? = null)
+
+// a failed request, with the server's message when it sent one
+class ApiFailure(message: String) : Exception(message)
+
+private suspend fun failure(res: io.ktor.client.statement.HttpResponse): ApiFailure {
+    val message = runCatching { res.body<ErrorBody>().error.message }.getOrNull()?.takeIf { it.isNotBlank() }
+    return ApiFailure(message ?: "HTTP ${res.status.value}")
+}
 
 @Serializable
 private data class ErrorDetails(val current: Task? = null)
@@ -100,6 +110,27 @@ class Api {
             url.parameters.append("from", from)
             url.parameters.append("to", to)
         }.body<CalendarEvents>().events
+
+    // throws EventConflict on a 409, else on any failure
+    suspend fun updateCalendarEvent(config: ServerConfig, id: String, patch: CalendarEventPatch): CalendarEvent {
+        val res = client.patch("${config.url}/api/calendar-events/${id.encodeURLPathPart()}") {
+            bearerAuth(config.token)
+            contentType(ContentType.Application.Json)
+            setBody(patch)
+        }
+        if (res.status == HttpStatusCode.Conflict) throw EventConflict()
+        if (!res.status.isSuccess()) throw failure(res)
+        return res.body()
+    }
+
+    suspend fun deleteCalendarEvent(config: ServerConfig, event: CalendarEvent) {
+        val res = client.delete("${config.url}/api/calendar-events/${event.id.encodeURLPathPart()}") {
+            bearerAuth(config.token)
+            url.parameters.append("etag", event.etag)
+        }
+        if (res.status == HttpStatusCode.Conflict) throw EventConflict()
+        if (!res.status.isSuccess()) throw failure(res)
+    }
 
     suspend fun stopTimer(config: ServerConfig) {
         client.post("${config.url}/api/timer/stop") {

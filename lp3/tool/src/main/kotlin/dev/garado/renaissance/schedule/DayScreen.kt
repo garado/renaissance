@@ -44,13 +44,16 @@ class DayScreen(
     private val start: LocalDate,
 ) : SimpleLightScreen<YearMonth>(sealedActivity) {
 
+    // on the screen, not in remember: opening another screen takes this one out of composition
+    private var day by mutableStateOf(start)
+
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        var day by remember { mutableStateOf(start) }
+        val eventsVersion by data.eventsVersion.collectAsState()
         var events by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
 
-        LaunchedEffect(day) {
+        LaunchedEffect(day, eventsVersion) {
             events = data.eventsBetween(day, day)
         }
 
@@ -66,7 +69,7 @@ class DayScreen(
                         data, day, events,
                         onOpenTask = { id -> navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, id, data) }) },
                         onOpenCampaign = { id -> navigateTo(screenFactory = { CampaignDetailsScreen(it, id, data) }) },
-                        onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e) }) },
+                        onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e, data) }) },
                     )
                 }
                 LightBottomBar(

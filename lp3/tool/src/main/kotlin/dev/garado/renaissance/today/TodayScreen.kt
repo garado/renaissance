@@ -46,7 +46,7 @@ class TodayScreen(
                     data, today, events,
                     onOpenTask = { id -> navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, id, data) }) },
                     onOpenCampaign = { id -> navigateTo(screenFactory = { CampaignDetailsScreen(it, id, data) }) },
-                    onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e) }) },
+                    onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e, data) }) },
                     modifier = Modifier.weight(1f).padding(horizontal = 1f.gridUnitsAsDp()),
                 )
             }

@@ -36,16 +36,19 @@ class ScheduleScreen(
     private val data: AppData,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
+    // on the screen, not in remember: opening a day takes this one out of composition
+    private var month by mutableStateOf(YearMonth.now())
+
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
         val loaded by data.lists.collectAsState()
+        val eventsVersion by data.eventsVersion.collectAsState()
         val today = remember { LocalDate.now() }
         val zone = remember { ZoneId.systemDefault() }
-        var month by remember { mutableStateOf(YearMonth.from(today)) }
         var events by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
 
-        LaunchedEffect(month) {
+        LaunchedEffect(month, eventsVersion) {
             events = data.eventsBetween(month.atDay(1), month.atEndOfMonth())
         }
         val lists = (loaded as? Loaded.Ok)?.value
