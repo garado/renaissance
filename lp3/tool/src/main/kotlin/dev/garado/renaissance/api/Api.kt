@@ -29,6 +29,12 @@ private data class ErrorBody(val error: ErrorInfo)
 @Serializable
 private data class ErrorInfo(val code: String = "", val message: String = "", val details: ErrorDetails? = null)
 
+@Serializable
+private data class EventCursor(@kotlinx.serialization.SerialName("last_seq") val lastSeq: Long)
+
+@Serializable
+private data class EventSeq(val seq: Long)
+
 // a failed request, with the server's message when it sent one
 class ApiFailure(message: String) : Exception(message)
 
@@ -111,6 +117,22 @@ class Api {
             url.parameters.append("from", from)
             url.parameters.append("to", to)
         }.body<CalendarEvents>().events
+
+    // the latest change's seq; read before loading, then poll changesAfter
+    suspend fun eventCursor(config: ServerConfig): Long =
+        client.get("${config.url}/api/events/cursor") {
+            bearerAuth(config.token)
+            expectSuccess = true
+        }.body<EventCursor>().lastSeq
+
+    // whether anything changed after [seq] (anyone's change, this phone's included)
+    suspend fun changedSince(config: ServerConfig, seq: Long): Boolean =
+        client.get("${config.url}/api/events") {
+            bearerAuth(config.token)
+            expectSuccess = true
+            url.parameters.append("after", seq.toString())
+            url.parameters.append("limit", "1")
+        }.body<List<EventSeq>>().isNotEmpty()
 
     // ticks or unticks a habit on a day (YYYY-MM-DD); returns the habit
     suspend fun setHabitCheck(config: ServerConfig, habitId: String, day: String, checked: Boolean): Habit {

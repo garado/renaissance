@@ -91,6 +91,7 @@ class AppData(private val api: Api, private val scope: CoroutineScope, private v
             _running.value = saved.running
             _events.value = saved.events
             _todayLogs.value = saved.todayLogs
+            loadedDay = saved.day
         }
     }
 
@@ -107,28 +108,67 @@ class AppData(private val api: Api, private val scope: CoroutineScope, private v
         fetch(config, quiet = true)
     }
 
+    // the change seq the shown data is current to; null until a load has worked
+    private var seq: Long? = null
+
+    // the day today's events and logs were loaded for
+    private var loadedDay: String? = null
+
+    private var polls = 0
+
+    // a cheap "anything new?" against the server; reloads quietly if so. throws if unreachable.
+    // calendar events aren't in the change feed, so every other poll re-reads today's too.
+    suspend fun poll() {
+        val config = config ?: return
+        if (job?.isActive == true) return
+        val since = seq
+        when {
+            since == null || loadedDay != LocalDate.now().toString() -> refresh()
+            api.changedSince(config, since) -> {
+                // screens with their own lists (recent logs, the calendar) refetch too
+                _logsVersion.update { it + 1 }
+                _eventsVersion.update { it + 1 }
+                refresh()
+            }
+            ++polls % 2 == 0 -> {
+                val events = api.calendarEvents(config, loadedDay!!, loadedDay!!)
+                if (events != _events.value) {
+                    _events.value = events
+                    _eventsVersion.update { it + 1 }
+                }
+            }
+        }
+    }
+
     private fun fetch(config: ServerConfig, quiet: Boolean = false) {
         job?.cancel()
         val gen = generation
         job = scope.launch {
             val result = try {
                 coroutineScope {
+                    // started first, so a change made while loading still shows up on the next poll;
+                    // failing only means the next poll reloads
+                    val cursor = async { orNull { api.eventCursor(config) } }
+                    seq = null
                     val fronts = async { api.fronts(config) }
                     val campaigns = async { api.campaigns(config) }
                     val tasks = async { api.tasks(config) }
                     val timer = async { api.timer(config) }
                     val today = LocalDate.now().toString()
-                    // a calendar or log hiccup keeps what we had rather than failing the rest
+                    // a calendar or log hiccup keeps what we had, if it's for today
+                    val sameDay = loadedDay == today
                     val events = async { orNull { api.calendarEvents(config, today, today) } }
                     val logs = async { orNull { api.workLogs(config, today).filter { it.workedOn == today } } }
                     val lists = appLists(fronts.await(), campaigns.await(), tasks.await())
                     _running.value = timer.await()
-                    events.await()?.let { _events.value = it }
-                    logs.await()?.let { _todayLogs.value = it }
+                    _events.value = events.await() ?: if (sameDay) _events.value else emptyList()
+                    _todayLogs.value = logs.await() ?: if (sameDay) _todayLogs.value else emptyList()
+                    loadedDay = today
                     val saved = CachedData(config.url, today, lists.fronts, lists.campaigns, lists.tasks, _running.value, _events.value, _todayLogs.value)
                     cacheLock.withLock {
                         if (gen == generation) withContext(Dispatchers.IO) { cache?.write(saved) }
                     }
+                    seq = cursor.await()
                     Loaded.Ok(lists)
                 }
             } catch (e: CancellationException) {
@@ -156,6 +196,8 @@ class AppData(private val api: Api, private val scope: CoroutineScope, private v
         job?.cancel()
         generation++
         config = null
+        seq = null
+        loadedDay = null
         _lists.value = Loaded.Idle
         _running.value = null
         _events.value = emptyList()

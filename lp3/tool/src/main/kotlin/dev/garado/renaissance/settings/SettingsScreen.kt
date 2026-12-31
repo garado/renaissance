@@ -60,7 +60,7 @@ class SettingsScreen(
                         }
                     }
                     if (server != null) {
-                        item { NavRow("Check again") { vm.recheck() } }
+                        item { NavRow("Force update") { vm.recheck() } }
                         item { NavRow("Unpair") { vm.unpair() } }
                     }
                 }

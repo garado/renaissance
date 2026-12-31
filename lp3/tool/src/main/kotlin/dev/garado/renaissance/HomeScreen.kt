@@ -40,6 +40,8 @@ import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
 import dev.garado.renaissance.data.AppData
 import dev.garado.renaissance.data.AppCache
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.io.File
 import dev.garado.renaissance.browse.BrowseSettingsScreen
 import dev.garado.renaissance.browse.BrowseSettingsStore
@@ -123,9 +125,35 @@ class HomeScreenViewModel(private val store: ServerStore, cache: AppCache? = nul
         }
     }
 
+    // look for changes every minute; retry the connection if it's down.
+    // runs while the app lives; android freezes it in the background.
+    init {
+        viewModelScope.launch {
+            while (true) {
+                delay(POLL_MS)
+                when (_status.value) {
+                    ConnectionStatus.CONNECTED -> try {
+                        data.poll()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // a check that's running decides the status
+                        if (checkJob?.isActive != true) _status.value = ConnectionStatus.UNREACHABLE
+                    }
+                    ConnectionStatus.UNREACHABLE -> recheck()
+                    else -> {}
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         api.close()
+    }
+
+    private companion object {
+        const val POLL_MS = 60_000L
     }
 }
 
