@@ -43,9 +43,15 @@ class Api {
         ConnectionStatus.UNREACHABLE
     }
 
-    // ordered by position (server side). throws on failure.
-    suspend fun fronts(config: ServerConfig): List<Front> =
-        client.get("${config.url}/api/fronts") {
+    // lists below throw on failure
+    suspend fun fronts(config: ServerConfig): List<Front> = list(config, "fronts")
+
+    suspend fun campaigns(config: ServerConfig): List<Campaign> = list(config, "campaigns")
+
+    suspend fun tasks(config: ServerConfig): List<Task> = list(config, "tasks")
+
+    private suspend inline fun <reified T> list(config: ServerConfig, path: String): List<T> =
+        client.get("${config.url}/api/$path") {
             bearerAuth(config.token)
             expectSuccess = true
         }.body()
