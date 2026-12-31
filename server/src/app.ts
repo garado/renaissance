@@ -40,13 +40,13 @@ export interface AppOptions {
 export async function buildApp(opts: AppOptions) {
   const app = Fastify({
     logger: opts.logger ?? false,
-    // reject unknown fields
-    ajv: { customOptions: { removeAdditional: false } },
+    ajv: { customOptions: { removeAdditional: false } }, // reject unknown fields
     // the web app calls /api/...; vite strips the prefix in dev, this does it in production
     rewriteUrl: (req) => {
       const url = req.url ?? '/';
       return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url.slice(4) || '/' : url;
     },
+    routerOptions: { maxParamLength: 1000 }, // calendar uri is loooong
   });
   const service = new Service(opts.db, { timezone: opts.timezone, clock: opts.clock, caldav: opts.caldav });
 

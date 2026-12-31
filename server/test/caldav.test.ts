@@ -112,6 +112,23 @@ describe('calendar events', () => {
     assert.equal((await req('POST', '/calendar-events', { title: 'bad', all_day: true, start: '2026-12-28', end: '2026-12-26' })).status, 400);
   });
 
+  test('long event ids (base64 of long caldav paths) can be edited and deleted', async () => {
+    const req = await setup();
+    const href = `/cal/${'0d7a3f2c-9b41-4e8a-a6f1-3c2b9e7d5f10'.repeat(3)}.ics`;
+    fake.items.set(href, {
+      etag: '"l1"',
+      body: [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//elsewhere//EN', 'BEGIN:VEVENT', 'UID:long',
+        'DTSTART:20261224T090000Z', 'DTEND:20261224T100000Z', 'SUMMARY:Long', 'END:VEVENT', 'END:VCALENDAR', '',
+      ].join('\r\n'),
+    });
+    const [e] = (await req('GET', '/calendar-events?from=2026-12-24&to=2026-12-24')).body.events;
+    assert.ok(e.id.length > 100);
+    const edited = await req('PATCH', `/calendar-events/${e.id}`, { etag: e.etag, title: 'Longer' });
+    assert.equal(edited.status, 200);
+    assert.equal((await req('DELETE', `/calendar-events/${e.id}?etag=${encodeURIComponent(edited.body.etag)}`)).status, 204);
+  });
+
   test('edits need the current etag and keep what they do not own', async () => {
     const req = await setup();
     fake.items.set('/cal/other.ics', {
