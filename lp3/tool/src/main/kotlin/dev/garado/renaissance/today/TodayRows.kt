@@ -49,7 +49,7 @@ private fun TodayRow(
 }
 
 @Composable
-fun TodayItemRow(item: TodayItem, onTick: () -> Unit, onClick: () -> Unit) {
+fun TodayItemRow(item: TodayItem, onTick: (() -> Unit)?, onClick: () -> Unit) {
     val mark = when {
         item.kind == TodayKind.CAMPAIGN -> null
         item.done -> R.drawable.ic_task_done

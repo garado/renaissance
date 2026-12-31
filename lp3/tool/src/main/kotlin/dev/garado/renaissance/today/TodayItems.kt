@@ -42,14 +42,21 @@ data class TodayItem(
 
 private data class Hit(val label: String, val order: String)
 
-private fun consider(due: String?, scheduled: List<String>, day: LocalDate): Hit? {
-    if (due != null && isPast(due, day)) return Hit(dueText(due, day), "0${sortKey(due)}")
+private fun consider(due: String?, scheduled: List<String>, day: LocalDate, overdue: Boolean): Hit? {
+    if (overdue && due != null && isPast(due, day)) return Hit(dueText(due, day), "0${sortKey(due)}")
     if (due != null && period(due)?.end == day) return Hit("due", "1")
     if (scheduled.any { day in entryDays(it) }) return Hit("scheduled", "2")
     return null
 }
 
-fun todayItems(lists: AppLists, day: LocalDate, todayLogs: List<WorkLog> = emptyList(), zone: ZoneId = ZoneId.systemDefault()): List<TodayItem> {
+fun todayItems(
+    lists: AppLists,
+    day: LocalDate,
+    todayLogs: List<WorkLog> = emptyList(),
+    zone: ZoneId = ZoneId.systemDefault(),
+    // overdue items belong on today only
+    overdue: Boolean = true,
+): List<TodayItem> {
     val out = mutableListOf<TodayItem>()
     val campaigns = lists.campaigns.associateBy { it.id }
     val fronts = lists.fronts.associateBy { it.id }
@@ -57,14 +64,14 @@ fun todayItems(lists: AppLists, day: LocalDate, todayLogs: List<WorkLog> = empty
     fun completedOn(at: String?) = at?.let { runCatching { Instant.parse(it).atZone(zone).toLocalDate() }.getOrNull() }
 
     for (c in lists.campaigns) {
-        val hit = consider(c.dueOn, listOfNotNull(c.scheduledOn), day) ?: continue
+        val hit = consider(c.dueOn, listOfNotNull(c.scheduledOn), day, overdue) ?: continue
         out += TodayItem(c.id, TodayKind.CAMPAIGN, c.name, fronts[c.frontId]?.name.orEmpty(), hit.label, hit.order, campaignId = c.id)
     }
     for (t in lists.tasks) {
         val doneToday = t.status == "done" && completedOn(t.completedAt) == day
         if (!t.open && !doneToday) continue
         val sub = t.campaignId?.let { campaigns[it]?.name } ?: "Inbox"
-        consider(t.dueOn, t.schedule, day)?.let { hit ->
+        consider(t.dueOn, t.schedule, day, overdue)?.let { hit ->
             val byWork = hit.label == "scheduled" && t.campaignId != null && !doneToday
             out += TodayItem(
                 t.id, TodayKind.TASK, t.title, sub, hit.label, hit.order,
@@ -75,7 +82,7 @@ fun todayItems(lists: AppLists, day: LocalDate, todayLogs: List<WorkLog> = empty
         }
         if (!t.open) continue
         t.checklist.forEachIndexed { i, item ->
-            val hit = consider(item.dueOn, emptyList(), day) ?: return@forEachIndexed
+            val hit = consider(item.dueOn, emptyList(), day, overdue) ?: return@forEachIndexed
             // a ticked subtask stays on its due day only
             if (item.done && hit.label != "due") return@forEachIndexed
             out += TodayItem(

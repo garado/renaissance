@@ -99,6 +99,18 @@ class TodayItemsTest {
     }
 
     @Test
+    fun `other days leave out overdue items`() {
+        val lists = appLists(
+            emptyList(),
+            listOf(Campaign("c1", "f1", "Develop app", "active", 1.0)),
+            listOf(task("Late", due = "2026-12-27"), task("Due then", due = "2027-01-05")),
+        )
+        val future = LocalDate.of(2027, 1, 5)
+        assertEquals(listOf("Late", "Due then"), todayItems(lists, future, zone = utc).map { it.name })
+        assertEquals(listOf("Due then"), todayItems(lists, future, zone = utc, overdue = false).map { it.name })
+    }
+
+    @Test
     fun `events on a day`() {
         val events = listOf(
             CalendarEvent("a", "Standup", false, "2026-12-30T09:00:00Z", "2026-12-30T09:15:00Z"),

@@ -51,6 +51,10 @@ class ScheduleScreen(
         val lists = (loaded as? Loaded.Ok)?.value
         val marks = remember(lists, events) { dayMarks(lists, events, zone) }
 
+        fun openDay(day: LocalDate) {
+            navigateTo(screenFactory = { DayScreen(it, data, day) }) { shown -> month = shown }
+        }
+
         LightTheme(colors = themeColors) {
             Column(
                 modifier = Modifier
@@ -63,12 +67,12 @@ class ScheduleScreen(
                     rightButton = LightBarButton.LightIcon(icon = LightIcons.ARROW_RIGHT, contentDescription = "Next month", onClick = { month = month.plusMonths(1) }),
                 )
                 Box(modifier = Modifier.weight(1f).padding(start = 1f.gridUnitsAsDp(), end = 1f.gridUnitsAsDp(), top = 1.5f.gridUnitsAsDp())) {
-                    MonthGrid(month, today, marks)
+                    MonthGrid(month, today, marks, onDay = ::openDay)
                 }
                 LightBottomBar(
                     items = listOf(
                         LightBarButton.LightIcon(icon = LightIcons.BACK, contentDescription = "Back", onClick = { goBack() }),
-                        LightBarButton.Text(text = "VIEW TODAY", onClick = { month = YearMonth.from(today) }),
+                        LightBarButton.Text(text = "VIEW TODAY", onClick = { openDay(today) }),
                         // adding events comes later
                         LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "Add", sizeUnits = 1.5f, onClick = {}),
                     ),

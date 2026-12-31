@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToDp
+import com.thelightphone.sdk.ui.lightClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,13 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun MonthGrid(month: YearMonth, today: LocalDate, marks: Map<LocalDate, DayMarks>, modifier: Modifier = Modifier) {
+fun MonthGrid(
+    month: YearMonth,
+    today: LocalDate,
+    marks: Map<LocalDate, DayMarks>,
+    modifier: Modifier = Modifier,
+    onDay: (LocalDate) -> Unit = {},
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(0.3f.gridUnitsAsDp())) {
         Row(modifier = Modifier.fillMaxWidth()) {
             WEEKDAY_INITIALS.forEach { Cell(it, marks = null) }
@@ -38,6 +45,7 @@ fun MonthGrid(month: YearMonth, today: LocalDate, marks: Map<LocalDate, DayMarks
                         day?.dayOfMonth?.toString().orEmpty(),
                         underline = day == today,
                         marks = if (day == today) DayMarks() else day?.let { marks[it] } ?: DayMarks(),
+                        onClick = day?.let { { onDay(it) } },
                     )
                 }
             }
@@ -52,8 +60,11 @@ private fun Mark(text: String, modifier: Modifier = Modifier) {
 
 // marks null: the weekday row. day cells always keep the underline and marks space so rows stay even
 @Composable
-private fun RowScope.Cell(text: String, underline: Boolean = false, marks: DayMarks?) {
-    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.Cell(text: String, underline: Boolean = false, marks: DayMarks?, onClick: (() -> Unit)? = null) {
+    Column(
+        modifier = Modifier.weight(1f).let { if (onClick != null) it.lightClickable(onClick = onClick) else it },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Column(modifier = Modifier.width(IntrinsicSize.Max)) {
             LightText(text = text, variant = LightTextVariant.Copy, lineHeight = 1.1.em)
             if (marks != null) {
