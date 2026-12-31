@@ -49,7 +49,12 @@ class BrowseSettingsScreen(
                     options = BrowseView.entries,
                     selected = view,
                     optionLabel = { it.label },
-                    onSelect = { scope.launch { store.setView(it) } },
+                    onSelect = {
+                        scope.launch {
+                            store.setView(it)
+                            goBack()
+                        }
+                    },
                     modifier = Modifier.padding(horizontal = 1f.gridUnitsAsDp()),
                 )
             }
