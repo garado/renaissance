@@ -12,6 +12,8 @@
   import { modals } from '../lib/modals.svelte'
   import { CalendarDrag, type CalendarEntry } from '../lib/calendar-drag.svelte'
   import { glide } from '../lib/scroll-anim'
+  import { api, call } from '../lib/api'
+  import { Live } from '../lib/live'
   import { tip } from '../lib/tooltip.svelte'
 
   const VISIBLE = 3
@@ -35,9 +37,29 @@
     const from = first
     const to = addDays(first, count - 1)
     clearTimeout(loadTimer)
-    loadTimer = setTimeout(() => void calendarEvents.load(from, to), 150)
+    loadTimer = setTimeout(() => {
+      void calendarEvents.load(from, to)
+      void loadWorked(from, to)
+    }, 150)
     return () => clearTimeout(loadTimer)
   })
+
+  // like Home: a scheduled task counts as ticked on a day it was worked on
+  let worked = $state(new Set<string>())
+  let range = { from: '', to: '' }
+  async function loadWorked(from = range.from, to = range.to) {
+    range = { from, to }
+    try {
+      const logs = await call(api.GET('/work-logs', { params: { query: { from, to } } }))
+      worked = new Set(logs.filter((l) => l.task_id).map((l) => `${l.task_id}:${l.worked_on}`))
+    } catch {}
+  }
+  const live = new Live(() => loadWorked())
+  $effect(() => {
+    void live.sync().then(() => live.start())
+    return () => live.stop()
+  })
+  const workedOn = (i: DatedItem, d: string) => !i.due && i.subtask === undefined && !!i.task && worked.has(`${i.task.id}:${d}`)
 
   const colWidth = () => (scroller ? scroller.clientWidth / VISIBLE : 1)
   const indexOf = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000)
@@ -117,7 +139,7 @@
   // all entries for a day (completed things sorted last)
   const entriesOf = (d: string): Entry[] => {
     const events = calendarEvents.byDay.get(d) ?? []
-    const items = calendarItems.byDay.get(d) ?? []
+    const items = (calendarItems.byDay.get(d) ?? []).map((i) => (!i.done && workedOn(i, d) ? { ...i, done: true } : i))
     return [
       ...events.filter((e) => e.all_day).map((e) => ({ key: e.id, event: e })),
       ...items.filter((i) => !i.done).map((i) => ({ key: i.key, item: i })),
