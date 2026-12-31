@@ -16,6 +16,8 @@ data class Campaign(
     val blocked: Boolean = false,
     val counters: List<Counter> = emptyList(),
     val habits: List<Habit> = emptyList(),
+    val priority: String? = null,
+    @SerialName("updated_at") val updatedAt: String = "",
 ) {
     val live: Boolean get() = status != "done" && status != "dropped"
 }

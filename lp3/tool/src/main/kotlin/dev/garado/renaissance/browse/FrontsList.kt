@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.data.AppLists
@@ -12,7 +13,7 @@ import dev.garado.renaissance.ui.NavRow
 import dev.garado.renaissance.ui.Note
 
 @Composable
-fun FrontsList(data: Loaded<AppLists>, onOpen: (Front) -> Unit) {
+fun FrontsList(data: Loaded<AppLists>, sort: FrontSort, onOpen: (Front) -> Unit) {
     when (data) {
         Loaded.Idle -> Note("Not connected")
         Loaded.Loading -> Note("Loading")
@@ -20,8 +21,9 @@ fun FrontsList(data: Loaded<AppLists>, onOpen: (Front) -> Unit) {
         is Loaded.Ok -> if (data.value.fronts.isEmpty()) {
             Note("No fronts")
         } else {
+            val fronts = remember(data.value.fronts, sort) { sortFronts(data.value.fronts, sort) }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
-                items(data.value.fronts, key = { it.id }) { front -> NavRow(front.name) { onOpen(front) } }
+                items(fronts, key = { it.id }) { front -> NavRow(front.name) { onOpen(front) } }
             }
         }
     }

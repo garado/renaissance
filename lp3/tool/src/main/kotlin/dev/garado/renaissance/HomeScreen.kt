@@ -136,7 +136,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
     }
 
     fun openFront(front: Front) {
-        navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.data) })
+        navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.data, browseSettings) })
     }
 
     fun openCampaign(campaign: Campaign) = openCampaignById(campaign.id)

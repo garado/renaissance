@@ -33,6 +33,7 @@ data class Task(
     val version: Int = 1,
     val schedule: List<String> = emptyList(),
     @SerialName("completed_at") val completedAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String = "",
 ) {
     val open: Boolean get() = status == "todo" || status == "started"
 }

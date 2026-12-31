@@ -2,7 +2,8 @@ package dev.garado.renaissance.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,6 +12,8 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 
+// options wrap onto more lines when they don't fit
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> ChoiceRow(
     label: String,
@@ -22,8 +25,9 @@ fun <T> ChoiceRow(
 ) {
     Column(modifier = modifier) {
         LightText(text = label, variant = LightTextVariant.Detail)
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(1.5f.gridUnitsAsDp()),
+            verticalArrangement = Arrangement.spacedBy(0.25f.gridUnitsAsDp()),
             modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
         ) {
             options.forEach { option ->

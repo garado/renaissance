@@ -1,6 +1,7 @@
 package dev.garado.renaissance.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.ui.ChoiceRow
 import kotlinx.coroutines.launch
 
+// every choice saves and goes straight back to the list
 class BrowseSettingsScreen(
     sealedActivity: SealedLightActivity,
     private val store: BrowseSettingsStore,
@@ -31,7 +33,17 @@ class BrowseSettingsScreen(
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
         val view by store.view.collectAsState(initial = null)
+        val campaignSort by store.campaignSort.collectAsState(initial = null)
+        val frontSort by store.frontSort.collectAsState(initial = null)
+        val dormant by store.dormant.collectAsState(initial = null)
         val scope = rememberCoroutineScope()
+
+        fun choose(save: suspend () -> Unit) {
+            scope.launch {
+                save()
+                goBack()
+            }
+        }
 
         LightTheme(colors = themeColors) {
             Column(
@@ -44,19 +56,22 @@ class BrowseSettingsScreen(
                     center = LightTopBarCenter.Text("Browse"),
                 )
 
-                ChoiceRow(
-                    label = "View",
-                    options = BrowseView.entries,
-                    selected = view,
-                    optionLabel = { it.label },
-                    onSelect = {
-                        scope.launch {
-                            store.setView(it)
-                            goBack()
-                        }
-                    },
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(1.5f.gridUnitsAsDp()),
                     modifier = Modifier.padding(horizontal = 1f.gridUnitsAsDp()),
-                )
+                ) {
+                    ChoiceRow("View", BrowseView.entries, view, { it.label }, { choose { store.setView(it) } })
+                    when (view) {
+                        BrowseView.CAMPAIGNS -> {
+                            ChoiceRow("Sort", CampaignSort.entries, campaignSort, { it.label }, { choose { store.setCampaignSort(it) } })
+                            ChoiceRow("Dormant", DormantShown.entries, dormant, { it.label }, { choose { store.setDormant(it) } })
+                        }
+                        BrowseView.FRONTS -> {
+                            ChoiceRow("Sort", FrontSort.entries, frontSort, { it.label }, { choose { store.setFrontSort(it) } })
+                        }
+                        null -> {}
+                    }
+                }
             }
         }
     }

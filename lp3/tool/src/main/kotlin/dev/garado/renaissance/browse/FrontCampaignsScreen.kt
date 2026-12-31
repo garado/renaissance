@@ -29,15 +29,20 @@ class FrontCampaignsScreen(
     sealedActivity: SealedLightActivity,
     private val frontId: String,
     private val data: AppData,
+    private val settings: BrowseSettingsStore,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
         val loaded by data.lists.collectAsState()
+        val sort by settings.campaignSort.collectAsState(initial = CampaignSort.FRONT)
+        val dormant by settings.dormant.collectAsState(initial = DormantShown.SHOW)
         val lists = (loaded as? Loaded.Ok)?.value
         val front = lists?.fronts?.firstOrNull { it.id == frontId }
-        val campaigns = remember(lists) { lists?.campaigns?.filter { it.frontId == frontId }.orEmpty() }
+        val campaigns = remember(lists, sort, dormant) {
+            lists?.let { sortCampaigns(it.campaigns.filter { c -> c.frontId == frontId }, it.tasks, sort, dormant) }.orEmpty()
+        }
 
         LightTheme(colors = themeColors) {
             Box(modifier = Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
