@@ -16,6 +16,10 @@ import dev.garado.renaissance.api.WorkLogCreate
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -44,7 +48,7 @@ fun appLists(fronts: List<Front>, campaigns: List<Campaign>, tasks: List<Task>):
     return AppLists(fronts, live, tasks)
 }
 
-class AppData(private val api: Api, private val scope: CoroutineScope) {
+class AppData(private val api: Api, private val scope: CoroutineScope, private val cache: AppCache? = null) {
     private val _lists = MutableStateFlow<Loaded<AppLists>>(Loaded.Idle)
     val lists: StateFlow<Loaded<AppLists>> = _lists.asStateFlow()
 
@@ -70,10 +74,32 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
     private var config: ServerConfig? = null
     private var job: Job? = null
 
+    // cache writes and deletes take turns; a write started before an unpair is dropped
+    private val cacheLock = Mutex()
+    private var generation = 0
+
+    // the saved copy for this server, if nothing is on screen yet; doesn't touch the network.
+    // writes go to that server from here on, so offline they fail with the real network error.
+    suspend fun showCached(config: ServerConfig) {
+        if (_lists.value is Loaded.Ok) return
+        val saved = withContext(Dispatchers.IO) { cache?.read() } ?: return
+        if (saved.serverUrl != config.url || _lists.value is Loaded.Ok) return
+        this.config = config
+        _lists.value = Loaded.Ok(appLists(saved.fronts, saved.campaigns, saved.tasks))
+        // a day-old timer, events or logs may be wrong
+        if (saved.day == LocalDate.now().toString()) {
+            _running.value = saved.running
+            _events.value = saved.events
+            _todayLogs.value = saved.todayLogs
+        }
+    }
+
+    // keeps what's on screen (e.g. the saved copy) while it loads, and if loading fails
     fun load(config: ServerConfig) {
         this.config = config
-        _lists.value = Loaded.Loading
-        fetch(config)
+        val showing = _lists.value is Loaded.Ok
+        if (!showing) _lists.value = Loaded.Loading
+        fetch(config, quiet = showing)
     }
 
     private fun refresh() {
@@ -83,6 +109,7 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
 
     private fun fetch(config: ServerConfig, quiet: Boolean = false) {
         job?.cancel()
+        val gen = generation
         job = scope.launch {
             val result = try {
                 coroutineScope {
@@ -91,13 +118,17 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
                     val tasks = async { api.tasks(config) }
                     val timer = async { api.timer(config) }
                     val today = LocalDate.now().toString()
-                    // a missing calendar mustn't fail the rest
-                    val events = async { orEmpty { api.calendarEvents(config, today, today) } }
-                    val logs = async { orEmpty { api.workLogs(config, today).filter { it.workedOn == today } } }
+                    // a calendar or log hiccup keeps what we had rather than failing the rest
+                    val events = async { orNull { api.calendarEvents(config, today, today) } }
+                    val logs = async { orNull { api.workLogs(config, today).filter { it.workedOn == today } } }
                     val lists = appLists(fronts.await(), campaigns.await(), tasks.await())
                     _running.value = timer.await()
-                    _events.value = events.await()
-                    _todayLogs.value = logs.await()
+                    events.await()?.let { _events.value = it }
+                    logs.await()?.let { _todayLogs.value = it }
+                    val saved = CachedData(config.url, today, lists.fronts, lists.campaigns, lists.tasks, _running.value, _events.value, _todayLogs.value)
+                    cacheLock.withLock {
+                        if (gen == generation) withContext(Dispatchers.IO) { cache?.write(saved) }
+                    }
                     Loaded.Ok(lists)
                 }
             } catch (e: CancellationException) {
@@ -109,22 +140,28 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         }
     }
 
-    private suspend fun <T> orEmpty(load: suspend () -> List<T>): List<T> = try {
+    private suspend fun <T> orNull(load: suspend () -> T): T? = try {
         load()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        emptyList()
+        null
     }
 
-    fun clear() {
+    // the server the shown data came from
+    val serverUrl: String? get() = config?.url
+
+    // forgets what's on screen; the saved copy goes too only when [forget] (unpairing)
+    fun clear(forget: Boolean = false) {
         job?.cancel()
+        generation++
         config = null
         _lists.value = Loaded.Idle
         _running.value = null
         _events.value = emptyList()
         _todayLogs.value = emptyList()
         loggedHere.clear()
+        if (forget) scope.launch { cacheLock.withLock { withContext(Dispatchers.IO) { cache?.delete() } } }
     }
 
     suspend fun toggleWorkLog(taskId: String) {
@@ -188,7 +225,7 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
     // empty when there's no calendar
     suspend fun eventsBetween(from: LocalDate, to: LocalDate): List<CalendarEvent> {
         val config = config ?: return emptyList()
-        return orEmpty { api.calendarEvents(config, from.toString(), to.toString()) }
+        return orNull { api.calendarEvents(config, from.toString(), to.toString()) }.orEmpty()
     }
 
     // timed, by hand and journal entries from the last [days] days; newest day first, timed by start within a day

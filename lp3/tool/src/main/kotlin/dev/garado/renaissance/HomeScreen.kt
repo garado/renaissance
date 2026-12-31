@@ -39,6 +39,8 @@ import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.AppCache
+import java.io.File
 import dev.garado.renaissance.browse.BrowseSettingsScreen
 import dev.garado.renaissance.browse.BrowseSettingsStore
 import dev.garado.renaissance.tabs.Tab
@@ -55,7 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>() {
+class HomeScreenViewModel(private val store: ServerStore, cache: AppCache? = null) : LightViewModel<Unit>() {
     private val api = Api()
 
     private val _tab = MutableStateFlow(Tab.HOME)
@@ -69,7 +71,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
     private val _pairError = MutableStateFlow<String?>(null)
     val pairError: StateFlow<String?> = _pairError.asStateFlow()
 
-    val data = AppData(api, viewModelScope)
+    val data = AppData(api, viewModelScope, cache)
 
     // only the latest check may write the status
     private var checkJob: Job? = null
@@ -95,20 +97,25 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
     }
 
     fun unpair() {
+        data.clear(forget = true)
         viewModelScope.launch { store.clear() }
     }
 
     fun recheck() = check(server.value)
 
+    // shows the saved copy at once, then checks and loads; what's shown stays if that fails (offline)
     private fun check(config: ServerConfig?) {
         checkJob?.cancel()
-        data.clear()
         if (config == null) {
+            // also the moment before the saved pairing is read, so the saved copy stays
+            data.clear()
             _status.value = ConnectionStatus.UNPAIRED
             return
         }
+        if (data.serverUrl != null && data.serverUrl != config.url) data.clear()
         _status.value = ConnectionStatus.CHECKING
         checkJob = viewModelScope.launch {
+            data.showCached(config)
             val result = api.check(config)
             ensureActive()
             _status.value = result
@@ -128,7 +135,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
     override val viewModelClass: Class<HomeScreenViewModel>
         get() = HomeScreenViewModel::class.java
 
-    override fun createViewModel() = HomeScreenViewModel(ServerStore(lightContext.dataStore))
+    override fun createViewModel() = HomeScreenViewModel(ServerStore(lightContext.dataStore), AppCache(File(lightContext.filesDir, "cache.json")))
 
     val browseSettings by lazy { BrowseSettingsStore(lightContext.dataStore) }
 
