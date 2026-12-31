@@ -7,6 +7,7 @@ import dev.garado.renaissance.data.appLists
 import dev.garado.renaissance.search.ResultKind
 import dev.garado.renaissance.search.groupResults
 import dev.garado.renaissance.search.searchAll
+import dev.garado.renaissance.search.searchTargets
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -38,6 +39,12 @@ class SearchTest {
         assertEquals(listOf(ResultKind.CAMPAIGN, ResultKind.TASK), groups.map { it.first })
         assertEquals(listOf("Develop app", "Develop app"), groups.last().second.map { it.sub })
         assertEquals("Work", groups.first().second.single().sub)
+    }
+
+    @Test
+    fun `log targets are live campaigns and open tasks in a campaign`() {
+        val withInbox = lists.copy(tasks = lists.tasks + Task("t4", null, "App idea", "todo"))
+        assertEquals(listOf("Develop app", "Write app tests"), searchTargets(withInbox, "app").map { it.title })
     }
 
     @Test

@@ -23,7 +23,7 @@ data class LogForm(
         val note = note.trim().ifEmpty { null }
         when (type) {
             LogType.WORK -> {
-                requireNotNull(campaignId) { "Pick a campaign" }
+                requireNotNull(campaignId) { "Pick a campaign or task" }
                 WorkLogCreate(id, campaignId, taskId, date.toString(), parseDuration(duration), note)
             }
             LogType.JOURNAL -> {

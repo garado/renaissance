@@ -23,7 +23,8 @@ import com.thelightphone.sdk.ui.lightClickable
 import dev.garado.renaissance.HomeScreen
 import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.search.ResultKind
-import dev.garado.renaissance.search.SearchResult
+import dev.garado.renaissance.search.GroupedResults
+import dev.garado.renaissance.search.SearchBar
 import dev.garado.renaissance.search.groupResults
 import dev.garado.renaissance.search.searchAll
 import dev.garado.renaissance.ui.MetaLine
@@ -38,35 +39,17 @@ fun HomeScreen.editSearch() {
     }
 }
 
-// in place of the title bar: search icon, the query (tap to edit), × to clear
 @Composable
 fun SearchHeader(screen: HomeScreen) {
-    val query = screen.searchQuery.value
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(3f.gridUnitsAsDp())
-            .padding(horizontal = 1f.gridUnitsAsDp()),
-    ) {
-        LightIcon(icon = LightIcons.SEARCH, size = 1.25f, modifier = Modifier.padding(end = 0.75f.gridUnitsAsDp()))
-        LightText(
-            text = query.ifEmpty { "Search" },
-            variant = LightTextVariant.Copy,
-            lighten = query.isEmpty(),
-            maxLines = 1,
-            modifier = Modifier.weight(1f).lightClickable { screen.editSearch() },
-        )
-        if (query.isNotEmpty()) {
-            LightIcon(
-                icon = LightIcons.CLOSE, size = 1.25f, contentDescription = "Clear",
-                modifier = Modifier.lightClickable {
-                    screen.searchQuery.value = ""
-                    screen.editSearch()
-                },
-            )
-        }
-    }
+    SearchBar(
+        query = screen.searchQuery.value,
+        placeholder = "Search",
+        onEdit = { screen.editSearch() },
+        onClear = {
+            screen.searchQuery.value = ""
+            screen.editSearch()
+        },
+    )
 }
 
 @Composable
@@ -75,43 +58,16 @@ fun SearchTab(screen: HomeScreen) {
     val query = screen.searchQuery.value
     val lists = (loaded as? Loaded.Ok)?.value
     val groups = remember(lists, query) { lists?.let { groupResults(searchAll(it, query)) }.orEmpty() }
-    val row = 1f.gridUnitsAsDp()
 
     if (query.isNotBlank() && lists != null && groups.isEmpty()) {
         Note("No results")
         return
     }
-    LazyColumn {
-        groups.forEachIndexed { g, (kind, results) ->
-            item(key = "group-$kind") {
-                LightText(
-                    text = kind.label,
-                    variant = LightTextVariant.Detail,
-                    lighten = true,
-                    modifier = Modifier.padding(top = if (g == 0) 0f.gridUnitsAsDp() else 1.5f.gridUnitsAsDp()),
-                )
-            }
-            results.forEachIndexed { i, r ->
-                item(key = "${r.kind}-${r.id}") {
-                    Box(Modifier.padding(top = if (i == 0) 0.5f.gridUnitsAsDp() else row)) {
-                        ResultRow(r) {
-                            when (r.kind) {
-                                ResultKind.CAMPAIGN -> screen.openCampaignById(r.id)
-                                ResultKind.FRONT -> screen.openFrontById(r.id)
-                                ResultKind.TASK -> screen.openTask(r.id)
-                            }
-                        }
-                    }
-                }
-            }
+    GroupedResults(groups, onPick = { r ->
+        when (r.kind) {
+            ResultKind.CAMPAIGN -> screen.openCampaignById(r.id)
+            ResultKind.FRONT -> screen.openFrontById(r.id)
+            ResultKind.TASK -> screen.openTask(r.id)
         }
-    }
-}
-
-@Composable
-private fun ResultRow(r: SearchResult, onClick: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().lightClickable(onClick = onClick)) {
-        LightText(text = r.title, variant = LightTextVariant.Copy, lineHeight = TightLineHeight, lighten = r.closed, strikethrough = r.closed)
-        MetaLine(null, listOf(r.sub).filter { it.isNotEmpty() }, top = 0f)
-    }
+    })
 }

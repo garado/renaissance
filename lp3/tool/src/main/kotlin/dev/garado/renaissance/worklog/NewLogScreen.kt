@@ -36,8 +36,7 @@ import dev.garado.renaissance.event.parseDate
 import dev.garado.renaissance.ui.ChoiceRow
 import dev.garado.renaissance.ui.NoteField
 import dev.garado.renaissance.ui.editLongText
-import dev.garado.renaissance.ui.PickOption
-import dev.garado.renaissance.ui.PickScreen
+import dev.garado.renaissance.search.PickTargetScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -75,21 +74,10 @@ class NewLogScreen(
         val campaign = form.campaignId?.let { lists?.campaign(it) }
         val task = form.taskId?.let { lists?.task(it) }
 
-        fun pickCampaign() {
-            val options = lists?.campaigns.orEmpty().map { c ->
-                PickOption(c.id, c.name, lists?.fronts?.firstOrNull { it.id == c.frontId }?.name.orEmpty())
-            }
-            navigateTo(screenFactory = { PickScreen(it, "Campaign", options) }) { id ->
-                if (id != form.campaignId) form = form.copy(campaignId = id, taskId = null)
-            }
-        }
-
-        fun pickTask() {
-            val campaignId = form.campaignId ?: return
-            val options = listOf(PickOption(NO_TASK, "None")) +
-                lists?.tasks.orEmpty().filter { it.campaignId == campaignId && it.open }.map { PickOption(it.id, it.title) }
-            navigateTo(screenFactory = { PickScreen(it, "Task", options) }) { id ->
-                form = form.copy(taskId = id.takeIf { it != NO_TASK })
+        fun pickTarget() {
+            navigateTo(screenFactory = { PickTargetScreen(it, data) }) { target ->
+                form = form.copy(campaignId = target.campaignId, taskId = target.taskId)
+                error = null
             }
         }
 
@@ -122,13 +110,13 @@ class NewLogScreen(
                     ChoiceRow("Type", LogType.entries, form.type, { it.label }, { form = form.copy(type = it); error = null })
                     if (form.type == LogType.WORK) {
                         LightTextField(
-                            label = "Campaign", value = campaign?.name.orEmpty(), placeholder = "Select",
-                            onClick = ::pickCampaign, labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
+                            label = "For", value = task?.title ?: campaign?.name.orEmpty(), placeholder = "Campaign or task",
+                            onClick = ::pickTarget, labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
                         )
-                        if (form.campaignId != null) {
-                            LightTextField(
-                                label = "Task", value = task?.title.orEmpty(), placeholder = "None",
-                                onClick = ::pickTask, labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
+                        if (task != null && campaign != null) {
+                            LightText(
+                                text = campaign.name, variant = LightTextVariant.Detail, lighten = true,
+                                modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
                             )
                         }
                     }
@@ -166,9 +154,5 @@ class NewLogScreen(
                 )
             }
         }
-    }
-
-    private companion object {
-        const val NO_TASK = "none"
     }
 }
