@@ -63,7 +63,7 @@ class WorkLogsScreen(
                 Column(modifier = Modifier.fillMaxSize()) {
                     LightTopBar(
                         leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }),
-                        center = LightTopBarCenter.Text("Work logs"),
+                        center = LightTopBarCenter.Text("Recent logs"),
                     )
                     val list = (logs as? Loaded.Ok)?.value
                     if (!list.isNullOrEmpty()) {

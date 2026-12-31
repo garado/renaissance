@@ -35,7 +35,7 @@ fun CurrentWorkLog(running: RunningTimer?, onOpen: () -> Unit, onStop: () -> Uni
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        LightText(text = "Current work log", variant = LightTextVariant.Detail)
+        LightText(text = "Current log", variant = LightTextVariant.Detail)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
