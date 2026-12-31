@@ -690,6 +690,34 @@ describe('timer on a task', () => {
     assert.equal(s.work_log.task_title, 'Read ch. 4');
   });
 
+  test('a campaign session gets several tasks afterwards', async () => {
+    const { req, clock, front, campaign, task } = await setup();
+    const c = await campaign((await front()).id);
+    const other = await campaign((await front('social')).id, { name: 'Other' });
+    const a = await task({ campaign_id: c.id, title: 'a' });
+    const b = await task({ campaign_id: c.id, title: 'b' });
+    const x = await task({ campaign_id: other.id, title: 'x' });
+    await req('POST', '/timer/start', { campaign_id: c.id });
+    clock.advance(30);
+    const { stopped } = (await req('POST', '/timer/stop')).body;
+    assert.deepEqual([stopped.task_id, stopped.task_ids], [null, []]);
+
+    const edited = await req('PATCH', `/work-logs/${stopped.id}`, { version: stopped.version, task_ids: [b.id, a.id, b.id] });
+    assert.deepEqual([edited.body.task_ids, edited.body.task_id, edited.body.task_title, edited.body.minutes], [[b.id, a.id], b.id, 'b', 30]);
+    assert.deepEqual((await req('GET', `/work-logs?task_id=${a.id}`)).body.map((l: any) => l.id), [stopped.id]);
+    assert.equal((await req('PATCH', `/work-logs/${stopped.id}`, { version: edited.body.version, task_ids: [x.id] })).status, 400);
+
+    // deleting one of several tasks keeps the log; moving it to another campaign clears the tasks
+    await req('PATCH', `/tasks/${a.id}`, { version: 1, deleted: true });
+    assert.equal((await req('GET', '/work-logs')).body.length, 1);
+    const moved = (await req('PATCH', `/work-logs/${stopped.id}`, { version: edited.body.version, campaign_id: other.id })).body;
+    assert.deepEqual([moved.task_ids, moved.task_id], [[], null]);
+
+    const made = (await req('POST', '/work-logs', { campaign_id: c.id, task_ids: [b.id] })).body;
+    assert.deepEqual([made.task_ids, made.task_id], [[b.id], b.id]);
+    assert.equal((await req('POST', '/work-logs', { note: 'journal', task_ids: [b.id] })).status, 400);
+  });
+
   test('an inbox task, an unknown task, or nothing at all is 400', async () => {
     const { req, task } = await setup();
     const t = await task();

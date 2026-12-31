@@ -38,7 +38,7 @@ export type Changes = Record<string, [unknown, unknown]>;
 export const FRONT_FIELDS = ['slug', 'name', 'description', 'status', 'color', 'position'] as const;
 export const CAMPAIGN_FIELDS = ['front_id', 'group_id', 'kind', 'name', 'description', 'status', 'priority', 'due_on', 'scheduled_on', 'position', 'tasks_inherit_priority', 'tasks_inherit_dates', 'blocked_by'] as const;
 export const TASK_FIELDS = ['campaign_id', 'title', 'notes', 'checklist', 'status', 'priority', 'scheduled_on', 'due_on', 'repeat', 'repeat_from', 'position', 'sensitive', 'priority_inherit', 'schedule', 'blocked_by', 'related'] as const;
-export const WORK_LOG_FIELDS = ['campaign_id', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
+export const WORK_LOG_FIELDS = ['campaign_id', 'task_id', 'task_ids', 'worked_on', 'minutes', 'note', 'counter_id', 'amount', 'sensitive'] as const;
 export const COUNTER_FIELDS = ['name', 'measure', 'target', 'period', 'window_days', 'position'] as const;
 export const GROUP_FIELDS = ['name', 'position'] as const;
 export const HABIT_FIELDS = ['campaign_id', 'name', 'per_week', 'status', 'position'] as const;
@@ -79,7 +79,10 @@ export function campaignLike(r: Row): CampaignLike {
 }
 
 export function toWorkLog(row: Row): WorkLog {
-  return { ...(row as WorkLog), sensitive: flag(row.sensitive) };
+  return {
+    ...(row as WorkLog), sensitive: flag(row.sensitive),
+    task_ids: Array.isArray(row.task_ids) ? row.task_ids : JSON.parse((row.task_ids as string) || '[]'),
+  };
 }
 
 export function toColumn(value: unknown): unknown {

@@ -5,6 +5,7 @@
   import { errorMessage } from '../lib/session.svelte'
   import Markdown from './Markdown.svelte'
   import { amountText } from '../lib/counters'
+  import { store } from '../lib/store.svelte'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -30,6 +31,10 @@
   })
 
   const running = (l: WorkLog) => l.started_at !== null && l.ended_at === null
+  const taskNames = (l: WorkLog) => {
+    const names = l.task_ids.map((id) => store.task(id)?.title).filter((t) => t !== undefined)
+    return names.length > 0 ? names.join(', ') : (l.task_title ?? 'campaign')
+  }
 </script>
 
 <section>
@@ -52,7 +57,7 @@
           >
             <span class="day muted">{shortDate(log.worked_on)}</span>
             {#if !taskId || running(log) || log.minutes || (log.amount && log.counter_name)}
-            <span class={['name', { bare: taskId }]}>{taskId ? '' : (log.task_title ?? 'campaign')}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="muted dur">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
+            <span class={['name', { bare: taskId }]}>{taskId ? '' : taskNames(log)}{#if running(log)}<span class="running">running</span>{:else if log.minutes}<span class="muted dur">({formatDuration(log.minutes)})</span>{/if}{#if log.amount && log.counter_name}<span class="muted dur">{amountText(log.amount, log.counter_name)}</span>{/if}</span>
             {/if}
             {#if log.note}<div class="note"><Markdown text={log.note} /></div>{/if}
           </div>

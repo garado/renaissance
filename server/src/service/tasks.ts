@@ -132,7 +132,8 @@ export class Tasks extends Campaigns {
       if (unspawn) this.dropRepeat(unspawn, batch);
       if (del) {
         const restoreBatch = del === 'restore' ? this.deleteBatchOf(id) : null;
-        this.cascade('work_logs', 'work_log', 'task_id = ?', [id], changes.deleted_at, batch, restoreBatch);
+        // a log naming other tasks too stays
+        this.cascade('work_logs', 'work_log', 'task_id = ? AND json_array_length(task_ids) <= 1', [id], changes.deleted_at, batch, restoreBatch);
       }
       const progressed = ('status' in changes && (patch.status === 'started' || patch.status === 'done'))
         || ('checklist' in changes && ticked(changes.checklist[1]) > ticked(changes.checklist[0]));

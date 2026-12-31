@@ -45,6 +45,7 @@ Show front names bare ("Intellectual", not "The intellectual front"). Fronts are
   - `measure` is `count`, where logs add an `amount` by naming `counter_id`, or `time`, which adds up the minutes of all the campaign's logs.
   - `period` is `total`, `week`, `month`, `year`, or `rolling` with `window_days`.
 - **Calendar events:** not stored here. The server proxies a CalDAV calendar, set on the settings page (stored in `settings`; the password is never sent back; `CALDAV_URL`/`CALDAV_USER`/`CALDAV_PASSWORD` in `server/.env` are the fallback), through `/calendar-events` (`src/caldav.ts`, `src/ical.ts`). Edits send the `etag`, and they rewrite only the fields Renaissance owns, keeping alarms, locations and the rest. Repeating events are expanded here and are read-only. Tests use a fake CalDAV server (`test/caldav.test.ts`).
+- **Work log tasks:** `task_ids` lists the campaign's tasks worked on in a session (added in the log window, also after a campaign timer). `task_id` is the first (the one a timer ran on), kept for the LP3 client. A day's log ticks the "scheduled" of every task in it. Deleting a task deletes only logs naming just that task.
 - **Timer:** starts a work log. `/timer/resume` restarts the last stopped log.
 - **Review** (`#/review`, key 6): view "needs action" lists open tasks and live campaigns with no priority, or with neither a scheduled nor a due date (ongoing campaigns only need a priority; their tasks still need both), with inline priority and date controls; a row leaves once it has both.
 - **Settings page** (`#/settings`):

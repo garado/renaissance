@@ -1206,7 +1206,7 @@ export interface components {
         };
         /** @description Time spent on a campaign on a given day, added by hand (also after the fact). Without a campaign it's a journal entry. */
         WorkLog: {
-            /** @description Subtasks of the log's task newly ticked while it was timed (read-only, from the event log). Empty for untimed logs. */
+            /** @description Subtasks of the log's tasks newly ticked while it was timed (read-only, from the event log). Empty for untimed logs. */
             ticked: string[];
             /** @description Blurred in lists until revealed. */
             sensitive: boolean;
@@ -1215,9 +1215,11 @@ export interface components {
             campaign_id: string | null;
             worked_on: components["schemas"]["Date"];
             minutes: number | null;
-            /** @description The task this was for, when timed on a task. */
+            /** @description The first of task_ids (the task a timer ran on), or null (read-only). */
             task_id: string | null;
-            /** @description Current title of that task (read-only). */
+            /** @description Tasks of the campaign worked on in this session. A day's logs tick these tasks' "scheduled". */
+            task_ids: components["schemas"]["Ulid"][];
+            /** @description Current title of task_id (read-only). */
             task_title: string | null;
             note: string | null;
             /** @description The counter of the same campaign this log counts toward; needs an amount. */
@@ -1248,8 +1250,10 @@ export interface components {
             id?: components["schemas"]["Ulid"];
             /** @description Leave out or null for a journal entry. */
             campaign_id?: string | null;
-            /** @description A task of that campaign, for a log about one task. */
+            /** @description A task of that campaign, for a log about one task. Ignored when task_ids is given. */
             task_id?: string | null;
+            /** @description Tasks of that campaign worked on in this session. */
+            task_ids?: components["schemas"]["Ulid"][];
             /** @description Defaults to today. Can't be in the future. */
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;
@@ -1263,7 +1267,10 @@ export interface components {
             /** @description Blurred in lists until revealed. */
             sensitive?: boolean;
             version: components["schemas"]["Version"];
+            /** @description Moving the log to another campaign without task_ids clears its tasks. */
             campaign_id?: string | null;
+            /** @description Tasks of the log's campaign worked on in this session; replaces the list. */
+            task_ids?: components["schemas"]["Ulid"][];
             worked_on?: components["schemas"]["Date"];
             minutes?: number | null;
             note?: string | null;
@@ -2136,6 +2143,7 @@ export interface operations {
                 from?: components["schemas"]["Date"];
                 to?: components["schemas"]["Date"];
                 campaign_id?: components["schemas"]["Ulid"];
+                /** @description Logs naming this task (in task_ids). */
                 task_id?: components["schemas"]["Ulid"];
             };
             header?: never;

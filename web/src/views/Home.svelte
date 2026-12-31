@@ -132,7 +132,7 @@
       if (!hit) continue
       const c = campaign(t.campaign_id)
       // scheduled and already worked on that day
-      if (hit.label === 'scheduled' && c && !loggedHere.has(t.id) && logs.some((l) => l.task_id === t.id && l.worked_on === day)) continue
+      if (hit.label === 'scheduled' && c && !loggedHere.has(t.id) && logs.some((l) => l.task_ids.includes(t.id) && l.worked_on === day)) continue
       out.push({
         key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
         ...hit, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
@@ -196,7 +196,7 @@
   let loggedHere = $state(new Map<string, WorkLog>())
   const workTick = (t: Task, campaignId: string) => {
     const mine = loggedHere.get(t.id)
-    const worked = logs.some((l) => l.task_id === t.id && l.worked_on === today)
+    const worked = logs.some((l) => l.task_ids.includes(t.id) && l.worked_on === today)
     return {
       done: worked, started: t.status === 'started', toggle: () => toggleWorked(t, campaignId),
       tip: mine ? 'undo' : worked ? 'worked on today' : 'log work',
@@ -212,7 +212,7 @@
         const next = new Map(loggedHere)
         next.delete(t.id)
         loggedHere = next
-      } else if (!logs.some((l) => l.task_id === t.id && l.worked_on === today)) {
+      } else if (!logs.some((l) => l.task_ids.includes(t.id) && l.worked_on === today)) {
         const log = await call(api.POST('/work-logs', { body: { id: ulid(), campaign_id: campaignId, task_id: t.id, worked_on: today } }))
         logs = [log, ...logs]
         loggedHere = new Map(loggedHere).set(t.id, log)

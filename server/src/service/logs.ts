@@ -11,7 +11,7 @@ export class Logs extends Tasks {
     if (q.from) { where.push('w.worked_on >= ?'); args.push(q.from); }
     if (q.to) { where.push('w.worked_on <= ?'); args.push(q.to); }
     if (q.campaign_id) { where.push('w.campaign_id = ?'); args.push(q.campaign_id); }
-    if (q.task_id) { where.push('w.task_id = ?'); args.push(q.task_id); }
+    if (q.task_id) { where.push('EXISTS (SELECT 1 FROM json_each(w.task_ids) j WHERE j.value = ?)'); args.push(q.task_id); }
     return this.queryWorkLogs(`WHERE ${where.join(' AND ')} ORDER BY w.worked_on DESC, w.created_at DESC`, ...args);
   }
 
@@ -29,10 +29,10 @@ export class Logs extends Tasks {
     ).map(toWorkLog));
   }
 
-  // subtasks newly ticked on a timed log's task between its start and stop (or now), from the event log
+  // subtasks newly ticked on a timed log's tasks between its start and stop (or now), from the event log
   protected withTicked(logs: WorkLog[]): WorkLog[] {
-    const timed = logs.filter((l) => l.task_id && l.started_at);
-    const ids = [...new Set(timed.map((l) => l.task_id as string))];
+    const timed = logs.filter((l) => l.task_ids.length > 0 && l.started_at);
+    const ids = [...new Set(timed.flatMap((l) => l.task_ids))];
     type Item = { text: string; done: boolean };
     const changes = new Map<string, { at: string; before: Item[]; after: Item[] }[]>();
     for (let i = 0; i < ids.length; i += 500) {
@@ -51,13 +51,28 @@ export class Logs extends Tasks {
     }
     const now = this.now();
     return logs.map((l) => {
-      if (!l.task_id || !l.started_at) return { ...l, ticked: [] };
+      if (!l.started_at) return { ...l, ticked: [] };
       const end = l.ended_at ?? now;
-      const during = (changes.get(l.task_id) ?? []).filter((c) => c.at >= l.started_at! && c.at <= end);
-      if (during.length === 0) return { ...l, ticked: [] };
-      const doneBefore = new Set(during[0].before.filter((i) => i.done).map((i) => i.text));
-      return { ...l, ticked: during.at(-1)!.after.filter((i) => i.done && !doneBefore.has(i.text)).map((i) => i.text) };
+      const ticked = l.task_ids.flatMap((taskId) => {
+        const during = (changes.get(taskId) ?? []).filter((c) => c.at >= l.started_at! && c.at <= end);
+        if (during.length === 0) return [];
+        const doneBefore = new Set(during[0].before.filter((i) => i.done).map((i) => i.text));
+        return during.at(-1)!.after.filter((i) => i.done && !doneBefore.has(i.text)).map((i) => i.text);
+      });
+      return { ...l, ticked };
     });
+  }
+
+  // tasks a log names: deduped, all live and in the log's campaign
+  protected logTasks(ids: string[], campaignId: string | null): string[] {
+    const unique = [...new Set(ids)];
+    if (unique.length > 0 && !campaignId) throw badRequest('task_ids: journal entries have no tasks');
+    for (const taskId of unique) {
+      const task = this.row('tasks', taskId);
+      if (!task || task.deleted_at !== null) throw badRequest(`task_ids: ${taskId} does not exist`);
+      if (task.campaign_id !== campaignId) throw badRequest('task_ids: that task is in another campaign');
+    }
+    return unique;
   }
 
   createWorkLog(input: S['WorkLogCreate'], ctx: WriteCtx): Created<WorkLog> {
@@ -67,12 +82,7 @@ export class Logs extends Tasks {
       }
       const campaignId = input.campaign_id ?? null;
       if (campaignId) this.assertExists('campaigns', campaignId, 'campaign_id');
-      const taskId = input.task_id ?? null;
-      if (taskId) {
-        const task = this.row('tasks', taskId);
-        if (!task || task.deleted_at !== null) throw badRequest(`task_id: ${taskId} does not exist`);
-        if (task.campaign_id !== campaignId) throw badRequest('task_id: that task is in another campaign');
-      }
+      const taskIds = this.logTasks(input.task_ids ?? (input.task_id ? [input.task_id] : []), campaignId);
       const workedOn = input.worked_on ?? this.today();
       this.assertNotFuture(workedOn);
       if (!campaignId && input.minutes) throw badRequest('minutes: journal entries have no duration');
@@ -81,9 +91,9 @@ export class Logs extends Tasks {
       const id = input.id ?? ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, minutes, note, counter_id, amount, created_at, updated_at, sensitive)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, campaignId, taskId, workedOn, input.minutes ?? null, input.note ?? null,
+        `INSERT INTO work_logs (id, campaign_id, task_id, task_ids, worked_on, minutes, note, counter_id, amount, created_at, updated_at, sensitive)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, taskIds[0] ?? null, JSON.stringify(taskIds), workedOn, input.minutes ?? null, input.note ?? null,
         input.counter_id ?? null, input.amount ?? null, now, now, input.sensitive ? 1 : 0,
       );
       const entity = this.getWorkLog(id);
@@ -107,7 +117,13 @@ export class Logs extends Tasks {
         const pick = <K extends 'campaign_id' | 'counter_id' | 'amount'>(k: K) => (patch[k] !== undefined ? patch[k] : current[k]);
         this.assertCounting(pick('campaign_id') as string | null, pick('counter_id') as string | null, pick('amount') as number | null);
       }
-      const changes = diff(current, patch, WORK_LOG_FIELDS);
+      // tasks follow the campaign: moving the log elsewhere without naming tasks clears them
+      const campaignAfter = (patch.campaign_id !== undefined ? patch.campaign_id : current.campaign_id) as string | null;
+      const moved = campaignAfter !== current.campaign_id;
+      const taskIds = patch.task_ids !== undefined || moved
+        ? this.logTasks(patch.task_ids ?? [], campaignAfter)
+        : current.task_ids as string[];
+      const changes = diff(current, { ...patch, task_ids: taskIds, task_id: taskIds[0] ?? null }, WORK_LOG_FIELDS);
       const after = { ...current, ...Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, v[1]])) };
       if (!after.campaign_id && after.minutes) throw badRequest('minutes: journal entries have no duration');
       if (!after.campaign_id && !(after.note as string | null)?.trim()) throw badRequest('note: journal entries need one');
@@ -154,9 +170,9 @@ export class Logs extends Tasks {
       const id = ulid();
       const now = this.now();
       this.run(
-        `INSERT INTO work_logs (id, campaign_id, task_id, worked_on, started_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        id, campaignId, taskId, this.today(), now, now, now,
+        `INSERT INTO work_logs (id, campaign_id, task_id, task_ids, worked_on, started_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, campaignId, taskId, JSON.stringify(taskId ? [taskId] : []), this.today(), now, now, now,
       );
       const frontId = this.frontOfCampaign(campaignId);
       this.appendEvent(ctx, 'work_log', id, 'created', frontId, campaignId, this.getWorkLog(id));

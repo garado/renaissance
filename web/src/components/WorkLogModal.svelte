@@ -13,6 +13,9 @@
   import { timerState } from '../lib/timer.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import { autogrow } from '../lib/autogrow'
+  import { store } from '../lib/store.svelte'
+  import Select, { type SelectOption } from './Select.svelte'
+  import XIcon from 'phosphor-svelte/lib/XIcon'
 
   type WorkLog = components['schemas']['WorkLog']
 
@@ -37,10 +40,30 @@
   // svelte-ignore state_referenced_locally
   let journal = $state(start ? start.campaign_id === null : startJournal)
   // svelte-ignore state_referenced_locally
-  const task = start ? { id: start.task_id, title: start.task_title } : { id: taskId, title: taskTitle }
+  let taskIds = $state<string[]>(start ? start.task_ids : taskId ? [taskId] : [])
   // svelte-ignore state_referenced_locally
-  const taskCampaign = campaignId
-  const taskShown = $derived(task.id !== null && campaignId === taskCampaign)
+  const startTitles = new Map(start?.task_id ? [[start.task_id, start.task_title]] : taskId ? [[taskId, taskTitle]] : [])
+  // svelte-ignore state_referenced_locally
+  const startCampaign = campaignId
+  // tasks follow the campaign: switching campaigns hides them (and drops them on save)
+  const chosen = $derived(journal ? [] : taskIds.filter((id) => {
+    const t = store.task(id)
+    return t ? t.campaign_id === campaignId : campaignId === startCampaign
+  }))
+  const titleOf = (id: string) => store.task(id)?.title ?? startTitles.get(id) ?? '-'
+  const taskOptions = $derived.by((): SelectOption[] => {
+    const left = store.tasks.filter((t) => t.campaign_id === campaignId && t.status !== 'dropped' && !chosen.includes(t.id))
+    return [
+      { value: '', label: '-' },
+      ...left.filter((t) => t.status !== 'done').map((t) => ({ value: t.id, label: t.title })),
+      ...left.filter((t) => t.status === 'done').map((t) => ({ value: t.id, label: t.title, group: 'done' })),
+    ]
+  })
+  let adding = $state('')
+  function addTask(id: string) {
+    if (id && !taskIds.includes(id)) taskIds = [...chosen, id]
+    adding = ''
+  }
   let workedOn = $state(start?.worked_on ?? now)
   let duration = $state(start?.minutes ? formatDuration(start.minutes) : '')
   let note = $state(start?.note ?? '')
@@ -83,11 +106,11 @@
     return Number.isFinite(n) && n !== 0 ? n : undefined
   })
 
-  type Fields = { campaign_id: string | null; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null; sensitive: boolean }
+  type Fields = { campaign_id: string | null; task_ids: string[]; worked_on: string; minutes: number | null; note: string | null; counter_id: string | null; amount: number | null; sensitive: boolean }
 
   // svelte-ignore state_referenced_locally
   let saved: Fields | null = start
-    ? { campaign_id: start.campaign_id, worked_on: start.worked_on, minutes: start.minutes, note: start.note, counter_id: start.counter_id, amount: start.amount, sensitive: start.sensitive }
+    ? { campaign_id: start.campaign_id, task_ids: start.task_ids, worked_on: start.worked_on, minutes: start.minutes, note: start.note, counter_id: start.counter_id, amount: start.amount, sensitive: start.sensitive }
     : null
   // svelte-ignore state_referenced_locally
   let base = $state<WorkLog | null>(start)
@@ -101,16 +124,16 @@
     if (minutes === undefined && !journal) return 'Duration not understood. Try 45m, 1h, 1h 30m or 1.5h.'
     if (amount === undefined) return 'Amount must be a number other than 0.'
     const now: Fields = journal
-      ? { campaign_id: null, worked_on: workedOn, minutes: null, note: note.trim() || null, counter_id: null, amount: null, sensitive }
-      : { campaign_id: campaignId, worked_on: workedOn, minutes: minutes ?? null, note: note.trim() || null, counter_id: counting, amount, sensitive }
+      ? { campaign_id: null, task_ids: [], worked_on: workedOn, minutes: null, note: note.trim() || null, counter_id: null, amount: null, sensitive }
+      : { campaign_id: campaignId, task_ids: chosen, worked_on: workedOn, minutes: minutes ?? null, note: note.trim() || null, counter_id: counting, amount, sensitive }
     try {
       if (!base) {
-        base = await call(api.POST('/work-logs', { body: { id, ...now, task_id: taskShown && !journal ? task.id : null } }))
+        base = await call(api.POST('/work-logs', { body: { id, ...now } }))
         saved = now
         onSaved?.()
         return null
       }
-      const changes = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== saved![k as keyof Fields]))
+      const changes = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(saved![k as keyof Fields])))
       if (Object.keys(changes).length === 0) return undefined
       const send = (version: number) => call(api.PATCH('/work-logs/{id}', {
         params: { path: { id: base!.id } },
@@ -131,11 +154,11 @@
     }
   }
 
-  const fieldsKey = () => JSON.stringify([journal, sensitive, campaignId, workedOn, duration, note, counterId, amountText])
+  const fieldsKey = () => JSON.stringify([journal, sensitive, campaignId, chosen, workedOn, duration, note, counterId, amountText])
   // a new log closed untouched was a misclick: create nothing
   const untouched = fieldsKey()
   const autosave = new Autosave(persist)
-  watchChanges(() => JSON.stringify([journal, sensitive, campaignId, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
+  watchChanges(() => JSON.stringify([journal, sensitive, campaignId, chosen, workedOn, duration, note, counting, amountText]), () => autosave.schedule())
 
   async function resume() {
     await autosave.flush()
@@ -192,10 +215,17 @@
     <CampaignPicker campaigns={options} {fronts} bind:value={campaignId} />
   </div>
   {/if}
-  {#if taskShown && !journal}
+  {#if !journal && campaignId}
     <div class="row">
-      <span class="label">task</span>
-      <span>{task.title ?? ''}</span>
+      <span class="label">tasks</span>
+      <div class="tasks">
+        {#each chosen as id (id)}
+          <span class="task">{titleOf(id)}<button type="button" class="remove" onclick={() => (taskIds = chosen.filter((x) => x !== id))} aria-label="Remove task"><XIcon size="0.8rem" /></button></span>
+        {/each}
+        {#if taskOptions.length > 1}
+          <Select options={taskOptions} bind:value={adding} label="Add a task" onchange={addTask} />
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -261,4 +291,8 @@
   .amount { width: 4rem; border-bottom: 1px solid var(--fg); padding: 0.2rem 0; }
   .amount.invalid { border-bottom-color: var(--danger); }
   .ticked { display: flex; flex-direction: column; }
+  .tasks { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; min-width: 0; }
+  .task { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .remove { color: var(--muted); display: inline-flex; }
+  .remove:hover { color: var(--fg); }
 </style>

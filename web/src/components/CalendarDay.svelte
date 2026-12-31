@@ -51,7 +51,7 @@
     range = { from, to }
     try {
       const logs = await call(api.GET('/work-logs', { params: { query: { from, to } } }))
-      worked = new Set(logs.filter((l) => l.task_id).map((l) => `${l.task_id}:${l.worked_on}`))
+      worked = new Set(logs.flatMap((l) => l.task_ids.map((id) => `${id}:${l.worked_on}`)))
     } catch {}
   }
   const live = new Live(() => loadWorked())
