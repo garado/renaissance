@@ -6,7 +6,6 @@ import dev.garado.renaissance.data.AppLists
 import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.Note
 
-// browse tab, campaigns view: every live campaign; tapping one opens it
 @Composable
 fun CampaignsList(data: Loaded<AppLists>, onOpen: (Campaign) -> Unit) {
     when (data) {

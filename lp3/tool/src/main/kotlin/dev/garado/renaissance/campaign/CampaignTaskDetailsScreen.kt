@@ -37,7 +37,6 @@ import dev.garado.renaissance.ui.InfoField
 import dev.garado.renaissance.ui.SectionLabel
 import java.time.LocalDate
 
-// one task: fields, notes, subtasks. opened from a campaign's task list. status opens its own screen.
 class CampaignTaskDetailsScreen(
     sealedActivity: SealedLightActivity,
     private val taskId: String,
@@ -112,7 +111,6 @@ class CampaignTaskDetailsScreen(
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (e: Exception) {
-                                                // the label stays as it was; nothing else to show yet
                                             } finally {
                                                 busy = false
                                             }

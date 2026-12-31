@@ -11,7 +11,6 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.R
 
-// small faded line under a row's title: [progress icon] 2/6 · today · due in 5 days
 @Composable
 fun MetaLine(progress: String?, parts: List<String>, modifier: Modifier = Modifier) {
     if (progress == null && parts.isEmpty()) return

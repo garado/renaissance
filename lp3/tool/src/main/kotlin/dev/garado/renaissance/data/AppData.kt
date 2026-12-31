@@ -5,6 +5,8 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.Task
+import dev.garado.renaissance.api.TaskPatch
+import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
 import java.time.LocalDate
@@ -26,7 +28,6 @@ sealed interface Loaded<out T> {
     data object Failed : Loaded<Nothing>
 }
 
-// campaigns: live ones only, in front order then board order
 data class AppLists(val fronts: List<Front>, val campaigns: List<Campaign>, val tasks: List<Task>) {
     fun campaign(id: String) = campaigns.firstOrNull { it.id == id }
     fun task(id: String) = tasks.firstOrNull { it.id == id }
@@ -39,14 +40,20 @@ fun appLists(fronts: List<Front>, campaigns: List<Campaign>, tasks: List<Task>):
     return AppLists(fronts, live, tasks)
 }
 
-// what the app shows, loaded from the server; screens read it and write through it
 class AppData(private val api: Api, private val scope: CoroutineScope) {
     private val _lists = MutableStateFlow<Loaded<AppLists>>(Loaded.Idle)
     val lists: StateFlow<Loaded<AppLists>> = _lists.asStateFlow()
 
-    // the running timer, loaded with the lists
     private val _running = MutableStateFlow<RunningTimer?>(null)
     val running: StateFlow<RunningTimer?> = _running.asStateFlow()
+
+    private val _events = MutableStateFlow<List<CalendarEvent>>(emptyList())
+    val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
+
+    private val _todayLogs = MutableStateFlow<List<WorkLog>>(emptyList())
+    val todayLogs: StateFlow<List<WorkLog>> = _todayLogs.asStateFlow()
+
+    private val loggedHere = mutableMapOf<String, WorkLog>()
 
     private var config: ServerConfig? = null
     private var job: Job? = null
@@ -57,7 +64,6 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         fetch(config)
     }
 
-    // reload without showing "Loading"; keeps what's on screen if it fails
     private fun refresh() {
         val config = config ?: return
         fetch(config, quiet = true)
@@ -72,8 +78,14 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
                     val campaigns = async { api.campaigns(config) }
                     val tasks = async { api.tasks(config) }
                     val timer = async { api.timer(config) }
+                    val today = LocalDate.now().toString()
+                    // a missing calendar mustn't fail the rest
+                    val events = async { orEmpty { api.calendarEvents(config, today, today) } }
+                    val logs = async { orEmpty { api.workLogs(config, today).filter { it.workedOn == today } } }
                     val lists = appLists(fronts.await(), campaigns.await(), tasks.await())
                     _running.value = timer.await()
+                    _events.value = events.await()
+                    _todayLogs.value = logs.await()
                     Loaded.Ok(lists)
                 }
             } catch (e: CancellationException) {
@@ -85,14 +97,24 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         }
     }
 
+    private suspend fun <T> orEmpty(load: suspend () -> List<T>): List<T> = try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+
     fun clear() {
         job?.cancel()
         config = null
         _lists.value = Loaded.Idle
         _running.value = null
+        _events.value = emptyList()
+        _todayLogs.value = emptyList()
+        loggedHere.clear()
     }
 
-    // starts a work log on this task (stopping any other timer), or stops it if it's this task's. throws on failure.
     suspend fun toggleWorkLog(taskId: String) {
         if (_running.value?.log?.taskId == taskId) {
             stopWorkLog()
@@ -103,16 +125,13 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         refresh()
     }
 
-    // stops whatever timer is running. throws on failure.
     suspend fun stopWorkLog() {
         val config = config ?: error("not connected")
         api.stopTimer(config)
         _running.value = null
-        // a stopped log adds minutes to the campaign's time counters
         refresh()
     }
 
-    // timed logs from the last [days] days, newest first. throws on failure.
     suspend fun recentTimedLogs(today: LocalDate, days: Long = 30): List<WorkLog> {
         val config = config ?: error("not connected")
         return api.workLogs(config, today.minusDays(days).toString())
@@ -120,17 +139,41 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
             .sortedByDescending { it.startedAt }
     }
 
-    // shows the change at once, then refreshes: the server may have made a repeat's next copy
-    // or changed a campaign's progress and dormancy. throws on failure.
-    suspend fun setTaskStatus(task: Task, status: String) {
+    suspend fun setTaskStatus(task: Task, status: String) =
+        patchTask(task) { TaskPatch(it.version, status = status) }
+
+    suspend fun toggleSubtask(task: Task, index: Int) {
+        val done = !(task.checklist.getOrNull(index)?.done ?: return)
+        patchTask(task) { t ->
+            TaskPatch(t.version, checklist = t.checklist.mapIndexed { i, item -> if (i == index) item.copy(done = done) else item })
+        }
+    }
+
+    private suspend fun patchTask(task: Task, change: (Task) -> TaskPatch) {
         val config = config ?: error("not connected")
-        val updated = api.setTaskStatus(config, task, status)
+        val updated = api.patchTask(config, task, change)
         _lists.update { loaded ->
             if (loaded is Loaded.Ok) {
                 Loaded.Ok(loaded.value.copy(tasks = loaded.value.tasks.map { if (it.id == updated.id) updated else it }))
             } else {
                 loaded
             }
+        }
+        refresh()
+    }
+
+    // only undoes logs made here, as on the web
+    suspend fun toggleWorkedToday(task: Task, campaignId: String, today: LocalDate) {
+        val config = config ?: error("not connected")
+        val mine = loggedHere[task.id]
+        if (mine != null) {
+            api.deleteWorkLog(config, mine)
+            loggedHere.remove(task.id)
+            _todayLogs.update { logs -> logs.filter { it.id != mine.id } }
+        } else if (_todayLogs.value.none { it.taskId == task.id }) {
+            val log = api.logWork(config, campaignId, task.id, today.toString())
+            loggedHere[task.id] = log
+            _todayLogs.update { it + log }
         }
         refresh()
     }

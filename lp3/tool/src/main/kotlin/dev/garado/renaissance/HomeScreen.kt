@@ -27,6 +27,7 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.browse.FrontCampaignsScreen
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
+import dev.garado.renaissance.today.TodayScreen
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
@@ -114,7 +115,6 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
     }
 }
 
-// app shell: top bar, current tab, bottom bar
 @InitialScreen
 class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeScreenViewModel>(sealedActivity) {
 
@@ -137,8 +137,14 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
         navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.data) })
     }
 
-    fun openCampaign(campaign: Campaign) {
-        navigateTo(screenFactory = { CampaignDetailsScreen(it, campaign.id, viewModel.data) })
+    fun openCampaign(campaign: Campaign) = openCampaignById(campaign.id)
+
+    fun openCampaignById(campaignId: String) {
+        navigateTo(screenFactory = { CampaignDetailsScreen(it, campaignId, viewModel.data) })
+    }
+
+    fun openToday() {
+        navigateTo(screenFactory = { TodayScreen(it, viewModel.data) })
     }
 
     fun openWorkLogs() {
@@ -150,7 +156,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
         val tab by viewModel.tab.collectAsState()
         val browseView by browseSettings.view.collectAsState(initial = null)
         val themeColors by LightThemeController.colors.collectAsState()
-        // the browse tab is titled by its view (Campaigns / Fronts)
         val title = if (tab == Tab.BROWSE) browseView?.label ?: tab.label else tab.label
 
         LightTheme(colors = themeColors) {

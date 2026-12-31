@@ -10,8 +10,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 
-// label over value; same text styles and gap as LightTextField, without its underline.
-// tappable when onClick is set.
 @Composable
 fun InfoField(label: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Column(modifier = modifier.fillMaxWidth().let { if (onClick != null) it.lightClickable(onClick = onClick) else it }) {

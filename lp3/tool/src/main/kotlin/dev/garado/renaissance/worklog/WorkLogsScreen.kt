@@ -34,7 +34,6 @@ import dev.garado.renaissance.ui.ItemRow
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
-// the most recent timed work logs (last 30 days), newest first; opened from the home tab
 class WorkLogsScreen(
     sealedActivity: SealedLightActivity,
     private val data: AppData,
@@ -49,7 +48,6 @@ class WorkLogsScreen(
         val today = remember { LocalDate.now() }
         var logs by remember { mutableStateOf<Loaded<List<WorkLog>>>(Loaded.Loading) }
 
-        // reloads when a timer starts or stops
         LaunchedEffect(running?.log?.id) {
             logs = try {
                 Loaded.Ok(data.recentTimedLogs(today))

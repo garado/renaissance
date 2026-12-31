@@ -7,7 +7,6 @@ data class ServerConfig(val url: String, val token: String) {
     val host: String get() = runCatching { URI(url).host }.getOrNull() ?: url
 }
 
-// pairing payload: renaissance://pair?url=<server url>&token=<bearer token>
 fun parsePairUri(text: String): Result<ServerConfig> = runCatching {
     val uri = runCatching { URI(text.trim()) }.getOrElse { throw IllegalArgumentException("Not a Renaissance code") }
     require(uri.scheme.equals("renaissance", ignoreCase = true) && uri.host.equals("pair", ignoreCase = true)) {
@@ -17,7 +16,7 @@ fun parsePairUri(text: String): Result<ServerConfig> = runCatching {
         .filter { it.isNotEmpty() }
         .associate {
             val (k, v) = it.split("=", limit = 2).let { p -> p[0] to p.getOrElse(1) { "" } }
-            // keep a literal + (URLDecoder would turn it into a space)
+            // keep a literal +
             decode(k) to decode(v)
         }
     val url = params["url"]?.trimEnd('/').orEmpty()

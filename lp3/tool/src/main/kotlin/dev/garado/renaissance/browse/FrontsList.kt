@@ -11,7 +11,6 @@ import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.NavRow
 import dev.garado.renaissance.ui.Note
 
-// browse tab, fronts view: one row per front, in server order; tapping one opens its campaigns
 @Composable
 fun FrontsList(data: Loaded<AppLists>, onOpen: (Front) -> Unit) {
     when (data) {

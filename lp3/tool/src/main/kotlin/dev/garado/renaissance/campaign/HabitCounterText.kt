@@ -7,8 +7,6 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-// counter and habit wording, as on the web (web/src/lib/counters.ts, habits.ts)
-
 fun counterParts(c: Counter): List<String> {
     val count = if (c.target != null) "${value(c, c.progress)} / ${value(c, c.target)}" else value(c, c.progress)
     return listOfNotNull(count, periodText(c))
@@ -22,7 +20,6 @@ private fun periodText(c: Counter): String? = when (c.period) {
     else -> null
 }
 
-// 7, 2.5, or 1h 20m for time counters (minutes)
 private fun value(c: Counter, n: Double): String =
     if (c.measure == "time") formatMinutes(n.roundToInt()) else num(n)
 
@@ -38,5 +35,4 @@ fun habitParts(h: Habit, today: LocalDate): List<String> {
     return listOf("${recent(h.checks)}/$target last 7 days", if (h.perWeek == 7) "daily" else "${h.perWeek}x a week")
 }
 
-// names are stored lowercase ("books"); rows show them in sentence case
 fun sentenceCase(s: String): String = s.replaceFirstChar { it.uppercaseChar() }

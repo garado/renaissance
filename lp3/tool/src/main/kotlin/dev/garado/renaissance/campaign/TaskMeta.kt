@@ -6,7 +6,6 @@ import dev.garado.renaissance.dates.shortDate
 import dev.garado.renaissance.dates.sortKey
 import java.time.LocalDate
 
-// the line under a task's title: subtasks done/all · scheduled · due
 data class TaskMeta(val progress: String?, val parts: List<String>) {
     val isEmpty: Boolean get() = progress == null && parts.isEmpty()
 }
@@ -20,8 +19,6 @@ fun taskMeta(task: Task, today: LocalDate): TaskMeta {
     return TaskMeta(progress, parts)
 }
 
-// a campaign's tasks as the web shows them: dropped left out; started, todo, done;
-// then by due date (undated last), priority, title (web/src/lib/priority.ts)
 private val STATUS_RANK = mapOf("started" to 0, "todo" to 1, "done" to 2)
 private val PRIORITY_RANK = mapOf("high" to 0, "med" to 1, "low" to 3)
 

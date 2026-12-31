@@ -10,7 +10,6 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Task
 import java.time.LocalDate
 
-// a scrolling list of campaign rows; used by the campaigns view and a front's screen
 @Composable
 fun CampaignRows(campaigns: List<Campaign>, tasks: List<Task>, onOpen: (Campaign) -> Unit) {
     val today = remember { LocalDate.now() }

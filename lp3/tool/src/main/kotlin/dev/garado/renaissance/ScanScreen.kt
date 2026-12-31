@@ -18,7 +18,6 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.parsePairUri
 
-// scans a pairing code; returns the parsed server config
 class ScanScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Result<ServerConfig>>(sealedActivity) {
 
     @Composable

@@ -4,8 +4,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-// fuzzy dates: 2027, 2027-Q2, 2027-04, 2027-W04 (ISO week), 2027-04-15.
-// port of web/src/lib/fuzzy.ts and dates.ts; keep the two in step.
+// port of web/src/lib/fuzzy.ts and dates.ts
 
 enum class Precision(val rank: Int) { DAY(0), WEEK(1), MONTH(2), QUARTER(3), YEAR(4) }
 
@@ -42,7 +41,6 @@ fun period(value: String): Period? {
     return Period(Precision.YEAR, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), year)
 }
 
-// for sorting: by start, more precise first
 fun sortKey(value: String): String = period(value)?.let { "${it.start}|${it.precision.rank}" } ?: value
 
 fun isPast(value: String, today: LocalDate): Boolean {
@@ -50,7 +48,6 @@ fun isPast(value: String, today: LocalDate): Boolean {
     return p.end < today
 }
 
-// "15 jan", "w4", "jan", "Q2", "2030"; with the year when asked
 fun compactDate(value: String, withYear: Boolean = false): String {
     val p = period(value) ?: return value
     val y = if (withYear) " ${p.year}" else ""
@@ -63,7 +60,6 @@ fun compactDate(value: String, withYear: Boolean = false): String {
     }
 }
 
-// "2027", "Q2 2027", "april", "week 4, 2027"; days are left to shortDate
 private fun fuzzyLabel(value: String, today: LocalDate): String {
     val p = period(value) ?: return value
     val thisYear = p.year == today.year
@@ -87,6 +83,20 @@ fun shortDate(value: String, today: LocalDate): String {
         n in 2..6 -> "in ${n}d"
         else -> "${p.start.dayOfMonth} ${SHORT[p.start.monthValue - 1]}" + if (p.year == today.year) "" else " ${p.year}"
     }
+}
+
+private val RANGE = Regex("""^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$""")
+
+fun entryDays(value: String): List<LocalDate> {
+    val r = RANGE.matchEntire(value)
+    if (r != null) {
+        val start = period(r.groupValues[1])?.start ?: return emptyList()
+        val end = period(r.groupValues[2])?.start ?: return emptyList()
+        if (end < start) return emptyList()
+        return generateSequence(start) { it.plusDays(1) }.takeWhile { it <= end }.take(62).toList()
+    }
+    val p = period(value) ?: return emptyList()
+    return if (p.precision == Precision.DAY || p.precision == Precision.WEEK) listOf(p.start) else emptyList()
 }
 
 fun dueText(value: String, today: LocalDate): String {

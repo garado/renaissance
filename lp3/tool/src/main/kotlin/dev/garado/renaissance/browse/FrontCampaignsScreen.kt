@@ -25,7 +25,6 @@ import dev.garado.renaissance.data.AppData
 import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.EmptyNote
 
-// one front's live campaigns (primary front only, as on the web board); opened from the fronts view
 class FrontCampaignsScreen(
     sealedActivity: SealedLightActivity,
     private val frontId: String,

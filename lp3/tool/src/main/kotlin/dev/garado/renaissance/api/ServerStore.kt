@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-// server url + token, in the tool's private datastore
 class ServerStore(private val dataStore: DataStore<Preferences>) {
     val config: Flow<ServerConfig?> = dataStore.data.map { prefs ->
         val url = prefs[URL]

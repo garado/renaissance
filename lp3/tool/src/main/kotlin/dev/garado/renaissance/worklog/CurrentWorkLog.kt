@@ -23,8 +23,6 @@ import dev.garado.renaissance.dates.formatElapsed
 import kotlinx.coroutines.delay
 import java.time.Instant
 
-// "Current work log" over the running log's name and clock, with a stop button; "None" when idle.
-// tapping the text opens the recent logs.
 @Composable
 fun CurrentWorkLog(running: RunningTimer?, onOpen: () -> Unit, onStop: () -> Unit) {
     var now by remember { mutableStateOf(Instant.now()) }

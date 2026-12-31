@@ -10,7 +10,6 @@ import androidx.compose.ui.text.TextStyle
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToDp
 
-// one of our own drawables (res/drawable), sized to sit in a line of text of [style]
 @Composable
 fun InlineIcon(
     @DrawableRes icon: Int,

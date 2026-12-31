@@ -17,7 +17,6 @@ import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.ui.InlineIcon
 import dev.garado.renaissance.ui.MetaLine
 
-// name (+ blocked / dormant marks), then a smaller line: progress · dates
 @Composable
 fun CampaignRow(campaign: Campaign, meta: CampaignMeta, onClick: () -> Unit) {
     val copy = LightThemeTokens.typography.copy

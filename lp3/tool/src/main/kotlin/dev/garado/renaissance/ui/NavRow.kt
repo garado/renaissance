@@ -9,7 +9,6 @@ import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.lightClickable
 
-// label on the left, chevron on the right. spacing between rows is the list's job.
 @Composable
 fun NavRow(label: String, onClick: (() -> Unit)? = null) {
     Row(

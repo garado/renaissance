@@ -7,8 +7,6 @@ import dev.garado.renaissance.dates.shortDate
 import dev.garado.renaissance.dates.sortKey
 import java.time.LocalDate
 
-// the line under a campaign's name, as on the web board (CampaignLane.svelte):
-// done/all tasks (dropped ones left out) · scheduled · next task due (if before the campaign's own) · due
 data class CampaignMeta(val progress: String?, val parts: List<String>) {
     val isEmpty: Boolean get() = progress == null && parts.isEmpty()
 }

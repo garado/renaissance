@@ -32,7 +32,6 @@ import dev.garado.renaissance.data.Loaded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-// pick a task's status: one row each, the current one underlined. saves and goes back.
 class CampaignTaskStatusScreen(
     sealedActivity: SealedLightActivity,
     private val taskId: String,

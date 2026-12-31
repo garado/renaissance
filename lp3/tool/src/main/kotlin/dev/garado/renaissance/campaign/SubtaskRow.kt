@@ -14,7 +14,6 @@ import dev.garado.renaissance.api.ChecklistItem
 import dev.garado.renaissance.ui.InlineIcon
 import dev.garado.renaissance.ui.TightLineHeight
 
-// a checklist item: open or done mark, then its text (faded and struck through when done)
 @Composable
 fun SubtaskRow(item: ChecklistItem) {
     val copy = LightThemeTokens.typography.copy

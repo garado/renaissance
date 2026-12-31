@@ -11,7 +11,6 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 
-// small label, then the options side by side; the selected one is underlined
 @Composable
 fun <T> ChoiceRow(
     label: String,

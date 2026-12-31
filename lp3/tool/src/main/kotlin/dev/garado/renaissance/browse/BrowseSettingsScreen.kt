@@ -22,7 +22,6 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.ui.ChoiceRow
 import kotlinx.coroutines.launch
 
-// opened from the browse tab's ... button
 class BrowseSettingsScreen(
     sealedActivity: SealedLightActivity,
     private val store: BrowseSettingsStore,

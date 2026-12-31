@@ -17,8 +17,6 @@ import dev.garado.renaissance.ui.Note
 import dev.garado.renaissance.ui.SectionLabel
 import java.time.LocalDate
 
-// counters, habits, then tasks. the labels show only when there's more than tasks.
-// a campaign with none of them is handled by the screen (EmptyNote).
 @Composable
 fun CampaignBody(campaign: Campaign, tasks: List<Task>, today: LocalDate, onOpenTask: (Task) -> Unit) {
     val labelled = campaign.counters.isNotEmpty() || campaign.habits.isNotEmpty()

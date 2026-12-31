@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 
-// small faded text in the middle of an otherwise empty screen ("No tasks")
 @Composable
 fun EmptyNote(text: String) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

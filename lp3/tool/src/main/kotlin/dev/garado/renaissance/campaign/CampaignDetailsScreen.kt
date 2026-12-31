@@ -25,7 +25,6 @@ import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.EmptyNote
 import java.time.LocalDate
 
-// a campaign's counters, habits and tasks; opened from the browse tab's campaigns view
 class CampaignDetailsScreen(
     sealedActivity: SealedLightActivity,
     private val campaignId: String,
@@ -41,7 +40,6 @@ class CampaignDetailsScreen(
         val tasks = remember(lists) { lists?.let { campaignTasks(campaignId, it.tasks) }.orEmpty() }
         val today = remember { LocalDate.now() }
 
-        // nothing at all: one note in the middle of the whole screen, not the space under the header
         val empty = campaign == null || (tasks.isEmpty() && campaign.counters.isEmpty() && campaign.habits.isEmpty())
 
         LightTheme(colors = themeColors) {

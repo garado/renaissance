@@ -18,7 +18,6 @@ import dev.garado.renaissance.ui.InlineIcon
 import dev.garado.renaissance.ui.MetaLine
 import dev.garado.renaissance.ui.TightLineHeight
 
-// status mark, title (+ blocked mark), then subtasks · scheduled · due
 @Composable
 fun TaskRow(task: Task, meta: TaskMeta, onClick: () -> Unit) {
     val copy = LightThemeTokens.typography.copy
@@ -31,7 +30,6 @@ fun TaskRow(task: Task, meta: TaskMeta, onClick: () -> Unit) {
     }
 
     Row(modifier = Modifier.fillMaxWidth().lightClickable(onClick = onClick)) {
-        // top-aligned with the title, not centred on title + meta
         InlineIcon(mark, copy, Modifier.padding(top = gap, end = 0.75f.gridUnitsAsDp()), lighten = done, contentDescription = task.status)
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
