@@ -88,7 +88,7 @@
         return
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      const page = ['home', ...routes][Number(e.key) - 1]
+      const page = /^\d$/.test(e.key) ? ['home', ...routes][Number(e.key)] : undefined
       const viewKey = e.key === 'v' || e.key === 'V'
       const step = e.shiftKey && (e.key === 'H' || e.key === 'L') ? (e.key === 'L' ? 1 : -1) : 0
       const jump = e.shiftKey && (e.key === 'J' || e.key === 'K') ? (e.key === 'J' ? 1 : -1) : 0
