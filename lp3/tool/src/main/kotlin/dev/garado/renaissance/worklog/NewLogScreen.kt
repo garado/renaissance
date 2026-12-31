@@ -73,10 +73,18 @@ class NewLogScreen(
         val scope = rememberCoroutineScope()
         val campaign = form.campaignId?.let { lists?.campaign(it) }
         val task = form.taskId?.let { lists?.task(it) }
+        val counters = campaign?.let { countCounters(it.counters) }.orEmpty()
+        val counter = counters.firstOrNull { it.id == form.counterId }
 
         fun pickTarget() {
             navigateTo(screenFactory = { PickTargetScreen(it, data) }) { target ->
-                form = form.copy(campaignId = target.campaignId, taskId = target.taskId)
+                // a new campaign means its own counters; start on the first, with no amount
+                form = if (target.campaignId == form.campaignId) {
+                    form.copy(taskId = target.taskId)
+                } else {
+                    val first = lists?.campaign(target.campaignId)?.let { countCounters(it.counters).firstOrNull()?.id }
+                    form.copy(campaignId = target.campaignId, taskId = target.taskId, counterId = first, amount = "")
+                }
                 error = null
             }
         }
@@ -135,6 +143,18 @@ class NewLogScreen(
                             onClick = { edit("Duration (1h 20m, 45m)", form.duration) { form = form.copy(duration = it.trim()) } },
                             labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
                         )
+                        if (counters.size > 1) {
+                            ChoiceRow("Counter", counters, counter, { it.name }, { form = form.copy(counterId = it.id); error = null }, modifier = gap)
+                        }
+                        if (counter != null) {
+                            LightTextField(
+                                label = if (counters.size > 1) "Amount" else counter.name, value = form.amount, placeholder = "-",
+                                onClick = {
+                                    edit("${counter.name} (1, 2.5, -1)", form.amount) { form = form.copy(amount = it.trim()); error = null }
+                                },
+                                labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
+                            )
+                        }
                     }
                     NoteField(
                         "Note", form.note,

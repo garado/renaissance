@@ -15,6 +15,8 @@ data class WorkLog(
     val minutes: Int? = null,
     val version: Int = 1,
     val note: String? = null,
+    @SerialName("counter_name") val counterName: String? = null,
+    val amount: Double? = null,
 ) {
     // no campaign: a journal entry
     val journal: Boolean get() = campaignId == null
@@ -29,6 +31,8 @@ data class WorkLogCreate(
     @SerialName("worked_on") val workedOn: String,
     val minutes: Int? = null,
     val note: String? = null,
+    @SerialName("counter_id") val counterId: String? = null,
+    val amount: Double? = null,
 )
 
 @Serializable

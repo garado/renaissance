@@ -20,4 +20,6 @@ fun workLogParts(log: WorkLog, today: LocalDate): List<String> = listOfNotNull(
         log.minutes != null -> formatMinutes(log.minutes)
         else -> null
     },
+    // "+1 books"
+    log.amount?.let { a -> listOfNotNull((if (a > 0) "+" else "") + formatAmount(a), log.counterName?.lowercase()).joinToString(" ") },
 )

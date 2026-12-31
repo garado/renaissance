@@ -1,6 +1,8 @@
 package dev.garado.renaissance
 
+import dev.garado.renaissance.api.Counter
 import dev.garado.renaissance.api.WorkLog
+import dev.garado.renaissance.worklog.countCounters
 import dev.garado.renaissance.dates.parseDuration
 import dev.garado.renaissance.worklog.LogForm
 import dev.garado.renaissance.worklog.LogType
@@ -48,5 +50,22 @@ class LogFormTest {
         assertEquals(listOf("Journal", "today"), workLogParts(journal, today))
         val byHand = WorkLog("w", campaignId = "c", taskTitle = "Write", workedOn = "2026-12-29", minutes = 30)
         assertEquals(listOf("yesterday", "30m"), workLogParts(byHand, today)) // not "running"
+        val counted = byHand.copy(minutes = null, counterName = "Books", amount = 1.0)
+        assertEquals(listOf("yesterday", "+1 books"), workLogParts(counted, today))
+        assertEquals("-2.5 books", workLogParts(counted.copy(amount = -2.5), today).last())
+    }
+
+    @Test
+    fun `amounts count toward a counter`() {
+        val base = LogForm(campaignId = "c", date = today, counterId = "n")
+        val log = base.copy(amount = "+2").create("id", today).getOrThrow()
+        assertEquals("n" to 2.0, log.counterId to log.amount)
+        // no amount, no counter
+        assertEquals(null to null, base.create("id", today).getOrThrow().let { it.counterId to it.amount })
+        assertEquals(-1.5, base.copy(amount = "-1.5").create("id", today).getOrThrow().amount)
+        assertTrue(base.copy(amount = "0").create("id", today).isFailure)
+        assertTrue(base.copy(amount = "lots").create("id", today).isFailure)
+        assertTrue(base.copy(counterId = null, amount = "1").create("id", today).isFailure)
+        assertEquals(listOf("n"), countCounters(listOf(Counter("n", "Books", "count", "total"), Counter("t", "Hours", "time", "week"))).map { it.id })
     }
 }
