@@ -3,6 +3,8 @@ import { load, save } from './storage'
 export interface ChoiceOption {
   id: string
   label: string
+  // picks this option from the keyboard (edit window side views)
+  key?: string
 }
 
 export class Choice<O extends ChoiceOption = ChoiceOption> {

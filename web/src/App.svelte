@@ -31,6 +31,7 @@
   import { modalView, pageView } from './lib/choice.svelte'
   import { headerAutohide } from './lib/header.svelte'
   import { stepBoard } from './lib/board-keys'
+  import { scrollEnd } from './lib/scroll-keys'
   import { pageKeys } from './lib/page-keys.svelte'
   import { calendarStep, calendarZoom } from './lib/calendar.svelte'
   import { tip } from './lib/tooltip.svelte'
@@ -74,6 +75,8 @@
 
   $effect(() => {
     if (!hasToken) return
+    // time of the first g of gg
+    let gAt = 0
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -95,14 +98,29 @@
       // esc zooms the calendar out a level
       const zoomOut = e.key === 'Escape' && !e.defaultPrevented && calendarStep.fn !== null && calendarZoom.current !== 'year'
       const todayKey = e.key === 't' && (calendarStep.today ?? pageKeys.today ?? pageKeys.showAll) !== null
-      if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !zoomOut && !toggleAll && !todayKey) return
+      const endKey = e.key === 'g' || e.key === 'G'
+      const modal = document.querySelector('dialog[open]')
+      const modalPick = modal ? modalView.choice?.options.find((o) => o.key === e.key) : undefined
+      if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !zoomOut && !toggleAll && !todayKey && !endKey && !modalPick) return
       const t = e.target as HTMLElement
       const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)
       if (typing || searching) return
-      if (document.querySelector('dialog[open]')) {
+      if (endKey) {
+        e.preventDefault()
+        if (e.key === 'G') scrollEnd('bottom')
+        else if (performance.now() - gAt < 500) {
+          gAt = 0
+          scrollEnd('top')
+        } else gAt = performance.now()
+        return
+      }
+      if (modal) {
         if (viewKey && modalView.choice) {
           e.preventDefault()
           modalView.choice.cycle(e.shiftKey ? -1 : 1)
+        } else if (modalPick) {
+          e.preventDefault()
+          modalView.choice!.set(modalPick.id)
         }
         return
       }

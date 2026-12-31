@@ -32,8 +32,8 @@
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
   const sideView = new Choice('view.task-window', [
-    { id: 'checklist', label: 'subtasks' },
-    { id: 'logs', label: 'logs' },
+    { id: 'checklist', label: 'subtasks', key: 's' },
+    { id: 'logs', label: 'logs', key: 'l' },
   ])
   useModalView(sideView)
 

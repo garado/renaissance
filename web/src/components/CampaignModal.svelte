@@ -44,10 +44,10 @@
   // svelte-ignore state_referenced_locally
   let counterCount = $state(campaign.counters.length)
   const sideView = new Choice('view.campaign-window', [
-    { id: 'tasks', label: 'tasks' },
-    { id: 'habits', label: 'habits' },
-    { id: 'counters', label: 'counters' },
-    { id: 'logs', label: 'logs' },
+    { id: 'tasks', label: 'tasks', key: 't' },
+    { id: 'habits', label: 'habits', key: 'h' },
+    { id: 'counters', label: 'counters', key: 'c' },
+    { id: 'logs', label: 'logs', key: 'l' },
   ])
   useModalView(sideView)
 
