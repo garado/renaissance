@@ -30,6 +30,7 @@
   import CampaignCounters from './CampaignCounters.svelte'
   import { modals, type Open } from '../lib/modals.svelte'
   import { autogrow } from '../lib/autogrow'
+  import TimeRow from './TimeRow.svelte'
 
   let { campaign, editor, onClose }: { campaign: Campaign; editor: CampaignEditor; onClose: () => void } = $props()
 
@@ -190,6 +191,8 @@
     <span class="label">campaign<BlockedMark id={campaign.id} /></span>
     <input class="field title" bind:value={name} aria-label="Name" />
   </div>
+
+  <TimeRow campaignId={campaign.id} />
 
   <div class="row">
     <span class="label">status</span>
