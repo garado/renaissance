@@ -27,7 +27,9 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
+import androidx.compose.foundation.layout.Box
 import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.ui.Underlined
 import dev.garado.renaissance.data.Loaded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -63,10 +65,7 @@ class CampaignTaskStatusScreen(
                     modifier = Modifier.padding(horizontal = 1f.gridUnitsAsDp()),
                 ) {
                     TASK_STATUSES.forEach { (value, label) ->
-                        LightText(
-                            text = label,
-                            variant = LightTextVariant.Copy,
-                            underline = task?.status == value,
+                        Box(
                             modifier = Modifier.fillMaxWidth().lightClickable {
                                 if (task == null || saving) return@lightClickable
                                 if (task.status == value) {
@@ -88,7 +87,9 @@ class CampaignTaskStatusScreen(
                                     }
                                 }
                             },
-                        )
+                        ) {
+                            Underlined(label, selected = task?.status == value)
+                        }
                     }
                     error?.let { LightText(text = it, variant = LightTextVariant.Detail, lighten = true) }
                 }

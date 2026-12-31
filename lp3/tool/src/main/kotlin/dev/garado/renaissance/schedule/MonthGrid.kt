@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import dev.garado.renaissance.ui.Underlined
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -65,16 +66,10 @@ private fun RowScope.Cell(text: String, underline: Boolean = false, marks: DayMa
         modifier = Modifier.weight(1f).let { if (onClick != null) it.lightClickable(onClick = onClick) else it },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.width(IntrinsicSize.Max)) {
+        if (marks != null) {
+            Underlined(text, underline, lineHeight = 1.1.em)
+        } else {
             LightText(text = text, variant = LightTextVariant.Copy, lineHeight = 1.1.em)
-            if (marks != null) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(3f.designVerticalPxToDp())
-                        .background(if (underline) LightThemeTokens.colors.content else Color.Transparent),
-                )
-            }
         }
         if (marks != null) {
             Row(modifier = Modifier.offset(y = (-0.25f).gridUnitsAsDp())) {

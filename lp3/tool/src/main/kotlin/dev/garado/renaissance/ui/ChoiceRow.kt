@@ -31,10 +31,9 @@ fun <T> ChoiceRow(
             modifier = Modifier.padding(top = 0.25f.gridUnitsAsDp()),
         ) {
             options.forEach { option ->
-                LightText(
-                    text = optionLabel(option),
-                    variant = LightTextVariant.Copy,
-                    underline = option == selected,
+                Underlined(
+                    optionLabel(option),
+                    selected = option == selected,
                     modifier = Modifier.lightClickable { onSelect(option) },
                 )
             }
