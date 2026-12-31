@@ -8,6 +8,7 @@ import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.api.TaskPatch
 import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.api.CalendarEventCreate
+import dev.garado.renaissance.api.Habit
 import dev.garado.renaissance.api.CalendarEventPatch
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
@@ -135,6 +136,24 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         val config = config ?: error("not connected")
         api.stopTimer(config)
         _running.value = null
+        refresh()
+    }
+
+    // shows the tick at once, then refreshes (a ticked habit can wake a dormant campaign)
+    suspend fun toggleHabitToday(habit: Habit, today: LocalDate) {
+        val config = config ?: error("not connected")
+        val day = today.toString()
+        val updated = api.setHabitCheck(config, habit.id, day, checked = day !in habit.checks)
+        _lists.update { loaded ->
+            if (loaded is Loaded.Ok) {
+                val campaigns = loaded.value.campaigns.map { c ->
+                    if (c.habits.none { it.id == updated.id }) c else c.copy(habits = c.habits.map { if (it.id == updated.id) updated else it })
+                }
+                Loaded.Ok(loaded.value.copy(campaigns = campaigns))
+            } else {
+                loaded
+            }
+        }
         refresh()
     }
 

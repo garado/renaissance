@@ -12,6 +12,7 @@ import io.ktor.client.request.get
 import io.ktor.http.encodeURLPathPart
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -110,6 +111,18 @@ class Api {
             url.parameters.append("from", from)
             url.parameters.append("to", to)
         }.body<CalendarEvents>().events
+
+    // ticks or unticks a habit on a day (YYYY-MM-DD); returns the habit
+    suspend fun setHabitCheck(config: ServerConfig, habitId: String, day: String, checked: Boolean): Habit {
+        val url = "${config.url}/api/habits/${habitId.encodeURLPathPart()}/checks/$day"
+        val res = if (checked) {
+            client.put(url) { bearerAuth(config.token) }
+        } else {
+            client.delete(url) { bearerAuth(config.token) }
+        }
+        if (!res.status.isSuccess()) throw failure(res)
+        return res.body()
+    }
 
     // repeating a create with the same id returns the first one (200)
     suspend fun createCalendarEvent(config: ServerConfig, event: CalendarEventCreate): CalendarEvent {

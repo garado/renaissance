@@ -16,6 +16,8 @@ import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.HomeScreen
 import dev.garado.renaissance.data.Loaded
+import dev.garado.renaissance.habits.habitItems
+import dev.garado.renaissance.habits.habitSummary
 import dev.garado.renaissance.today.TodayEventRow
 import dev.garado.renaissance.today.eventsOn
 import dev.garado.renaissance.today.todayItems
@@ -43,6 +45,7 @@ fun HomeTab(screen: HomeScreen) {
     val tasks = remember(lists, logs) {
         lists?.let { todaySummary(todayItems(it, today, logs, zone)) } ?: "-"
     }
+    val habits = remember(lists) { lists?.let { habitSummary(habitItems(it.campaigns, today)) } ?: "-" }
     val row = 1f.gridUnitsAsDp()
     val underLabel = 0.25f.gridUnitsAsDp()
 
@@ -73,5 +76,6 @@ fun HomeTab(screen: HomeScreen) {
         }
 
         InfoField("Tasks today", tasks, Modifier.padding(top = row), onClick = { screen.openToday() })
+        InfoField("Habits", habits, Modifier.padding(top = row), onClick = { screen.openHabits() })
     }
 }

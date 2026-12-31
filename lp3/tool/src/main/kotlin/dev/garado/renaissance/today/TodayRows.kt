@@ -23,7 +23,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-private fun TodayRow(
+fun TodayRow(
     mark: Int?,
     title: String,
     parts: List<String>,

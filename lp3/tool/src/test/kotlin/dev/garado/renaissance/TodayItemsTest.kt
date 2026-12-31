@@ -93,7 +93,7 @@ class TodayItemsTest {
         // no campaign to log against, so it ticks done instead, as on the web
         assertEquals(Tick.STATUS, items.getValue("Inbox scheduled").tick)
 
-        assertEquals("2 pending · 2 done", todaySummary(items.values.toList()))
+        assertEquals("2 due · 2 done", todaySummary(items.values.toList()))
         assertEquals("None", todaySummary(emptyList()))
     }
 

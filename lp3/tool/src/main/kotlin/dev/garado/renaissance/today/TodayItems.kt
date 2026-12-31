@@ -94,11 +94,11 @@ fun todayItems(
     return out.sortedWith(compareBy<TodayItem> { it.done }.thenBy { it.order }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 }
 
-// "2 pending · 2 done", or "None"
+// "2 due · 2 done", or "None"
 fun todaySummary(items: List<TodayItem>): String {
     if (items.isEmpty()) return "None"
     val done = items.count { it.done }
-    return "${items.size - done} pending · $done done"
+    return "${items.size - done} due · $done done"
 }
 
 fun eventsOn(events: List<CalendarEvent>, day: LocalDate, zone: ZoneId): List<CalendarEvent> =
