@@ -20,6 +20,7 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -76,7 +77,12 @@ class WorkLogsScreen(
                             modifier = Modifier.weight(1f).padding(horizontal = 1f.gridUnitsAsDp()),
                         ) {
                             items(list, key = { it.id }) { log ->
-                                ItemRow(workLogTitle(log, campaigns), workLogParts(log, today))
+                                if (log.journal) {
+                                    // a note's first line: smaller, one line
+                                    ItemRow(workLogTitle(log, campaigns), workLogParts(log, today), variant = LightTextVariant.Paragraph, maxLines = 1)
+                                } else {
+                                    ItemRow(workLogTitle(log, campaigns), workLogParts(log, today))
+                                }
                             }
                         }
                     }
