@@ -12,6 +12,7 @@ import dev.garado.renaissance.api.Habit
 import dev.garado.renaissance.api.CalendarEventPatch
 import dev.garado.renaissance.api.RunningTimer
 import dev.garado.renaissance.api.WorkLog
+import dev.garado.renaissance.api.WorkLogCreate
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,10 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
 
     private val _todayLogs = MutableStateFlow<List<WorkLog>>(emptyList())
     val todayLogs: StateFlow<List<WorkLog>> = _todayLogs.asStateFlow()
+
+    // bumped when a log is added, so the recent logs screen refetches
+    private val _logsVersion = MutableStateFlow(0)
+    val logsVersion: StateFlow<Int> = _logsVersion.asStateFlow()
 
     // bumped on every event edit, so screens holding their own event lists refetch
     private val _eventsVersion = MutableStateFlow(0)
@@ -186,11 +191,20 @@ class AppData(private val api: Api, private val scope: CoroutineScope) {
         return orEmpty { api.calendarEvents(config, from.toString(), to.toString()) }
     }
 
-    suspend fun recentTimedLogs(today: LocalDate, days: Long = 30): List<WorkLog> {
+    // timed, by hand and journal entries from the last [days] days; newest day first, timed by start within a day
+    suspend fun recentLogs(today: LocalDate, days: Long = 30): List<WorkLog> {
         val config = config ?: error("not connected")
         return api.workLogs(config, today.minusDays(days).toString())
-            .filter { it.startedAt != null }
-            .sortedByDescending { it.startedAt }
+            .sortedWith(compareByDescending<WorkLog> { it.workedOn }.thenByDescending { it.startedAt.orEmpty() })
+    }
+
+    suspend fun addLog(log: WorkLogCreate): WorkLog {
+        val config = config ?: error("not connected")
+        val created = api.createWorkLog(config, log)
+        _logsVersion.update { it + 1 }
+        // logs feed time counters and "worked on today"
+        refresh()
+        return created
     }
 
     suspend fun setTaskStatus(task: Task, status: String) =

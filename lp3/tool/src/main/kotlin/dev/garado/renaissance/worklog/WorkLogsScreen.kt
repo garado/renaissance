@@ -44,13 +44,14 @@ class WorkLogsScreen(
         val themeColors by LightThemeController.colors.collectAsState()
         val loaded by data.lists.collectAsState()
         val running by data.running.collectAsState()
+        val logsVersion by data.logsVersion.collectAsState()
         val campaigns = (loaded as? Loaded.Ok)?.value?.campaigns.orEmpty()
         val today = remember { LocalDate.now() }
         var logs by remember { mutableStateOf<Loaded<List<WorkLog>>>(Loaded.Loading) }
 
-        LaunchedEffect(running?.log?.id) {
+        LaunchedEffect(running?.log?.id, logsVersion) {
             logs = try {
-                Loaded.Ok(data.recentTimedLogs(today))
+                Loaded.Ok(data.recentLogs(today))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -64,6 +65,9 @@ class WorkLogsScreen(
                     LightTopBar(
                         leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }),
                         center = LightTopBarCenter.Text("Recent logs"),
+                        rightButton = LightBarButton.LightIcon(icon = LightIcons.ADD, contentDescription = "New log", sizeUnits = 1.25f, onClick = {
+                            navigateTo(screenFactory = { NewLogScreen(it, data) })
+                        }),
                     )
                     val list = (logs as? Loaded.Ok)?.value
                     if (!list.isNullOrEmpty()) {
@@ -79,8 +83,8 @@ class WorkLogsScreen(
                 }
                 when (val l = logs) {
                     Loaded.Loading, Loaded.Idle -> EmptyNote("Loading")
-                    Loaded.Failed -> EmptyNote("Couldn't load work logs")
-                    is Loaded.Ok -> if (l.value.isEmpty()) EmptyNote("No timed work logs")
+                    Loaded.Failed -> EmptyNote("Couldn't load logs")
+                    is Loaded.Ok -> if (l.value.isEmpty()) EmptyNote("No logs")
                 }
             }
         }

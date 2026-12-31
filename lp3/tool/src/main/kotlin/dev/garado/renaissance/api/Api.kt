@@ -180,12 +180,18 @@ class Api {
     }
 
     suspend fun logWork(config: ServerConfig, campaignId: String, taskId: String, day: String): WorkLog =
-        client.post("${config.url}/api/work-logs") {
+        createWorkLog(config, WorkLogCreate(ulid(), campaignId, taskId, day))
+
+    // repeating a create with the same id returns the first one (200)
+    suspend fun createWorkLog(config: ServerConfig, log: WorkLogCreate): WorkLog {
+        val res = client.post("${config.url}/api/work-logs") {
             bearerAuth(config.token)
-            expectSuccess = true
             contentType(ContentType.Application.Json)
-            setBody(WorkLogCreate(ulid(), campaignId, taskId, day))
-        }.body()
+            setBody(log)
+        }
+        if (!res.status.isSuccess()) throw failure(res)
+        return res.body()
+    }
 
     suspend fun deleteWorkLog(config: ServerConfig, log: WorkLog) {
         client.patch("${config.url}/api/work-logs/${log.id}") {

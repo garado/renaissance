@@ -14,14 +14,21 @@ data class WorkLog(
     @SerialName("ended_at") val endedAt: String? = null,
     val minutes: Int? = null,
     val version: Int = 1,
-)
+    val note: String? = null,
+) {
+    // no campaign: a journal entry
+    val journal: Boolean get() = campaignId == null
+}
 
+// POST /work-logs; unset fields are left out. no campaign makes it a journal entry.
 @Serializable
-internal data class WorkLogCreate(
+data class WorkLogCreate(
     val id: String,
-    @SerialName("campaign_id") val campaignId: String,
-    @SerialName("task_id") val taskId: String,
+    @SerialName("campaign_id") val campaignId: String? = null,
+    @SerialName("task_id") val taskId: String? = null,
     @SerialName("worked_on") val workedOn: String,
+    val minutes: Int? = null,
+    val note: String? = null,
 )
 
 @Serializable
