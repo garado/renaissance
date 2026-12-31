@@ -7,7 +7,8 @@ export function stepBoard(dir: 1 | -1): boolean {
   const board = document.querySelector<HTMLElement>('[data-board]')
   if (!board) return false
   const left = board.getBoundingClientRect().left
-  const starts = [...board.children].map((c) => c.getBoundingClientRect().left - left + board.scrollLeft)
+  const track = board.querySelector<HTMLElement>(':scope > [data-board-track]') ?? board
+  const starts = [...track.children].map((c) => c.getBoundingClientRect().left - left + board.scrollLeft)
   const max = board.scrollWidth - board.clientWidth
   const at = heading && heading.board === board && performance.now() < heading.until ? heading.left : board.scrollLeft
   const found = dir === 1 ? starts.find((x) => x > at + 1) : starts.findLast((x) => x < at - 1)

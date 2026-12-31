@@ -102,9 +102,11 @@
   <FrontSheet fronts={frontsState.fronts} onEditFront={(f) => (editingFront = f)} onEditCampaign={(c) => (editingCampaign = c)} />
 {:else if frontsState.loaded}
   <div class="fronts" data-board {@attach fillHeight()}>
-    {#each visible as front (front.id)}
-      <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
-    {/each}
+    <div class="track" data-board-track>
+      {#each visible as front (front.id)}
+        <FrontBoard {front} onEditFront={() => (editingFront = front)} onEditCampaign={(c) => (editingCampaign = c)} />
+      {/each}
+    </div>
   </div>
 {:else if !frontsState.error}
   <p class="muted">loading…</p>
@@ -141,16 +143,24 @@
   }
 
   .fronts {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  /* scrolls up/down with no scrollbar; the outer box scrolls sideways */
+  .track {
+    height: 100%;
+    width: max-content;
     overflow-y: auto;
+    scrollbar-width: none;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
     justify-content: start;
     align-items: start;
     gap: 1.75rem;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
   }
+  .track::-webkit-scrollbar { display: none; }
 </style>

@@ -102,19 +102,21 @@
   />
 {:else if boardState.board}
   <div class="columns" data-board {@attach fillHeight()}>
-    {#if showDormant.on || boardState.board.inbox.length > 0}
-      <CampaignColumn column={null} title="inbox" tasks={shownTasks(boardState.board.inbox)} onOpen={(t) => (editing = t)} />
-    {/if}
-    {#each campaigns as campaign (campaign.id)}
-      <CampaignColumn
-        column={campaign.id}
-        title={campaign.name}
-        {campaign}
-        tasks={shownTasks(campaign.tasks)}
-        onOpen={(t) => (editing = t)}
-        onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
-      />
-    {/each}
+    <div class="track" data-board-track>
+      {#if showDormant.on || boardState.board.inbox.length > 0}
+        <CampaignColumn column={null} title="inbox" tasks={shownTasks(boardState.board.inbox)} onOpen={(t) => (editing = t)} />
+      {/if}
+      {#each campaigns as campaign (campaign.id)}
+        <CampaignColumn
+          column={campaign.id}
+          title={campaign.name}
+          {campaign}
+          tasks={shownTasks(campaign.tasks)}
+          onOpen={(t) => (editing = t)}
+          onEditCampaign={() => (editingCampaign = boardState.findCampaign(campaign.id) ?? campaign)}
+        />
+      {/each}
+    </div>
   </div>
 {:else if !boardState.error}
   <p class="muted">loading…</p>
@@ -151,16 +153,24 @@
 
   .columns {
     flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  /* scrolls up/down with no scrollbar; the outer box scrolls sideways */
+  .track {
+    height: 100%;
+    width: max-content;
     overflow-y: auto;
+    scrollbar-width: none;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 17rem;
     justify-content: start;
     align-items: start;
     gap: 1.75rem;
-    overflow-x: auto;
-    padding-bottom: 0.5rem;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
   }
+  .track::-webkit-scrollbar { display: none; }
 </style>

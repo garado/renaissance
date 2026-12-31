@@ -10,12 +10,9 @@
   import { dropIndexAt } from '../lib/drag'
   import { frontsState, laneKey, type Lane } from '../lib/fronts.svelte'
   import { byDueThenPriority } from '../lib/priority'
-  import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
-  import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
   import { groupsState } from '../lib/groups.svelte'
   import BellSimpleZIcon from 'phosphor-svelte/lib/BellSimpleZIcon'
   import { tip } from '../lib/tooltip.svelte'
-  import { boardGroupsOpen as groupsOpen } from '../lib/collapsed.svelte'
 
   let { front, status, onOpen }: { front: Front; status: Lane; onOpen: (c: Campaign) => void } = $props()
 
@@ -128,16 +125,14 @@
     {/each}
     {#each grouped as { group, list: members } (group.id)}
       <li>
-        <button class="group" onclick={() => groupsOpen.toggle(group.id)} aria-expanded={groupsOpen.has(group.id)}>
-          <span class="group-name">{group.name}<span class="muted count">({members.length})</span></span>
-          <span class="chevron">{#if groupsOpen.has(group.id)}<CaretDownIcon size="0.75rem" />{:else}<CaretRightIcon size="0.75rem" />{/if}</span>
-        </button>
+        <div class="group">
+          <span class="group-name">{group.name}<span class="count">({members.length})</span></span>
+          <span class="rule"></span>
+        </div>
       </li>
-      {#if groupsOpen.has(group.id)}
-        {#each members as c (c.id)}
-          {@render item(c, true)}
-        {/each}
-      {/if}
+      {#each members as c (c.id)}
+        {@render item(c, true)}
+      {/each}
     {/each}
     {#if status === 'done' && campaigns.length > DONE_SHOWN}
       <li>
@@ -243,12 +238,16 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.35rem 0.1rem;
+    padding: 0.35rem 0.1rem 0.2rem;
     text-align: left;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
+  li:not(:first-child) > .group { margin-top: 0.4rem; }
   .group-name { overflow-wrap: anywhere; }
-  .group .count { margin-left: 0.3rem; font-size: 0.8rem; }
-  .chevron { margin-left: auto; display: inline-flex; color: var(--muted); }
+  .group-name { color: var(--fg); }
+  .group .count { margin-left: 0.25rem; color: var(--muted); }
+  .rule { flex: 1; border-top: 1px solid var(--border); min-width: 1rem; }
   .item:hover .name { color: var(--muted); }
 
   .meta {
