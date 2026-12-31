@@ -33,6 +33,8 @@ import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.data.ulid
 import dev.garado.renaissance.event.parseDate
 import dev.garado.renaissance.ui.ChoiceRow
+import dev.garado.renaissance.ui.NoteField
+import dev.garado.renaissance.ui.editLongText
 import dev.garado.renaissance.ui.PickOption
 import dev.garado.renaissance.ui.PickScreen
 import kotlinx.coroutines.CancellationException
@@ -145,10 +147,10 @@ class NewLogScreen(
                             labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
                         )
                     }
-                    LightTextField(
-                        label = "Note", value = form.note, placeholder = "-",
-                        onClick = { edit("Note", form.note, singleLine = false) { form = form.copy(note = it) } },
-                        labelModifier = gap, underlineStyleOverrides = FULL_UNDERLINE,
+                    NoteField(
+                        "Note", form.note,
+                        onClick = { editLongText("Note", form.note) { form = form.copy(note = it) } },
+                        modifier = gap,
                     )
                     error?.let {
                         LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))

@@ -38,6 +38,8 @@ import dev.garado.renaissance.api.CalendarEvent
 import dev.garado.renaissance.api.EventConflict
 import dev.garado.renaissance.data.AppData
 import dev.garado.renaissance.data.ulid
+import dev.garado.renaissance.ui.NoteField
+import dev.garado.renaissance.ui.editLongText
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -196,11 +198,11 @@ class EventEditScreen(
                         )
                         LightText(text = "All day", variant = LightTextVariant.Copy)
                     }
-                    LightTextField(
-                        label = "Notes", value = form.notes, placeholder = "Add notes",
-                        labelModifier = gap,
-                        onClick = { edit("Notes", form.notes, singleLine = false, capitalize = true) { form = form.copy(notes = it) } },
-                        underlineStyleOverrides = FULL_UNDERLINE,
+                    NoteField(
+                        "Notes", form.notes,
+                        onClick = { editLongText("Notes", form.notes) { form = form.copy(notes = it) } },
+                        modifier = gap,
+                        placeholder = "Add notes",
                     )
                     (error ?: if (confirmingDelete) "Tap delete again to delete" else null)?.let {
                         LightText(text = it, variant = LightTextVariant.Detail, modifier = Modifier.padding(top = 1f.gridUnitsAsDp()))
