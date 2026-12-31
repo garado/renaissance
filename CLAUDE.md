@@ -76,6 +76,8 @@ docs/              data-model.md, events.md
 - Sizes in grid units (`1f.gridUnitsAsDp()`), not hardcoded dp. Side margins are 1 grid unit.
 - Row chevrons use `ui/Chevron.kt` (the SDK `ARROW_RIGHT` at one shared size). Label-over-value info uses `Detail` over `Copy`, like `LightTextField`.
 - One file per tab/screen (`tabs/`), no god files.
+- Icons the SDK lacks are phosphor paths (MIT, from `web/node_modules/phosphor-svelte`) as `res/drawable/ic_*.xml`, drawn with `ui/InlineIcon`.
+- `dates/Fuzzy.kt` ports `web/src/lib/fuzzy.ts` + `dates.ts` (due text, short dates). Change both together.
 
 Node runs `.ts` files directly (type stripping), so there is no build step for the server. Run every command inside `nix develop`, e.g. `nix develop -c npm test`.
 

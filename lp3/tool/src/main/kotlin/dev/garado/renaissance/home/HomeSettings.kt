@@ -7,9 +7,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+// in the order the view choice shows them
 enum class HomeView(val label: String) {
-    CAMPAIGNS("Campaigns"),
     FRONTS("Fronts"),
+    CAMPAIGNS("Campaigns"),
 }
 
 // home tab options, in the tool's private datastore
