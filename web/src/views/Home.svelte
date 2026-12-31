@@ -37,18 +37,19 @@
     try {
       const health = await call(api.GET('/health'))
       today = health.today
-      if (store.loaded) await store.sync()
-      else await store.load()
+      // logs and events come in with the store, so worked-on rows don't show and then vanish
+      const [, gotLogs, gotEvents] = await Promise.all([
+        store.loaded ? store.sync() : store.load(),
+        call(api.GET('/work-logs', { params: { query: { from: addDays(today, -30) } } })).catch(() => [] as WorkLog[]),
+        call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 6) } } })).then((r) => r.events, () => [] as CalendarEvent[]),
+      ])
+      logs = gotLogs
+      events = gotEvents
       if (store.error) throw new Error(store.error)
       loaded = true
       error = null
     } catch (err) {
       error = errorMessage(err)
-    }
-    try {
-      logs = await call(api.GET('/work-logs', { params: { query: { from: addDays(today, -30) } } }))
-    } catch {
-      logs = []
     }
     try {
       const s = await call(api.GET('/settings'))
@@ -59,12 +60,6 @@
         : null
     } catch {
       backupWarning = null
-    }
-    try {
-      const res = await call(api.GET('/calendar-events', { params: { query: { from: today, to: addDays(today, 6) } } }))
-      events = res.events
-    } catch {
-      events = []
     }
   }
 
