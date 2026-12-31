@@ -360,10 +360,12 @@
             {:else}
               <button type="button" class={['item-text', { done: item.done }]} onclick={() => (editingItem = i)}><span class={{ sensitive: item.sensitive }}>{item.text}</span></button>
             {/if}
-            <span class={['item-due', { set: item.due_on }]}>
-              <FuzzyDateInput compact empty="" value={item.due_on ?? null} label="Subtask due" warnPast={!item.done} onChange={(v) => { if (v) item.due_on = v; else delete item.due_on }} />
+            <span class={['tail', { set: item.due_on }]}>
+              <span class="item-due">
+                <FuzzyDateInput compact empty="" value={item.due_on ?? null} label="Subtask due" warnPast={!item.done} onChange={(v) => { if (v) item.due_on = v; else delete item.due_on }} />
+              </span>
+              <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
             </span>
-            <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
           </li>
         {/each}
       </ul>
@@ -401,7 +403,7 @@
   .fields { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
-  .side-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .side-body { flex: 1; min-height: 0; padding-right: 0.75rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   .side-head { display: flex; justify-content: space-between; align-items: baseline; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
   .plus:hover { color: var(--fg); }
@@ -416,8 +418,21 @@
 
   .checklist { display: flex; flex-direction: column; gap: 0.5rem; }
   .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
-  .checklist li { display: flex; align-items: flex-start; gap: 0.5rem; }
-  .tick, .remove { margin-top: 0.22rem; flex: none; }
+  .checklist li { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; }
+  /* a set due keeps its slot; otherwise due + remove float over the text end on hover */
+  /* one text line tall, so the calendar icon and x centre on the first line */
+  .tail { flex: none; display: flex; align-items: center; gap: 0.5rem; height: 1.55rem; }
+  .tail:not(.set) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding-left: 1.5rem;
+    background: linear-gradient(to right, transparent, var(--bg) 1.5rem);
+    opacity: 0;
+  }
+  .checklist li:hover .tail, .tail:focus-within { opacity: 1; }
+  .tick { margin-top: 0.22rem; }
+  .tick, .remove { flex: none; }
   .item-text {
     flex: 1;
     min-width: 0;
@@ -443,8 +458,7 @@
   .tick, .remove { display: flex; }
   .remove { color: var(--muted); opacity: 0; }
   .checklist li:hover .remove, .remove:focus-visible { opacity: 1; }
-  .item-due { flex: none; opacity: 0; }
-  .item-due.set, .checklist li:hover .item-due, .item-due:focus-within { opacity: 1; }
+  .item-due { flex: none; }
   .item-due :global(input) { width: 4.5rem; text-align: right; }
   .item-due :global(input:not(.past)) { color: var(--muted); }
   .add { padding: 0.2rem 0 0.2rem 1.5rem; border-bottom: 1px solid transparent; }

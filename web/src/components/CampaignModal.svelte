@@ -350,7 +350,7 @@
   .more:hover { color: var(--fg); }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
-  .side-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .side-body { flex: 1; min-height: 0; padding-right: 0.75rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   .side-head { display: flex; justify-content: space-between; align-items: baseline; }
   .plus { color: var(--muted); font-size: 1.1rem; line-height: 1; }
   .plus:hover { color: var(--fg); }
