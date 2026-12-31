@@ -317,7 +317,7 @@
 
 {#snippet dayList(items: TodayItem[], dayEvents: CalendarEvent[], day: string)}
   {#if items.length === 0 && dayEvents.length === 0}
-    <p class="muted empty">No tasks or events.</p>
+    <p class="muted empty">No tasks or events remaining.</p>
   {:else}
     <ul class="today">
       {#each dayEvents as e (e.id)}
@@ -474,6 +474,7 @@
     .horizons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .horizon { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; min-height: 4rem; }
+  .horizon h2 { margin-bottom: 0; }
   h2 { font-weight: 400; margin: 0 0 0.4rem; }
   p { margin: 0; }
   .error { color: var(--danger); }

@@ -261,7 +261,7 @@
   <section>
     <h2 class="label">connection</h2>
     <div class="row">
-      <span class="key">this device</span>
+      <span class="key">This device</span>
       <span>{current?.name ?? '-'}</span>
     </div>
     {#if dataOnly}
@@ -271,7 +271,7 @@
       </div>
     {/if}
     <div class="row">
-      <span class="key">token</span>
+      <span class="key">Token</span>
       <div class="line">
         <code class="token">{showToken ? getToken() : '••••••••••••'}</code>
         <button class="muted" onclick={() => (showToken = !showToken)}>{showToken ? 'hide' : 'show'}</button>
@@ -358,12 +358,12 @@
     <section>
       <h2 class="label">backups</h2>
       <div class="row">
-        <span class="key">folder</span>
+        <span class="key">Folder</span>
         <input class={['field', 'wide', { invalid: fieldError.dir }]} bind:value={dir} placeholder="/absolute/path (empty = off)" aria-label="Backup folder" onblur={saveDir} onkeydown={enter} />
       </div>
       {#if fieldError.dir}<p class="error indent">{fieldError.dir}</p>{/if}
       <div class="row">
-        <span class="key">keep</span>
+        <span class="key">Keep</span>
         <div class="line">
           <input class={['field', 'num', { invalid: fieldError.keep }]} bind:value={keep} inputmode="numeric" aria-label="Backups to keep" onblur={saveKeep} onkeydown={enter} />
           <span class="muted">copies</span>
@@ -371,12 +371,12 @@
       </div>
       {#if fieldError.keep}<p class="error indent">{fieldError.keep}</p>{/if}
       <div class="row">
-        <span class="key">every night at</span>
+        <span class="key">Every night at</span>
         <input class="field time" type="time" bind:value={time} aria-label="Backup time" onchange={saveTime} />
       </div>
       {#if fieldError.time}<p class="error indent">{fieldError.time}</p>{/if}
       <div class="row">
-        <span class="key">encrypt to</span>
+        <span class="key">Encrypt to</span>
         <div class="line">
           <input class={['field', 'wide', { invalid: fieldError.recipient }]} bind:value={recipient} placeholder="age1… (empty = off)" aria-label="Backup public key" onblur={saveRecipient} onkeydown={enter} />
           <button class={replacingKey ? 'danger' : 'muted'} onmousedown={(e) => e.preventDefault()} onclick={makeKey} onblur={() => (replacingKey = false)}>
@@ -385,7 +385,7 @@
         </div>
       </div>
       {#if fieldError.recipient}<p class="error indent">{fieldError.recipient}</p>{/if}
-      {#if settings.backup_recipient}<p class="muted small indent">older unencrypted backups stay in the folder until they rotate out. delete them yourself to be rid of them sooner.</p>{/if}
+      {#if settings.backup_recipient}<p class="muted small indent">Older unencrypted backups remain until they expire.</p>{/if}
       {#if backupKey}
         <div class="reveal indent">
           <p class="small">secret key for backups from now on. shown only this once. keep it somewhere safe, off this computer: without it they can't be opened.</p>
@@ -397,7 +397,7 @@
         </div>
       {/if}
       <div class="row">
-        <span class="key">last</span>
+        <span class="key">Last</span>
         <div class="last">
           {#if !settings.backup_last_at}
             <span class="muted">never</span>
@@ -411,32 +411,32 @@
       </div>
       <div class="row">
         <span class="key"></span>
-        <button onclick={backUpNow} disabled={backingUp || !settings.backup_dir}>{backingUp ? 'backing up…' : 'back up now'}</button>
+        <button onclick={backUpNow} disabled={backingUp || !settings.backup_dir}>{backingUp ? 'Backing up...' : 'Back up now'}</button>
       </div>
     </section>
 
     <section>
       <h2 class="label">calendar</h2>
       <div class="row">
-        <span class="key">caldav url</span>
+        <span class="key">CalDAV URL</span>
         <input class={['field', 'wide', { invalid: fieldError.calUrl }]} bind:value={calUrl} placeholder="-" aria-label="CalDAV calendar address" onblur={saveCalUrl} onkeydown={enter} />
       </div>
       {#if fieldError.calUrl}<p class="error indent">{fieldError.calUrl}</p>{/if}
       <div class="row">
-        <span class="key">user</span>
+        <span class="key">User</span>
         <input class={['field', 'wide', { invalid: fieldError.calUser }]} bind:value={calUser} placeholder="-" aria-label="CalDAV user" autocomplete="off" onblur={saveCalUser} onkeydown={enter} />
       </div>
       {#if fieldError.calUser}<p class="error indent">{fieldError.calUser}</p>{/if}
       <div class="row">
-        <span class="key">password</span>
+        <span class="key">Password</span>
         <input class={['field', 'wide', { invalid: fieldError.calPassword }]} type="password" bind:value={calPassword} placeholder={settings.caldav_password_set ? 'saved (type to replace)' : '-'} aria-label="CalDAV password" autocomplete="new-password" onblur={saveCalPassword} onkeydown={enter} />
       </div>
       {#if fieldError.calPassword}<p class="error indent">{fieldError.calPassword}</p>{/if}
       <div class="row">
-        <span class="key">status</span>
-        {#if calStatus === 'off'}<span class="muted">off</span>
-        {:else if calStatus === 'checking'}<span class="muted">checking…</span>
-        {:else if calStatus === 'ok'}<span>connected</span>
+        <span class="key">Status</span>
+        {#if calStatus === 'off'}<span class="muted">Off</span>
+        {:else if calStatus === 'checking'}<span class="muted">Checking...</span>
+        {:else if calStatus === 'ok'}<span>Connected</span>
         {:else}<span class="error">{calStatus}</span>{/if}
       </div>
     </section>
@@ -444,21 +444,21 @@
     <section>
       <h2 class="label">general</h2>
       <div class="row">
-        <span class="key">theme</span>
+        <span class="key">Theme</span>
         <div class="options">
           <button class={{ active: theme === 'dark' }} onclick={() => onTheme('dark')}>dark</button>
           <button class={{ active: theme === 'light' }} onclick={() => onTheme('light')}>light</button>
         </div>
       </div>
       <div class="row">
-        <span class="key">header</span>
+        <span class="key">Header</span>
         <div class="options">
           <button class={{ active: headerAutohide.on }} onclick={() => !headerAutohide.on && headerAutohide.flip()}>auto-hide</button>
           <button class={{ active: !headerAutohide.on }} onclick={() => headerAutohide.on && headerAutohide.flip()}>always show</button>
         </div>
       </div>
       <div class="row">
-        <span class="key">accent</span>
+        <span class="key">Accent</span>
         <div class="swatches">
           {#each FRONT_PALETTE as c (c)}
             <button class={['swatch', { active: accent.color === c }]} style:--c={c} onclick={() => setAccent(c)} aria-label="accent {c}"></button>
@@ -466,7 +466,7 @@
         </div>
       </div>
       <div class="row">
-        <span class="key">timezone</span>
+        <span class="key">Timezone</span>
         <input class={['field', 'wide', { invalid: fieldError.zone }]} bind:value={zone} list="zones" aria-label="Timezone" onblur={saveZone} onkeydown={enter} {@attach tip('decides what "today" is')} />
         <datalist id="zones">
           {#each zones as z (z)}<option value={z}></option>{/each}

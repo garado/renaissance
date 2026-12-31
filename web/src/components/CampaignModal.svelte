@@ -353,7 +353,7 @@
     gap: 2.5rem;
   }
   .fields { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
-  .more { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .more { display: inline-flex; align-items: center; gap: 0.3rem; align-self: flex-start; margin-top: 0.75rem; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
   .more:hover { color: var(--fg); }
   /* sized by the fields column, so a long list scrolls on its own instead of stretching the window */
   .side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; contain: size; min-height: 22rem; }
