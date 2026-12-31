@@ -329,8 +329,8 @@
     </div>
 
     <label class="stack">
-      <span class="label">notes</span>
-      <textarea bind:value={notes} rows="1" placeholder="Enter note text" {@attach autogrow}></textarea>
+      <span class="label">description</span>
+      <textarea bind:value={notes} rows="1" placeholder="Enter description text" {@attach autogrow}></textarea>
     </label>
   </div>
 

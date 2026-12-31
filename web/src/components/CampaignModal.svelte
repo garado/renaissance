@@ -238,7 +238,7 @@
 
   <label class="stack">
     <span class="label">description</span>
-    <textarea bind:value={description} rows="1" placeholder="enter description text" {@attach autogrow}></textarea>
+    <textarea bind:value={description} rows="1" placeholder="Enter description text" {@attach autogrow}></textarea>
   </label>
 
   <button type="button" class="more" onclick={() => more.flip()}>
