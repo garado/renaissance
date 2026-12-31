@@ -16,6 +16,9 @@ data class Campaign(
     // derived on the server
     val dormant: Boolean = false,
     val blocked: Boolean = false,
+    // by position; habits are the active ones only
+    val counters: List<Counter> = emptyList(),
+    val habits: List<Habit> = emptyList(),
 ) {
     val live: Boolean get() = status != "done" && status != "dropped"
 }

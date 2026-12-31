@@ -135,7 +135,10 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
     @Composable
     override fun Content() {
         val tab by viewModel.tab.collectAsState()
+        val homeView by homeSettings.view.collectAsState(initial = null)
         val themeColors by LightThemeController.colors.collectAsState()
+        // the home tab is titled by its view (Campaigns / Fronts)
+        val title = if (tab == Tab.HOME) homeView?.label ?: tab.label else tab.label
 
         LightTheme(colors = themeColors) {
             Column(
@@ -144,7 +147,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
                     .background(LightThemeTokens.colors.background),
             ) {
                 LightTopBar(
-                    center = LightTopBarCenter.Text(tab.label),
+                    center = LightTopBarCenter.Text(title),
                     rightButton = tab.menu?.let { menu ->
                         LightBarButton.LightIcon(icon = LightIcons.ELLIPSES, contentDescription = "Options", sizeUnits = 1.25f, onClick = { menu(this@HomeScreen) })
                     },

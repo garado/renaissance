@@ -15,6 +15,7 @@ import dev.garado.renaissance.R
 import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.ui.InlineIcon
 import dev.garado.renaissance.ui.MetaLine
+import dev.garado.renaissance.ui.TightLineHeight
 
 // status mark, title (+ blocked mark), then subtasks · scheduled · due
 @Composable
@@ -38,6 +39,7 @@ fun TaskRow(task: Task, meta: TaskMeta) {
                     variant = LightTextVariant.Copy,
                     lighten = done,
                     strikethrough = done,
+                    lineHeight = TightLineHeight,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (task.blocked) {
