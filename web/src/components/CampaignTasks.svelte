@@ -14,6 +14,7 @@
   import type { Task } from '../lib/api'
   import { boardState } from '../lib/board.svelte'
   import { byStatusDuePriorityName } from '../lib/priority'
+  import { useModalToggleAll } from '../lib/page-keys.svelte'
 
   let { campaignId, onOpen, version = 0, adding = $bindable(false), count = $bindable() }: {
     count?: number
@@ -51,9 +52,18 @@
   }
 
   let showLater = $state(true)
+  let showDone = $state(false)
   const sorted = $derived([...(tasks ?? [])].sort(byStatusDuePriorityName))
-  const current = $derived(sorted.filter((t) => t.deferred_until === null && !t.blocked))
-  const later = $derived(sorted.filter((t) => t.deferred_until !== null || t.blocked))
+  const open = $derived(sorted.filter((t) => t.status !== 'done'))
+  const done = $derived(sorted.filter((t) => t.status === 'done'))
+  const current = $derived(open.filter((t) => t.deferred_until === null && !t.blocked))
+  const later = $derived(open.filter((t) => t.deferred_until !== null || t.blocked))
+
+  useModalToggleAll(() => {
+    const expand = (later.length > 0 && !showLater) || (done.length > 0 && !showDone)
+    showLater = expand
+    showDone = expand
+  })
 
   $effect(() => {
     if (tasks) count = tasks.filter((t) => t.status === 'todo' || t.status === 'started').length
@@ -103,6 +113,18 @@
       {#if showLater}
         <ul class="deferred">
           {#each later as t (t.id)}
+            {@render row(t)}
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+    {#if done.length > 0}
+      <button type="button" class="later" onclick={() => (showDone = !showDone)}>
+        done ({done.length}){#if showDone}<CaretDownIcon size="0.7rem" />{:else}<CaretRightIcon size="0.7rem" />{/if}
+      </button>
+      {#if showDone}
+        <ul>
+          {#each done as t (t.id)}
             {@render row(t)}
           {/each}
         </ul>

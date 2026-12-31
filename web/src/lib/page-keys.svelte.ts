@@ -18,6 +18,17 @@ export function usePageKeys(keys: { jump?: (dir: 1 | -1) => void; toggleAll?: ()
   })
 }
 
+export const modalKeys: { toggleAll: (() => void) | null } = { toggleAll: null }
+
+export function useModalToggleAll(fn: () => void): void {
+  $effect(() => {
+    modalKeys.toggleAll = fn
+    return () => {
+      if (modalKeys.toggleAll === fn) modalKeys.toggleAll = null
+    }
+  })
+}
+
 let heading: { box: HTMLElement | null; index: number; until: number } | null = null
 
 // scrolls the window (or box) so the next/previous [data-jump] element sits at the top

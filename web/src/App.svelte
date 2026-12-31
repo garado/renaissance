@@ -32,7 +32,7 @@
   import { headerAutohide } from './lib/header.svelte'
   import { stepBoard } from './lib/board-keys'
   import { scrollEnd } from './lib/scroll-keys'
-  import { pageKeys } from './lib/page-keys.svelte'
+  import { modalKeys, pageKeys } from './lib/page-keys.svelte'
   import { calendarStep, calendarZoom } from './lib/calendar.svelte'
   import { tip } from './lib/tooltip.svelte'
   import MagnifyingGlassIcon from 'phosphor-svelte/lib/MagnifyingGlassIcon'
@@ -92,13 +92,13 @@
       const viewKey = e.key === 'v' || e.key === 'V'
       const step = e.shiftKey && (e.key === 'H' || e.key === 'L') ? (e.key === 'L' ? 1 : -1) : 0
       const jump = e.shiftKey && (e.key === 'J' || e.key === 'K') ? (e.key === 'J' ? 1 : -1) : 0
-      const toggleAll = e.shiftKey && e.key === 'E' && pageKeys.toggleAll !== null
+      const modal = document.querySelector('dialog[open]')
+      const toggleAll = e.shiftKey && e.key === 'E' && (modal ? modalKeys.toggleAll : pageKeys.toggleAll) !== null
       const zoomKey = e.key === 'z' && calendarStep.fn !== null
       // esc zooms the calendar out a level
       const zoomOut = e.key === 'Escape' && !e.defaultPrevented && calendarStep.fn !== null && calendarZoom.current !== 'year'
       const todayKey = e.key === 't' && (calendarStep.today ?? pageKeys.today ?? pageKeys.showAll) !== null
       const endKey = e.key === 'g' || e.key === 'G'
-      const modal = document.querySelector('dialog[open]')
       const modalPick = modal ? modalView.choice?.options.find((o) => o.key === e.key) : undefined
       if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !zoomOut && !toggleAll && !todayKey && !endKey && !modalPick) return
       const t = e.target as HTMLElement
@@ -120,6 +120,9 @@
         } else if (modalPick) {
           e.preventDefault()
           modalView.choice!.set(modalPick.id)
+        } else if (toggleAll) {
+          e.preventDefault()
+          modalKeys.toggleAll?.()
         }
         return
       }

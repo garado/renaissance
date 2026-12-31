@@ -7,6 +7,9 @@
   import { localDateOf, today } from '../lib/dates'
   import CircleIcon from 'phosphor-svelte/lib/CircleIcon'
   import XIcon from 'phosphor-svelte/lib/XIcon'
+  import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon'
+  import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon'
+  import { useModalToggleAll } from '../lib/page-keys.svelte'
   import type { Task, TaskPatch, TaskStatus } from '../lib/api'
   import { Autosave, watchChanges } from '../lib/autosave.svelte'
   import { boardState } from '../lib/board.svelte'
@@ -46,6 +49,10 @@
   let checklist = $state(start.checklist.map((i) => ({ ...i })).sort(bySubtask))
   // not while typing, so rows don't jump
   const resort = () => checklist.sort(bySubtask)
+  let showDone = $state(false)
+  const firstDone = $derived(checklist.findIndex((i) => i.done))
+  const doneCount = $derived(checklist.filter((i) => i.done).length)
+  useModalToggleAll(() => (showDone = !showDone))
   let blockedBy = $state([...start.blocked_by])
   let related = $state([...start.related])
   let addingLink = $state(false)
@@ -349,6 +356,14 @@
       {#if checklist.length === 0 && !addingItem}<p class="muted empty">No subtasks added</p>{/if}
       <ul>
         {#each checklist as item, i (i)}
+          {#if i === firstDone}
+            <li>
+              <button type="button" class="fold" onclick={() => (showDone = !showDone)}>
+                done ({doneCount}){#if showDone}<CaretDownIcon size="0.7rem" />{:else}<CaretRightIcon size="0.7rem" />{/if}
+              </button>
+            </li>
+          {/if}
+          {#if !item.done || showDone}
           <li>
             <button type="button" class="tick" onclick={() => { item.done = !item.done; resort() }} aria-label={item.done ? 'Untick' : 'Tick'}>
               {#if item.done}<CheckCircleIcon size="1rem" weight="fill" />{:else}<CircleIcon size="1rem" weight="bold" />{/if}
@@ -380,6 +395,7 @@
               <button type="button" class="remove" onclick={() => checklist.splice(i, 1)} aria-label="Remove subtask"><XIcon size="0.8rem" /></button>
             </span>
           </li>
+          {/if}
         {/each}
       </ul>
       {#if addingItem}
@@ -436,6 +452,8 @@
   .empty { margin: 0; }
   .checklist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
   .checklist li { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; }
+  .fold { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+  .fold:hover { color: var(--fg); }
   /* a set due keeps its slot; otherwise due + remove float over the text end on hover */
   /* one text line tall, so the calendar icon and x centre on the first line */
   .tail { flex: none; display: flex; align-items: center; gap: 0.5rem; height: 1.55rem; }
