@@ -200,7 +200,7 @@
   .name { overflow-wrap: anywhere; font-weight: 700; }
   .sub { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; margin-top: -0.1rem; color: var(--muted); overflow-wrap: anywhere; }
   .note { padding-left: var(--inset); font-size: 0.9rem; }
-  .note.journal { padding-left: 0; }
+  .note.journal { padding-left: 0.6rem; border-left: 2px solid var(--fg); }
   .duration { color: var(--muted); margin-left: 0.3em; font-weight: 400; }
   .running { color: var(--danger); }
   .front { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
