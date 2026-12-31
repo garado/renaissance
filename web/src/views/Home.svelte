@@ -2,7 +2,7 @@
   import BlockedMark from '../components/BlockedMark.svelte'
   import { api, call, type Campaign, type Task } from '../lib/api'
   import { store } from '../lib/store.svelte'
-  import { addDays, clockTime, dueText, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
+  import { addDays, clockTime, dueText, formatDuration, isPast, localDateOf, shortDate, timeAgo } from '../lib/dates'
   import { errorMessage } from '../lib/session.svelte'
   import { compactDate, period, sortKey, entryDays } from '../lib/fuzzy'
   import { tip } from '../lib/tooltip.svelte'
@@ -73,6 +73,31 @@
     const open = modals.current !== null
     if (wasOpen && !open) void load()
     wasOpen = open
+  })
+
+  let lastRunning: string | null = null
+  $effect(() => {
+    const id = timerState.running?.log.id ?? null
+    if (lastRunning && id !== lastRunning) void load()
+    lastRunning = id
+  })
+
+  const focused = $derived.by(() => {
+    const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7))
+    const live = timerState.running?.log
+    let day = 0
+    let week = 0
+    for (const l of logs) {
+      if (l.id === live?.id || !l.minutes || l.worked_on < monday || l.worked_on > today) continue
+      week += l.minutes
+      if (l.worked_on === today) day += l.minutes
+    }
+    if (live?.started_at) {
+      const m = Math.max(0, Math.floor((timerState.now - Date.parse(live.started_at)) / 60_000))
+      week += m
+      day += m
+    }
+    return { day: formatDuration(day) || '0m', week: formatDuration(week) || '0m' }
   })
 
   const front = (id: string | null | undefined) => fronts.find((f) => f.id === id)
@@ -367,7 +392,10 @@
   <div class="now-row">
   <div class="days-col">
   <section aria-label="today">
-  <h2 class="label">today</h2>
+  <div class="section-head">
+    <h2 class="label">today</h2>
+    <span class="focused">{focused.day} today · {focused.week} this week</span>
+  </div>
   {@render dayList(todayItems, todayEvents, today)}
   </section>
 
@@ -496,6 +524,8 @@
     .now-row { grid-template-columns: minmax(0, 1fr); }
   }
   .now-row section { min-width: 0; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .focused { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .days-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
   .today {
     list-style: none;
