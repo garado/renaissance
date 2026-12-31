@@ -30,7 +30,6 @@ enum class Tab(
 ) {
     HOME("Home", TabIcon.Drawable(R.drawable.ic_home), { HomeTab(it) }, menu = { it.openSettings() }, menuIcon = LightIcons.SETTINGS),
     BROWSE("Browse", TabIcon.Sdk(LightIcons.LIST), { BrowseTab(it) }, menu = { it.openBrowseSettings() }),
-    CAMPAIGNS("Campaigns", TabIcon.Sdk(LightIcons.LARGE_LIST), { CampaignsTab() }),
     SCHEDULE("Schedule", TabIcon.Drawable(R.drawable.ic_calendar), {}, opens = { it.openSchedule() }),
     SEARCH("Search", TabIcon.Sdk(LightIcons.SEARCH, size = 1.5f), { SearchTab(it) }, onSelect = { it.editSearch() }, topBar = { SearchHeader(it) }),
 }
