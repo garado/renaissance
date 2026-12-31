@@ -188,6 +188,7 @@
         <button class="log" onclick={() => (loggingWork = true)}>log work</button>
       </nav>
       <div class="tools">
+        {#if import.meta.env.DEV}<span class="dev" {@attach tip('running dev server')}>DEV</span>{/if}
         <button onclick={() => (searching = true)} {@attach tip('search (ctrl+K or /)')} aria-label="Search" class="search"><MagnifyingGlassIcon size="1rem" /></button>
         <a href="#/settings" class={['icon', { active: route === 'settings' }]} aria-label="Settings" {@attach tip('settings')}><GearSixIcon size="1rem" /></a>
         <TimerBadge />
@@ -277,6 +278,16 @@
     text-decoration: none;
   }
   .title:hover { color: var(--muted); }
+  .dev {
+    align-self: center;
+    padding: 0 0.3rem;
+    border: 1px solid var(--border-strong);
+    color: var(--muted);
+    font-size: 0.75rem;
+    animation: blink 2s steps(1) infinite;
+  }
+  @keyframes blink { 50% { background: var(--fg); color: var(--bg); border-color: var(--fg); } }
+  @media (prefers-reduced-motion: reduce) { .dev { animation: none; } }
 
   nav, .tools {
     display: flex;
