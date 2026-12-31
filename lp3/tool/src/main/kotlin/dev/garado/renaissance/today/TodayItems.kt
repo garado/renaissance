@@ -94,14 +94,11 @@ fun todayItems(
     return out.sortedWith(compareBy<TodayItem> { it.done }.thenBy { it.order }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 }
 
-fun todaySummary(items: List<TodayItem>, events: List<CalendarEvent>): String {
-    if (items.isEmpty() && events.isEmpty()) return "No tasks or events"
+// "2 pending · 2 done", or "None"
+fun todaySummary(items: List<TodayItem>): String {
+    if (items.isEmpty()) return "None"
     val done = items.count { it.done }
-    return listOfNotNull(
-        if (events.isEmpty()) null else "${events.size} ${if (events.size == 1) "event" else "events"}",
-        "${items.size - done} pending",
-        "$done done",
-    ).joinToString(" · ")
+    return "${items.size - done} pending · $done done"
 }
 
 fun eventsOn(events: List<CalendarEvent>, day: LocalDate, zone: ZoneId): List<CalendarEvent> =

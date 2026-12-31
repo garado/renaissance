@@ -30,6 +30,8 @@ import dev.garado.renaissance.browse.FrontCampaignsScreen
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.settings.SettingsScreen
 import dev.garado.renaissance.today.TodayScreen
+import dev.garado.renaissance.api.CalendarEvent
+import dev.garado.renaissance.event.EventDetailsScreen
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
@@ -147,6 +149,10 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     fun openToday() {
         navigateTo(screenFactory = { TodayScreen(it, viewModel.data) })
+    }
+
+    fun openEvent(event: CalendarEvent) {
+        navigateTo(screenFactory = { EventDetailsScreen(it, event, viewModel.data) })
     }
 
     fun openSchedule() {

@@ -33,17 +33,18 @@ class TodayScreen(
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        val events by data.events.collectAsState()
         val today = remember { LocalDate.now() }
 
         LightTheme(colors = themeColors) {
             Column(modifier = Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(
                     leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }),
-                    center = LightTopBarCenter.Text("Today"),
+                    center = LightTopBarCenter.Text("Tasks today"),
                 )
+                // events are on the home tab
                 DayList(
-                    data, today, events,
+                    data, today, emptyList(),
+                    emptyText = "No tasks",
                     onOpenTask = { id -> navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, id, data) }) },
                     onOpenCampaign = { id -> navigateTo(screenFactory = { CampaignDetailsScreen(it, id, data) }) },
                     onOpenEvent = { e -> navigateTo(screenFactory = { EventDetailsScreen(it, e, data) }) },

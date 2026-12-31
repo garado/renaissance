@@ -1,20 +1,27 @@
 package dev.garado.renaissance.tabs
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.HomeScreen
 import dev.garado.renaissance.data.Loaded
+import dev.garado.renaissance.today.TodayEventRow
 import dev.garado.renaissance.today.eventsOn
 import dev.garado.renaissance.today.todayItems
 import dev.garado.renaissance.today.todaySummary
 import dev.garado.renaissance.ui.InfoField
+import dev.garado.renaissance.ui.SectionLabel
 import dev.garado.renaissance.worklog.CurrentWorkLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -32,11 +39,14 @@ fun HomeTab(screen: HomeScreen) {
     val today = remember { LocalDate.now() }
     val zone = remember { ZoneId.systemDefault() }
     val lists = (loaded as? Loaded.Ok)?.value
-    val summary = remember(lists, allEvents, logs) {
-        lists?.let { todaySummary(todayItems(it, today, logs, zone), eventsOn(allEvents, today, zone)) } ?: "-"
+    val events = remember(allEvents) { eventsOn(allEvents, today, zone) }
+    val tasks = remember(lists, logs) {
+        lists?.let { todaySummary(todayItems(it, today, logs, zone)) } ?: "-"
     }
+    val row = 1f.gridUnitsAsDp()
+    val underLabel = 0.25f.gridUnitsAsDp()
 
-    Column {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         CurrentWorkLog(
             running = running,
             onOpen = { screen.openWorkLogs() },
@@ -51,6 +61,17 @@ fun HomeTab(screen: HomeScreen) {
                 }
             },
         )
-        InfoField("Today", summary, Modifier.padding(top = 1f.gridUnitsAsDp()), onClick = { screen.openToday() })
+
+        Box(Modifier.padding(top = row)) { SectionLabel("Events today") }
+        if (events.isEmpty()) {
+            LightText(text = "None", variant = LightTextVariant.Copy, modifier = Modifier.padding(top = underLabel))
+        }
+        events.forEachIndexed { i, e ->
+            Box(Modifier.padding(top = if (i == 0) underLabel else row)) {
+                TodayEventRow(e, today, zone) { screen.openEvent(e) }
+            }
+        }
+
+        InfoField("Tasks today", tasks, Modifier.padding(top = row), onClick = { screen.openToday() })
     }
 }

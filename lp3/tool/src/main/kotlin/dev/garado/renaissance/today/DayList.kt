@@ -34,6 +34,7 @@ fun DayList(
     onOpenCampaign: (String) -> Unit,
     onOpenEvent: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier,
+    emptyText: String = "No tasks or events",
 ) {
     val loaded by data.lists.collectAsState()
     val logs by data.todayLogs.collectAsState()
@@ -74,7 +75,7 @@ fun DayList(
     }
 
     if (lists != null && items.isEmpty() && events.isEmpty()) {
-        EmptyNote("No tasks or events")
+        EmptyNote(emptyText)
         return
     }
     LazyColumn(modifier = modifier) {

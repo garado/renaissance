@@ -93,9 +93,8 @@ class TodayItemsTest {
         // no campaign to log against, so it ticks done instead, as on the web
         assertEquals(Tick.STATUS, items.getValue("Inbox scheduled").tick)
 
-        val events = listOf(CalendarEvent("a", "Standup", false, "2026-12-30T09:00:00Z", "2026-12-30T09:15:00Z"))
-        assertEquals("1 event · 2 pending · 2 done", todaySummary(items.values.toList(), events))
-        assertEquals("No tasks or events", todaySummary(emptyList(), emptyList()))
+        assertEquals("2 pending · 2 done", todaySummary(items.values.toList()))
+        assertEquals("None", todaySummary(emptyList()))
     }
 
     @Test
