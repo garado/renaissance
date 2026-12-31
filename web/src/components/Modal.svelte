@@ -95,7 +95,7 @@
     max-height: 94vh;
   }
   dialog.wide { width: min(64rem, calc(100vw - 2rem)); }
-  dialog.tall { height: min(50rem, 94vh); }
+  dialog.tall { height: min(51.5rem, 94vh); }
   dialog.tall form { min-height: 100%; }
   dialog.tall form > :global(.cols) { flex: 1; }
   dialog::backdrop { background: var(--scrim); }
