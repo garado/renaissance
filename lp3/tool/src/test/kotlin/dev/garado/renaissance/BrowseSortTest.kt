@@ -1,6 +1,9 @@
 package dev.garado.renaissance
 
 import dev.garado.renaissance.api.Campaign
+import dev.garado.renaissance.api.CampaignCounts
+import dev.garado.renaissance.browse.frontParts
+import dev.garado.renaissance.browse.frontTitle
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.api.Task
 import dev.garado.renaissance.browse.CampaignSort
@@ -30,6 +33,15 @@ class BrowseSortTest {
         assertEquals(listOf("b", "a", "c"), ids(CampaignSort.NAME))
         assertEquals(listOf("c", "b", "a"), ids(CampaignSort.UPDATED)) // c's task changed last
         assertEquals(listOf("a", "c"), ids(CampaignSort.FRONT, DormantShown.HIDE))
+    }
+
+    @Test
+    fun `front counts`() {
+        val f = Front("f", "s", "Social", 1.0, campaignCounts = CampaignCounts(active = 3, next = 1, done = 2, dropped = 4))
+        assertEquals("Social (4)", frontTitle(f))
+        assertEquals(listOf("3 active", "1 next", "2 done", "1 dormant"), frontParts(f, campaigns))
+        assertEquals("Empty (0)", frontTitle(Front("e", "e", "Empty", 2.0)))
+        assertEquals(emptyList(), frontParts(Front("e", "e", "Empty", 2.0), campaigns))
     }
 
     @Test

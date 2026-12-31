@@ -44,6 +44,18 @@ fun sortCampaigns(campaigns: List<Campaign>, tasks: List<Task>, sort: CampaignSo
     }
 }
 
+// "Social (3)": live campaigns
+fun frontTitle(f: Front): String = with(f.campaignCounts) { "${f.name} (${active + next + someday})" }
+
+// "3 active · 1 next · 2 done · 1 dormant", zeros left out
+fun frontParts(f: Front, campaigns: List<Campaign>): List<String> {
+    val c = f.campaignCounts
+    val dormant = campaigns.count { it.frontId == f.id && it.dormant }
+    return listOf(c.active to "active", c.next to "next", c.someday to "someday", c.done to "done", dormant to "dormant")
+        .filter { it.first > 0 }
+        .map { (n, label) -> "$n $label" }
+}
+
 // never touched first, then the longest untouched
 fun sortFronts(fronts: List<Front>, sort: FrontSort): List<Front> = when (sort) {
     FrontSort.BOARD -> fronts

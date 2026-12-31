@@ -23,7 +23,9 @@ fun FrontsList(data: Loaded<AppLists>, sort: FrontSort, onOpen: (Front) -> Unit)
         } else {
             val fronts = remember(data.value.fronts, sort) { sortFronts(data.value.fronts, sort) }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
-                items(fronts, key = { it.id }) { front -> NavRow(front.name) { onOpen(front) } }
+                items(fronts, key = { it.id }) { front ->
+                    NavRow(frontTitle(front), frontParts(front, data.value.campaigns)) { onOpen(front) }
+                }
             }
         }
     }
