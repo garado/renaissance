@@ -30,11 +30,12 @@ private fun TodayRow(
     done: Boolean = false,
     onMark: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    markTop: Float = 0.25f,
 ) {
     val copy = LightThemeTokens.typography.copy
     val markBox = Modifier
         .let { if (onMark != null) it.lightClickable(onClick = onMark) else it }
-        .padding(top = 0.25f.gridUnitsAsDp(), end = 0.75f.gridUnitsAsDp())
+        .padding(top = markTop.gridUnitsAsDp(), end = 0.75f.gridUnitsAsDp())
     Row(modifier = Modifier.fillMaxWidth()) {
         if (mark != null) {
             InlineIcon(mark, copy, markBox, lighten = done)
@@ -66,5 +67,8 @@ fun TodayItemRow(item: TodayItem, onTick: (() -> Unit)?, onClick: () -> Unit) {
 
 @Composable
 fun TodayEventRow(event: CalendarEvent, day: LocalDate, zone: ZoneId) {
-    TodayRow(R.drawable.ic_calendar, event.title.ifEmpty { "-" }, listOf(eventWhen(event, day, zone)).filter { it.isNotEmpty() })
+    TodayRow(
+        R.drawable.ic_calendar, event.title.ifEmpty { "-" }, listOf(eventWhen(event, day, zone)).filter { it.isNotEmpty() },
+        markTop = 0.4f,
+    )
 }
