@@ -3,9 +3,9 @@ package dev.garado.renaissance
 import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
 import dev.garado.renaissance.api.Task
-import dev.garado.renaissance.home.CampaignMeta
-import dev.garado.renaissance.home.campaignMeta
-import dev.garado.renaissance.home.homeLists
+import dev.garado.renaissance.browse.CampaignMeta
+import dev.garado.renaissance.browse.campaignMeta
+import dev.garado.renaissance.data.appLists
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,6 +51,6 @@ class CampaignMetaTest {
             campaign("done", "f2", status = "done"),
             campaign("dropped", "f1", status = "dropped"),
         )
-        assertEquals(listOf("z", "y", "x"), homeLists(fronts, campaigns, emptyList()).campaigns.map { it.id })
+        assertEquals(listOf("z", "y", "x"), appLists(fronts, campaigns, emptyList()).campaigns.map { it.id })
     }
 }

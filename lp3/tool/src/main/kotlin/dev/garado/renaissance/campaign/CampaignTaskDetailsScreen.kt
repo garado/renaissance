@@ -30,8 +30,8 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
-import dev.garado.renaissance.home.HomeData
-import dev.garado.renaissance.home.Loaded
+import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.EmptyNote
 import dev.garado.renaissance.ui.InfoField
 import dev.garado.renaissance.ui.SectionLabel
@@ -41,15 +41,15 @@ import java.time.LocalDate
 class CampaignTaskDetailsScreen(
     sealedActivity: SealedLightActivity,
     private val taskId: String,
-    private val home: HomeData,
+    private val data: AppData,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        val loaded by home.lists.collectAsState()
+        val loaded by data.lists.collectAsState()
         val task = (loaded as? Loaded.Ok)?.value?.task(taskId)
-        val running by home.running.collectAsState()
+        val running by data.running.collectAsState()
         val scope = rememberCoroutineScope()
         var busy by remember { mutableStateOf(false) }
         val today = remember { LocalDate.now() }
@@ -76,7 +76,7 @@ class CampaignTaskDetailsScreen(
                                     f.value,
                                     Modifier.padding(top = if (i == 0) 0f.gridUnitsAsDp() else row),
                                     onClick = if (f.label == "Status") {
-                                        { navigateTo(screenFactory = { CampaignTaskStatusScreen(it, taskId, home) }) }
+                                        { navigateTo(screenFactory = { CampaignTaskStatusScreen(it, taskId, data) }) }
                                     } else {
                                         null
                                     },
@@ -108,7 +108,7 @@ class CampaignTaskDetailsScreen(
                                         busy = true
                                         scope.launch {
                                             try {
-                                                home.toggleWorkLog(task.id)
+                                                data.toggleWorkLog(task.id)
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (e: Exception) {

@@ -12,7 +12,7 @@ enum class Tab(
     // shown as ... in the top right when set
     val menu: ((HomeScreen) -> Unit)? = null,
 ) {
-    HOME("Home", LightIcons.LIST, { HomeTab(it) }, menu = { it.openHomeSettings() }),
+    BROWSE("Browse", LightIcons.LIST, { BrowseTab(it) }, menu = { it.openBrowseSettings() }),
     CAMPAIGNS("Campaigns", LightIcons.LARGE_LIST, { CampaignsTab() }),
     SCHEDULE("Schedule", LightIcons.ALARM, { ScheduleTab() }),
     SETTINGS("Settings", LightIcons.SETTINGS, { SettingsTab(it) }),

@@ -20,22 +20,22 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
-import dev.garado.renaissance.home.HomeData
-import dev.garado.renaissance.home.Loaded
+import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.Loaded
 import dev.garado.renaissance.ui.EmptyNote
 import java.time.LocalDate
 
-// a campaign's counters, habits and tasks; opened from the home tab's campaigns view
+// a campaign's counters, habits and tasks; opened from the browse tab's campaigns view
 class CampaignDetailsScreen(
     sealedActivity: SealedLightActivity,
     private val campaignId: String,
-    private val home: HomeData,
+    private val data: AppData,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        val loaded by home.lists.collectAsState()
+        val loaded by data.lists.collectAsState()
         val lists = (loaded as? Loaded.Ok)?.value
         val campaign = lists?.campaign(campaignId)
         val tasks = remember(lists) { lists?.let { campaignTasks(campaignId, it.tasks) }.orEmpty() }
@@ -57,7 +57,7 @@ class CampaignDetailsScreen(
                     Column(modifier = Modifier.weight(1f).padding(horizontal = 1f.gridUnitsAsDp())) {
                         if (campaign != null && !empty) {
                             CampaignBody(campaign, tasks, today) { task ->
-                                navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, task.id, home) })
+                                navigateTo(screenFactory = { CampaignTaskDetailsScreen(it, task.id, data) })
                             }
                         }
                     }

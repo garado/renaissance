@@ -27,8 +27,8 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
-import dev.garado.renaissance.home.HomeData
-import dev.garado.renaissance.home.Loaded
+import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.data.Loaded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -36,13 +36,13 @@ import kotlinx.coroutines.launch
 class CampaignTaskStatusScreen(
     sealedActivity: SealedLightActivity,
     private val taskId: String,
-    private val home: HomeData,
+    private val data: AppData,
 ) : SimpleLightScreen<Unit>(sealedActivity) {
 
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        val loaded by home.lists.collectAsState()
+        val loaded by data.lists.collectAsState()
         val task = (loaded as? Loaded.Ok)?.value?.task(taskId)
         val scope = rememberCoroutineScope()
         var saving by remember { mutableStateOf(false) }
@@ -78,7 +78,7 @@ class CampaignTaskStatusScreen(
                                 error = null
                                 scope.launch {
                                     try {
-                                        home.setTaskStatus(task, value)
+                                        data.setTaskStatus(task, value)
                                         goBack()
                                     } catch (e: CancellationException) {
                                         throw e

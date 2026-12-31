@@ -25,14 +25,14 @@ import com.thelightphone.sdk.ui.gridUnitsAsDp
 import dev.garado.renaissance.api.Api
 import dev.garado.renaissance.api.Campaign
 import dev.garado.renaissance.api.Front
-import dev.garado.renaissance.home.FrontCampaignsScreen
+import dev.garado.renaissance.browse.FrontCampaignsScreen
 import dev.garado.renaissance.campaign.CampaignDetailsScreen
 import dev.garado.renaissance.api.ConnectionStatus
 import dev.garado.renaissance.api.ServerConfig
 import dev.garado.renaissance.api.ServerStore
-import dev.garado.renaissance.home.HomeData
-import dev.garado.renaissance.home.HomeSettingsScreen
-import dev.garado.renaissance.home.HomeSettingsStore
+import dev.garado.renaissance.data.AppData
+import dev.garado.renaissance.browse.BrowseSettingsScreen
+import dev.garado.renaissance.browse.BrowseSettingsStore
 import dev.garado.renaissance.tabs.Tab
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>() {
     private val api = Api()
 
-    private val _tab = MutableStateFlow(Tab.HOME)
+    private val _tab = MutableStateFlow(Tab.BROWSE)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
 
     val server: StateFlow<ServerConfig?> = store.config.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -57,7 +57,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
     private val _pairError = MutableStateFlow<String?>(null)
     val pairError: StateFlow<String?> = _pairError.asStateFlow()
 
-    val home = HomeData(api, viewModelScope)
+    val data = AppData(api, viewModelScope)
 
     // only the latest check may write the status
     private var checkJob: Job? = null
@@ -90,7 +90,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
 
     private fun check(config: ServerConfig?) {
         checkJob?.cancel()
-        home.clear()
+        data.clear()
         if (config == null) {
             _status.value = ConnectionStatus.UNPAIRED
             return
@@ -100,7 +100,7 @@ class HomeScreenViewModel(private val store: ServerStore) : LightViewModel<Unit>
             val result = api.check(config)
             ensureActive()
             _status.value = result
-            if (result == ConnectionStatus.CONNECTED) home.load(config)
+            if (result == ConnectionStatus.CONNECTED) data.load(config)
         }
     }
 
@@ -119,31 +119,31 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeSc
 
     override fun createViewModel() = HomeScreenViewModel(ServerStore(lightContext.dataStore))
 
-    val homeSettings by lazy { HomeSettingsStore(lightContext.dataStore) }
+    val browseSettings by lazy { BrowseSettingsStore(lightContext.dataStore) }
 
     fun scan() {
         navigateTo(screenFactory = { ScanScreen(it) }) { result -> viewModel.paired(result) }
     }
 
-    fun openHomeSettings() {
-        navigateTo(screenFactory = { HomeSettingsScreen(it, homeSettings) })
+    fun openBrowseSettings() {
+        navigateTo(screenFactory = { BrowseSettingsScreen(it, browseSettings) })
     }
 
     fun openFront(front: Front) {
-        navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.home) })
+        navigateTo(screenFactory = { FrontCampaignsScreen(it, front.id, viewModel.data) })
     }
 
     fun openCampaign(campaign: Campaign) {
-        navigateTo(screenFactory = { CampaignDetailsScreen(it, campaign.id, viewModel.home) })
+        navigateTo(screenFactory = { CampaignDetailsScreen(it, campaign.id, viewModel.data) })
     }
 
     @Composable
     override fun Content() {
         val tab by viewModel.tab.collectAsState()
-        val homeView by homeSettings.view.collectAsState(initial = null)
+        val homeView by browseSettings.view.collectAsState(initial = null)
         val themeColors by LightThemeController.colors.collectAsState()
-        // the home tab is titled by its view (Campaigns / Fronts)
-        val title = if (tab == Tab.HOME) homeView?.label ?: tab.label else tab.label
+        // the browse tab is titled by its view (Campaigns / Fronts)
+        val title = if (tab == Tab.BROWSE) homeView?.label ?: tab.label else tab.label
 
         LightTheme(colors = themeColors) {
             Column(
