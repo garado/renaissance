@@ -108,7 +108,8 @@
   }
 
   form :global(.title) { font-size: 1.5rem; }
-  form :global(.heading) { display: flex; flex-direction: column; gap: 0.15rem; }
+  form :global(.heading) { display: flex; flex-direction: column; gap: 0; }
+  form :global(.heading .field.title) { padding-top: 0; }
   form :global(.heading .label) { font-size: 0.7rem; }
   form :global(.field.title) { border-bottom-color: transparent; }
   form :global(.field.title:focus) { border-bottom-color: var(--fg); }

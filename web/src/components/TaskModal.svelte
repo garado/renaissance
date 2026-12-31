@@ -26,6 +26,8 @@
   import { Choice, useModalView } from '../lib/choice.svelte'
   import { autogrow } from '../lib/autogrow'
   import TimeRow from './TimeRow.svelte'
+  import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon'
+  import CampaignPicker from './CampaignPicker.svelte'
 
   let { task, onClose }: { task: Task; onClose: () => void } = $props()
 
@@ -92,6 +94,7 @@
   let repeatFrom = $state<Task['repeat_from']>(start.repeat_from)
 
   const statuses: TaskStatus[] = ['todo', 'started', 'done', 'dropped']
+  let pickingCampaign = $state(false)
 
   const groups = $derived(
     boardState.fronts
@@ -216,6 +219,29 @@
       <input class="field title" bind:value={title} aria-label="Title" />
     </div>
 
+    <div class="row">
+      <span class="label">campaign</span>
+      {#if pickingCampaign}
+        <CampaignPicker
+          campaigns={groups.flatMap((g) => g.campaigns)}
+          fronts={groups.map((g) => g.front)}
+          bind:value={campaignId}
+          inbox
+          autofocus
+          onDone={() => (pickingCampaign = false)}
+        />
+      {:else}
+        <span class="campaign">
+          {#if parent}
+            <button type="button" class="campaign-link" onclick={() => switchTo({ kind: 'campaign', campaign: parent })}>{parent.name}</button>
+          {:else}
+            <span class="muted">inbox</span>
+          {/if}
+          <button type="button" class="pencil" onclick={() => (pickingCampaign = true)} aria-label="Change campaign" {@attach tip('change campaign')}><PencilSimpleIcon size="1rem" /></button>
+        </span>
+      {/if}
+    </div>
+
     <TimeRow taskId={task.id} campaignId={start.campaign_id} />
 
     <div class="row">
@@ -254,14 +280,6 @@
       </div>
     </div>
 
-    <div class="row">
-      <span class="label">campaign</span>
-      <Select
-        bind:value={campaignId}
-        label="Campaign"
-        options={[{ value: '', label: 'inbox' }, ...groups.flatMap((g) => g.campaigns.map((c) => ({ value: c.id, label: c.name, group: g.front.name })))]}
-      />
-    </div>
 
     <div class="dates">
       <div class="row">
@@ -407,6 +425,12 @@
     .side-body { max-height: 60vh; }
   }
   .dates { display: flex; flex-direction: column; gap: 0.5rem; }
+  /* same box as the picker input, so the row keeps its height when it swaps */
+  .campaign { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.2rem 0; border-bottom: 1px solid transparent; }
+  .pencil { display: inline-flex; align-self: center; color: var(--muted); }
+  .pencil:hover { color: var(--fg); }
+  .campaign-link { padding: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  .campaign-link:hover { color: var(--muted); }
 
   .checklist { display: flex; flex-direction: column; gap: 0.5rem; }
   .empty { margin: 0; }

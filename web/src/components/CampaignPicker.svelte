@@ -3,8 +3,18 @@
   import type { Campaign, Front } from '../lib/api'
 
   let {
-    campaigns, fronts, value = $bindable(''), placeholder = 'type to search campaigns',
-  }: { campaigns: Campaign[]; fronts: Front[]; value?: string; placeholder?: string } = $props()
+    campaigns, fronts, value = $bindable(''), placeholder = 'type to search campaigns', inbox = false, autofocus = false, onDone,
+  }: {
+    campaigns: Campaign[]
+    fronts: Front[]
+    value?: string
+    placeholder?: string
+    /** offer "inbox" (value '') first */
+    inbox?: boolean
+    autofocus?: boolean
+    /** after a pick, Esc or blur */
+    onDone?: () => void
+  } = $props()
 
   const listId = `campaign-picker-${Math.random().toString(36).slice(2, 8)}`
   let query = $state('')
@@ -14,12 +24,17 @@
   let list = $state<HTMLElement>()
 
   const frontName = (id: string) => fronts.find((f) => f.id === id)?.name ?? ''
-  const selected = $derived(campaigns.find((c) => c.id === value))
+  type Item = { id: string; name: string; front: string; campaign?: Campaign }
+  const items = $derived<Item[]>([
+    ...(inbox ? [{ id: '', name: 'inbox', front: '' }] : []),
+    ...campaigns.map((c) => ({ id: c.id, name: c.name, front: frontName(c.front_id), campaign: c })),
+  ])
+  const selected = $derived(items.find((i) => i.id === value))
 
   const matches = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return campaigns.filter((c) => {
-      const text = `${c.name} ${frontName(c.front_id)}`.toLowerCase()
+    return items.filter((i) => {
+      const text = `${i.name} ${i.front}`.toLowerCase()
       return words.every((w) => text.includes(w))
     })
   })
@@ -35,9 +50,10 @@
     highlighted = Math.max(0, matches.findIndex((c) => c.id === value))
   }
 
-  function pick(c: Campaign) {
-    value = c.id
+  function pick(i: Item) {
+    value = i.id
     open = false
+    onDone?.()
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -55,6 +71,7 @@
       e.preventDefault()
       e.stopPropagation()
       open = false
+      onDone?.()
     }
   }
 </script>
@@ -76,7 +93,11 @@
       highlighted = 0
     }}
     onkeydown={onKeydown}
-    onblur={() => (open = false)}
+    onblur={() => {
+      open = false
+      onDone?.()
+    }}
+    {@attach (el) => { if (autofocus) el.focus() }}
   />
   {#if open}
     <ul id={listId} role="listbox" bind:this={list}>
@@ -91,8 +112,8 @@
           }}
           onmousemove={() => (highlighted = i)}
         >
-          <span class="name">{c.name}<BlockedMark item={c} /></span>
-          <span class="front">{frontName(c.front_id)}</span>
+          <span class="name">{c.name}{#if c.campaign}<BlockedMark item={c.campaign} />{/if}</span>
+          <span class="front">{c.front}</span>
         </li>
       {:else}
         <li class="empty">no matching campaign</li>
