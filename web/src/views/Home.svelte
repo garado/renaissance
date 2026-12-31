@@ -131,6 +131,8 @@
       const hit = consider(t.due_on, t.schedule)
       if (!hit) continue
       const c = campaign(t.campaign_id)
+      // scheduled and already worked on that day
+      if (hit.label === 'scheduled' && c && !loggedHere.has(t.id) && logs.some((l) => l.task_id === t.id && l.worked_on === day)) continue
       out.push({
         key: t.id, name: t.title, sub: c?.name ?? 'inbox', color: front(c?.front_id)?.color ?? 'var(--border-strong)',
         ...hit, sensitive: t.sensitive, run: () => modals.show({ kind: 'task', task: t }),
