@@ -64,7 +64,8 @@ export function localDateOf(timestamp: string): string {
 }
 
 export function clockTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+  // 9:20AM
+  return new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '')
 }
 
 export function parseDuration(text: string): number | null | undefined {

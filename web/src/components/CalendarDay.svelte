@@ -1,5 +1,7 @@
 <script lang="ts">
   import BlockedMark from './BlockedMark.svelte'
+  import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon'
+  import { store } from '../lib/store.svelte'
   import { tick } from 'svelte'
   import { fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -8,6 +10,7 @@
   import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
   import { calendarItems, type DatedItem } from '../lib/calendar-items.svelte'
   import { modals } from '../lib/modals.svelte'
+  import { CalendarDrag, type CalendarEntry } from '../lib/calendar-drag.svelte'
   import { glide } from '../lib/scroll-anim'
   import { tip } from '../lib/tooltip.svelte'
 
@@ -107,16 +110,19 @@
   const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
   const dayNum = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-  type Entry = { key: string; event?: CalendarEvent; item?: DatedItem }
+  type Entry = CalendarEntry
+  const drag = new CalendarDrag()
   const identity = (e: Entry) => (e.event ? `e:${e.event.id}` : e.item!.key.replace(/:\d{4}-\d{2}-\d{2}$/, ''))
 
-  // a day's things: all-day events, then tasks and campaigns, then timed events by start
+  // all entries for a day (completed things sorted last)
   const entriesOf = (d: string): Entry[] => {
     const events = calendarEvents.byDay.get(d) ?? []
+    const items = calendarItems.byDay.get(d) ?? []
     return [
       ...events.filter((e) => e.all_day).map((e) => ({ key: e.id, event: e })),
-      ...(calendarItems.byDay.get(d) ?? []).map((i) => ({ key: i.key, item: i })),
+      ...items.filter((i) => !i.done).map((i) => ({ key: i.key, item: i })),
       ...events.filter((e) => !e.all_day).sort((a, b) => a.start.localeCompare(b.start)).map((e) => ({ key: e.id, event: e })),
+      ...items.filter((i) => i.done).map((i) => ({ key: i.key, item: i })),
     ]
   }
 
@@ -152,16 +158,23 @@
       }
       flush()
     }
-    spans.sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start))
-    const laneEnds: number[] = []
+    // the shown days' bars take the top lanes, so they move up once a bar above scrolls off
+    const from = indexOf(focus)
+    const to = from + VISIBLE - 1
+    const shown = (s: Span) => s.start <= to && s.end >= from
+    spans.sort((a, b) => Number(shown(b)) - Number(shown(a)) || a.start - b.start || b.end - b.start - (a.end - a.start))
+    const lanes: Span[][] = []
     for (const s of spans) {
-      let lane = laneEnds.findIndex((end) => end < s.start)
-      if (lane === -1) lane = laneEnds.length
-      laneEnds[lane] = s.end
+      let lane = lanes.findIndex((l) => l.every((o) => o.end < s.start || o.start > s.end))
+      if (lane === -1) lane = lanes.push([]) - 1
+      lanes[lane].push(s)
       s.lane = lane
     }
     const lists = perDay.map((list, col) => list.filter((e) => !spanned.has(`${col}:${identity(e)}`)))
-    return { spans, lanes: laneEnds.length, lists }
+    // lanes each column needs, so its list starts right under its own bars
+    const colLanes = days.map(() => 0)
+    for (const sp of spans) for (let c = sp.start; c <= sp.end; c++) colLanes[c] = Math.max(colLanes[c], sp.lane + 1)
+    return { spans, lanes: lanes.length, lists, colLanes }
   })
 
   const timeOf = (e: CalendarEvent, d: string) => (localDateOf(e.start) === d ? clockTime(e.start) : '')
@@ -184,28 +197,29 @@
   {/if}
 </div>
 
-<div class="scroller" bind:this={scroller} onscroll={onScroll} style:--visible={VISIBLE} data-board>
-  <div class="track" style:grid-template-rows="auto repeat({layout.lanes}, var(--lane-h)) 1fr">
+<div class={['scroller', { dragging: drag.dragging !== null }]} bind:this={scroller} onscroll={onScroll} style:--visible={VISIBLE} data-board>
+  <div class="track" style:grid-template-rows={layout.lanes ? `auto repeat(${layout.lanes}, var(--lane-h)) 1fr` : "auto 1fr"}>
     {#each days as d, col (d)}
-      <div class={['rule', { now: d === now }]} style:grid-column={col + 1}></div>
-      <header class={{ past: d < now, now: d === now }} style:grid-column={col + 1}>
+      <div class={['rule', { now: d === now, target: drag.dragging && drag.dropDay === d }]} style:grid-column={col + 1} {...drag.zone(d)}></div>
+      <header class={{ past: d < now, now: d === now }} style:grid-column={col + 1} {...drag.zone(d)}>
         <span class="dow">{dayName(d)}</span>
         <span class="date">{dayNum(d)}</span>
         {#if calendarEvents.configured}
           <button class="add" onclick={() => modals.show({ kind: 'calendar-event', event: null, day: d })} aria-label="new event" {@attach tip('new event')}>+</button>
         {/if}
       </header>
-      <div class="list" style:grid-column={col + 1} style:grid-row={layout.lanes + 2}>
+      <div class="list" style:grid-column={col + 1} style:grid-row="2 / -1" style:--lanes={layout.colLanes[col] ?? 0} {...drag.zone(d)}>
         {#each layout.lists[col] ?? [] as entry (entry.key)}
           {#if entry.event?.all_day}
-            <button class="ev allday" onclick={() => open(entry.event!)} {@attach tip(eventTip(entry.event))}><span class="text">{entry.event.title || '-'}</span></button>
+            <button class="ev allday" draggable={drag.canDrag(entry)} ondragstart={(e) => drag.start(e, entry, d)} ondragend={drag.end} onclick={() => open(entry.event!)} {@attach tip(eventTip(entry.event))}><CalendarBlankIcon class="ev-icon" size="0.75rem" /><span class="text">{entry.event.title || '-'}</span></button>
           {:else if entry.event}
-            <button class="ev" onclick={() => open(entry.event!)} {@attach tip(eventTip(entry.event))}>
-              <span class="time">{timeOf(entry.event, d)}</span><span class="text">{entry.event.title || '-'}</span>
+            <button class="ev" draggable={drag.canDrag(entry)} ondragstart={(e) => drag.start(e, entry, d)} ondragend={drag.end} onclick={() => open(entry.event!)} {@attach tip(eventTip(entry.event))}>
+              <CalendarBlankIcon class="ev-icon" size="0.75rem" /><span class="time">{timeOf(entry.event, d)}</span><span class="text">{entry.event.title || '-'}</span>
             </button>
           {:else if entry.item}
-            <button class={['ev', 'item', { done: entry.item.done }]} style:--c={entry.item.color} onclick={() => openItem(entry.item!)} {@attach tip(itemTip(entry.item))}>
-              <span class={['text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} />{#if entry.item.due}<span class="tag">due</span>{/if}
+            <button class={['ev', 'item', { done: entry.item.done }]} style:--c={entry.item.color} draggable="true" ondragstart={(e) => drag.start(e, entry, d)} ondragend={drag.end} onclick={() => openItem(entry.item!)} {@attach tip(itemTip(entry.item))}>
+              <span class={['text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} /><span class="tag">{entry.item.due ? 'due' : 'sch.'}</span>
+              {#if entry.item.task}<span class="camp">{store.campaign(entry.item.task.campaign_id)?.name ?? 'inbox'}</span>{/if}
             </button>
           {/if}
         {/each}
@@ -217,15 +231,21 @@
           class="bar allday"
           style:grid-column="{s.start + 1} / {s.end + 2}"
           style:grid-row={s.lane + 2}
+          draggable={drag.canDrag(s.entry)}
+          ondragstart={(e) => drag.start(e, s.entry, days[s.start], days.slice(s.start, s.end + 1))}
+          ondragend={drag.end}
           onclick={() => open(s.entry.event!)}
           {@attach tip(eventTip(s.entry.event))}
-        ><span class="text">{s.entry.event.title || '-'}</span></button>
+        ><CalendarBlankIcon class="ev-icon" size="0.75rem" /><span class="text">{s.entry.event.title || '-'}</span></button>
       {:else if s.entry.item}
         <button
           class={['bar', 'item', { done: s.entry.item.done }]}
           style:--c={s.entry.item.color}
           style:grid-column="{s.start + 1} / {s.end + 2}"
           style:grid-row={s.lane + 2}
+          draggable={drag.canDrag(s.entry)}
+          ondragstart={(e) => drag.start(e, s.entry, days[s.start], days.slice(s.start, s.end + 1))}
+          ondragend={drag.end}
           onclick={() => openItem(s.entry.item!)}
           {@attach tip(itemTip(s.entry.item))}
         ><span class={['text', { sensitive: s.entry.item.sensitive }]}>{s.entry.item.title}</span><BlockedMark item={blockRef(s.entry.item)} /></button>
@@ -280,16 +300,22 @@
   header:hover .add, .add:focus-visible { opacity: 1; }
   .add:hover { color: var(--fg); }
 
-  .list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.2rem 0.6rem 0.4rem; }
+  .list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.4rem; padding: calc(var(--lanes) * (var(--lane-h) + 0.2rem) + 0.2rem) 0.6rem 0.4rem; }
   .ev, .bar { display: flex; align-items: baseline; gap: 0.4rem; text-align: left; font-size: 0.85rem; line-height: 1.4; min-width: 0; padding: 0.05rem 0.4rem; }
   .ev:hover { color: var(--muted); }
   .ev.allday { background: var(--bg-raised); }
-  .ev.item { border-left: 2px solid var(--c); }
+  .scroller :global(.ev-icon) { flex: none; align-self: center; color: var(--muted); }
+  .ev.item { border-left: 2px solid var(--c); flex-wrap: wrap; row-gap: 0; }
+  .camp { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.2; color: var(--muted); }
   .ev.item.done, .bar.item.done { color: var(--muted); text-decoration: line-through; }
   .bar { margin: 0 0.6rem; align-items: center; }
   .bar.allday { background: var(--bg-raised); }
   .bar.item { background: color-mix(in srgb, var(--c) 22%, transparent); border-left: 2px solid var(--c); }
   .bar:hover { filter: brightness(1.15); }
+  /* while dragging, bars let the drop through to the column under them */
+  .scroller.dragging .bar { pointer-events: none; }
+  .ev[draggable='true'], .bar[draggable='true'] { cursor: grab; }
+  .rule.target { box-shadow: inset 0 0 0 1.5px var(--fg); }
   /* a bar's title stays in view while its start is scrolled off to the left */
   .bar .text { position: sticky; left: 0.6rem; }
   .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

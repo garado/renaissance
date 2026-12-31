@@ -7,14 +7,14 @@
   import { calendar, calendarZoom, monthName, useCalendarStep } from '../lib/calendar.svelte'
   import { tip } from '../lib/tooltip.svelte'
   import { glide } from '../lib/scroll-anim'
-  import { calendarEvents } from '../lib/calendar-events.svelte'
+  import { calendarEvents, daysOf } from '../lib/calendar-events.svelte'
   import { calendarItems } from '../lib/calendar-items.svelte'
 
   const now = today()
   const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
   const nowYear = Number(now.slice(0, 4))
 
-  const rows = new InfiniteRows(Number(calendar.focus.slice(0, 4)), 10)
+  const rows = new InfiniteRows(Number(calendar.focus.slice(0, 4)), 2)
   let scroller = $state<HTMLDivElement>()
 
   function cells(y: number, m: number): (string | null)[] {
@@ -46,7 +46,18 @@
     loadTimer = setTimeout(() => void calendarEvents.load(`${y - 1}-01-01`, `${y + 1}-12-31`), 150)
     return () => clearTimeout(loadTimer)
   })
-  const busy = (d: string) => calendarEvents.byDay.has(d) || calendarItems.byDay.has(d)
+  // marks like the phone: • a calendar event, * a task or campaign due or scheduled
+  const hasEvent = (d: string) => calendarEvents.byDay.has(d)
+  const hasItem = (d: string) => calendarItems.byDay.has(d)
+  // days under a multi-day calendar event get a band, like month view's bars
+  const spanned = $derived.by(() => {
+    const map = new Map<string, string[]>()
+    for (const e of calendarEvents.events) {
+      const ds = daysOf(e)
+      if (ds.length > 1) for (const d of ds) map.set(d, [...(map.get(d) ?? []), e.title || '-'])
+    }
+    return map
+  })
   let dir = $state(1)
   let todayVisible = $state(true)
 
@@ -98,6 +109,10 @@
   })
 </script>
 
+{#snippet day(d: string)}
+  <span class={['n', { now: d === now }]}>{Number(d.slice(8))}</span><span class="marks">{#if d !== now}{#if hasEvent(d)}<span class="dot">•</span>{/if}{#if hasItem(d)}<span class="ast">*</span>{/if}{/if}</span>
+{/snippet}
+
 <div class="nav">
   <span class="title">
     {#key focus}
@@ -113,11 +128,15 @@
   {#each years as year (year.y)}
     <div class={['year', { out: year.y !== focus }]} data-row>
       {#each year.months as month (month.ym)}
-        <button class="month" onclick={(e) => zoomInto(month.ym, e)} {@attach tip(cap(monthName(month.ym)))}>
+        <button class="month" onclick={(e) => zoomInto(month.ym, e)}>
           <span class={['name', { current: month.ym === now.slice(0, 7) }]}>{cap(monthName(month.ym, { month: 'short' }))}</span>
           <span class="days">
             {#each month.cells as d, i (i)}
-              <span class={['d', { now: d === now, busy: d !== null && busy(d) }]}>{d ? Number(d.slice(8)) : ''}</span>
+              {#if d && spanned.has(d)}
+                <span class="d spanned" style:--n={Math.min(3, spanned.get(d)!.length)} {@attach tip(spanned.get(d)!.join('\n'))}>{@render day(d)}</span>
+              {:else}
+                <span class="d">{#if d}{@render day(d)}{/if}</span>
+              {/if}
             {/each}
           </span>
         </button>
@@ -157,8 +176,19 @@
   .name { font-size: 0.85rem; }
   .name.current { text-decoration: underline; text-underline-offset: 0.2em; }
   .month:hover .name { color: var(--muted); }
-  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.1rem; }
-  .d { font-size: 0.65rem; line-height: 1.5; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .d.busy { color: var(--fg); font-weight: 600; }
-  .d.now { background: var(--fg); color: var(--bg); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 0.25rem; }
+  .d { display: flex; flex-direction: column; align-items: center; font-size: 0.65rem; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* darker where events stack, up to 3 */
+  .d.spanned {
+    --band: color-mix(in srgb, var(--accent) calc(var(--n) * 18%), transparent);
+    background: var(--band);
+    /* 1px past the cell top and bottom, without moving the layout */
+    box-shadow: 0 -1px 0 var(--band), 0 1px 0 var(--band);
+  }
+  .n.now { color: var(--fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  /* always one line tall, so rows stay even */
+  .marks { display: flex; gap: 0.05rem; height: 0.5rem; margin-top: -0.1rem; font-size: 0.6rem; line-height: 0.5rem; color: var(--fg); }
+  /* a bullet sits lower than an asterisk in this font */
+  .dot { position: relative; top: -0.1em; }
+  .ast { position: relative; top: 0.15em; }
 </style>

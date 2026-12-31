@@ -92,8 +92,10 @@
       const jump = e.shiftKey && (e.key === 'J' || e.key === 'K') ? (e.key === 'J' ? 1 : -1) : 0
       const toggleAll = e.shiftKey && e.key === 'E' && pageKeys.toggleAll !== null
       const zoomKey = e.key === 'z' && calendarStep.fn !== null
+      // esc zooms the calendar out a level
+      const zoomOut = e.key === 'Escape' && !e.defaultPrevented && calendarStep.fn !== null && calendarZoom.current !== 'year'
       const todayKey = e.key === 't' && (calendarStep.today ?? pageKeys.today ?? pageKeys.showAll) !== null
-      if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !toggleAll && !todayKey) return
+      if (e.key !== '/' && !page && !viewKey && !step && !jump && !zoomKey && !zoomOut && !toggleAll && !todayKey) return
       const t = e.target as HTMLElement
       const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)
       if (typing || searching) return
@@ -112,6 +114,7 @@
       else if (jump) (calendarStep.fn ?? pageKeys.jump)?.(jump)
       else if (toggleAll) pageKeys.toggleAll?.()
       else if (zoomKey) calendarZoom.cycle(1)
+      else if (zoomOut) calendarZoom.set(calendarZoom.current === 'day' ? 'month' : 'year')
       else if (todayKey) (calendarStep.today ?? pageKeys.today ?? pageKeys.showAll)?.()
       else if (viewKey) pageView.choice?.cycle(e.shiftKey ? -1 : 1)
       else searching = true

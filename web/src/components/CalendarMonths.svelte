@@ -1,18 +1,17 @@
 <script lang="ts">
   import BlockedMark from './BlockedMark.svelte'
+  import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon'
   import { tick } from 'svelte'
   import { fade, fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
   import { addDays, clockTime, localDateOf, today } from '../lib/dates'
-  import { entryDays, entryPeriod, isoWeekOf, period } from '../lib/fuzzy'
-  import { api, call } from '../lib/api'
-  import { boardState } from '../lib/board.svelte'
-  import { errorMessage } from '../lib/session.svelte'
+  import { isoWeekOf } from '../lib/fuzzy'
   import { InfiniteRows, perFrame } from '../lib/infinite-rows.svelte'
   import { calendar, calendarZoom, monthName, useCalendarStep, weekIndex, weekStart } from '../lib/calendar.svelte'
   import { calendarEvents, type CalendarEvent } from '../lib/calendar-events.svelte'
   import { calendarItems, type DatedItem } from '../lib/calendar-items.svelte'
   import { modals } from '../lib/modals.svelte'
+  import { CalendarDrag, type CalendarEntry } from '../lib/calendar-drag.svelte'
   import { glide } from '../lib/scroll-anim'
   import { tip } from '../lib/tooltip.svelte'
   import { usePageKeys } from '../lib/page-keys.svelte'
@@ -25,14 +24,16 @@
     if (!calendarItems.loaded) void calendarItems.load()
   })
 
-  type Entry = { key: string; event?: CalendarEvent; item?: DatedItem }
+  type Entry = CalendarEntry
   const entriesOf = (d: string): Entry[] => {
     const events = calendarEvents.byDay.get(d) ?? []
     const items = calendarItems.byDay.get(d) ?? []
     return [
       ...events.filter((e) => e.all_day).map((e) => ({ key: e.id, event: e })),
-      ...items.map((i) => ({ key: i.key, item: i })),
+      ...items.filter((i) => !i.done).map((i) => ({ key: i.key, item: i })),
       ...events.filter((e) => !e.all_day).map((e) => ({ key: e.id, event: e })),
+      // done things last
+      ...items.filter((i) => i.done).map((i) => ({ key: i.key, item: i })),
     ]
   }
   const itemTip = (i: DatedItem) => `${i.sensitive ? '' : `${i.title}\n`}${i.sub} · ${i.subtask !== undefined ? 'subtask due' : i.due ? 'due' : 'scheduled'}${i.done ? ' · done' : ''}`
@@ -54,65 +55,7 @@
     e.all_day ? e.title : `${clockTime(e.start)} – ${clockTime(e.end)} ${e.title}`
   const open = (e: CalendarEvent) => modals.show({ kind: 'calendar-event', event: e })
 
-  // drag an item onto another day to move it there
-  let dragging = $state<{ entry: Entry; from: string; days: string[] } | null>(null)
-  let dropDay = $state<string | null>(null)
-  const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
-  const canDrag = (e: Entry) => (e.event ? !e.event.recurring : true)
-
-  function startDrag(ev: DragEvent, entry: Entry, from: string, days: string[] = [from]) {
-    if (!canDrag(entry)) return ev.preventDefault()
-    dragging = { entry, from, days }
-    ev.dataTransfer?.setData('text/plain', entry.key)
-    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'
-  }
-
-  async function dropOn(day: string) {
-    const d = dragging
-    dragging = null
-    dropDay = null
-    if (!d || d.from === day) return
-    const delta = dayDiff(d.from, day)
-    if (d.entry.event) return moveEvent(d.entry.event, delta)
-    const item = d.entry.item!
-    if (item.campaign) {
-      await boardState.updateCampaign(item.campaign, item.due ? { due_on: day } : { scheduled_on: day })
-    } else if (item.task && item.subtask !== undefined) {
-      const t = item.task
-      const at = item.subtask
-      await boardState.updateTask(t, { checklist: t.checklist.map((x, i) => (i === at ? { ...x, due_on: day } : x)) })
-    } else if (item.task) {
-      const t = item.task
-      if (item.due) {
-        await boardState.updateTask(t, { due_on: day })
-      } else {
-        // every entry the dragged days came from moves by the same number of days
-        const schedule = t.schedule.map((e) => {
-          if (!entryDays(e).some((x) => d.days.includes(x))) return e
-          const p = entryPeriod(e)!
-          if (p.range) return `${addDays(p.start, delta)}..${addDays(p.end, delta)}`
-          return period(e)?.precision === 'day' ? addDays(p.start, delta) : day
-        })
-        await boardState.updateTask(t, { schedule })
-      }
-    }
-  }
-
-  async function moveEvent(e: CalendarEvent, delta: number) {
-    // local calendar days, so the clock time survives a daylight-saving change
-    const shift = (v: string) => {
-      if (e.all_day) return addDays(v, delta)
-      const t = new Date(v)
-      t.setDate(t.getDate() + delta)
-      return t.toISOString()
-    }
-    try {
-      await call(api.PATCH('/calendar-events/{id}', { params: { path: { id: e.id } }, body: { etag: e.etag, start: shift(e.start), end: shift(e.end) } }))
-    } catch (err) {
-      calendarEvents.error = errorMessage(err)
-    }
-    calendarEvents.reload()
-  }
+  const drag = new CalendarDrag()
   const add = (d: string) => modals.show({ kind: 'calendar-event', event: null, day: d })
   function openDay(d: string) {
     calendar.day = d
@@ -223,12 +166,20 @@
   })
 
   // expanded: every row tall enough for the busiest loaded day, so rows stay one height for scrolling
+  // titles wrap to 2 lines when expanded; guess each one's lines from its length and the column width
+  let scrollerWidth = $state(0)
+  const perLine = $derived(Math.max(8, Math.floor(((scrollerWidth - 48) / 7 - 14) / 6.3)))
+  const lines = (e: Entry) => {
+    const text = e.event ? `${e.event.all_day ? '' : '00:00 '}${e.event.title}` : `${e.item!.title} ${e.item!.due ? 'due' : 'sch.'}`
+    return Math.min(2, Math.max(1, Math.ceil(text.length / perLine)))
+  }
   const busiest = $derived(
     expanded
-      ? Math.max(0, ...[...layouts.values()].flatMap((l) => [...l.cells.values()].map((c) => c.lanes + c.shown.length + (c.extra ? 1 : 0))))
+      ? Math.max(0, ...[...layouts.values()].flatMap((l) => [...l.cells.values()].map((c) =>
+        c.lanes * 1.25 + c.shown.reduce((sum, e) => sum + 0.35 + lines(e), 0) + (c.extra ? 1.25 : 0))))
       : 0,
   )
-  const dayHeight = $derived(expanded ? `max(7.5rem, ${1.9 + busiest * 1.25}rem)` : '7.5rem')
+  const dayHeight = $derived(expanded ? `max(7.5rem, ${1.9 + busiest}rem)` : '7.5rem')
 
   usePageKeys({
     toggleAll: () => {
@@ -263,7 +214,7 @@
   {/if}
 </div>
 
-<div class={["scroller", { dragging: dragging !== null }]} style:--day-h={dayHeight} bind:this={scroller} onscroll={onScroll}>
+<div class={["scroller", { dragging: drag.dragging !== null, expanded }]} style:--day-h={dayHeight} bind:this={scroller} bind:clientWidth={scrollerWidth} onscroll={onScroll}>
   <div class="head" aria-hidden="true">
     <span class="wk"></span>
     {#each DOW as d, i (i)}<span class="dow">{d}</span>{/each}
@@ -273,21 +224,10 @@
       <span class="wk">W{String(w.week).padStart(2, '0')}</span>
       {#each w.days as d (d)}
         <div
-          class={['day', { out: d.slice(0, 7) !== focus, now: d === now, past: d < now, target: dragging && dropDay === d }]}
+          class={['day', { out: d.slice(0, 7) !== focus, now: d === now, past: d < now, target: drag.dragging && drag.dropDay === d }]}
           role="gridcell"
           tabindex="-1"
-          ondragover={(e) => {
-            if (!dragging) return
-            e.preventDefault()
-            dropDay = d
-          }}
-          ondragleave={(e) => {
-            if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && dropDay === d) dropDay = null
-          }}
-          ondrop={(e) => {
-            e.preventDefault()
-            void dropOn(d)
-          }}
+          {...drag.zone(d)}
         >
           <span class="top">
             <button class="num" onclick={() => openDay(d)} {@attach tip('open day')}>{Number(d.slice(8))}</button>
@@ -298,24 +238,24 @@
             {#if entry.event}
               <button
                 class={['ev', { allday: entry.event.all_day }]}
-                draggable={canDrag(entry)}
-                ondragstart={(e) => startDrag(e, entry, d)}
-                ondragend={() => { dragging = null; dropDay = null }}
+                draggable={drag.canDrag(entry)}
+                ondragstart={(e) => drag.start(e, entry, d)}
+                ondragend={drag.end}
                 onclick={() => open(entry.event!)}
                 {@attach tip(eventTip(entry.event))}
               >
-                {#if !entry.event.all_day && startsOn(entry.event, d)}<span class="t">{clockTime(entry.event.start)}</span>{/if}{entry.event.title || '-'}
+                <CalendarBlankIcon class="ev-icon" size="0.75rem" />{#if !entry.event.all_day && startsOn(entry.event, d)}<span class="t">{clockTime(entry.event.start)}</span>{/if}{entry.event.title || '-'}
               </button>
             {:else if entry.item}
               <button
                 class={['ev', 'item', { done: entry.item.done, late: entry.item.due && !entry.item.done && d < now }]}
                 style:--c={entry.item.color}
                 draggable="true"
-                ondragstart={(e) => startDrag(e, entry, d)}
-                ondragend={() => { dragging = null; dropDay = null }}
+                ondragstart={(e) => drag.start(e, entry, d)}
+                ondragend={drag.end}
                 onclick={() => openItem(entry.item!)}
                 {@attach tip(itemTip(entry.item))}
-              ><span class={['title-text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} />{#if entry.item.due}<span class="t after">due</span>{/if}</button>
+              ><span class={['title-text', { sensitive: entry.item.sensitive }]}>{entry.item.title}</span><BlockedMark item={blockRef(entry.item)} /><span class="t after">{entry.item.due ? 'due' : 'sch.'}</span></button>
             {/if}
           {/each}
           {#if cellOf(w.start, d)?.extra}
@@ -330,12 +270,12 @@
               class="bar allday"
               style:grid-column="{s.start + 1} / {s.end + 2}"
               style:grid-row={s.lane + 1}
-              draggable={canDrag(s.entry)}
-              ondragstart={(e) => startDrag(e, s.entry, w.days[s.start], w.days.slice(s.start, s.end + 1))}
-              ondragend={() => { dragging = null; dropDay = null }}
+              draggable={drag.canDrag(s.entry)}
+              ondragstart={(e) => drag.start(e, s.entry, w.days[s.start], w.days.slice(s.start, s.end + 1))}
+              ondragend={drag.end}
               onclick={() => open(s.entry.event!)}
               {@attach tip(eventTip(s.entry.event))}
-            >{s.entry.event.title || '-'}</button>
+            ><CalendarBlankIcon class="ev-icon" size="0.75rem" />{s.entry.event.title || '-'}</button>
           {:else if s.entry.item}
             <button
               class={['bar', 'item', { done: s.entry.item.done }]}
@@ -343,8 +283,8 @@
               style:grid-column="{s.start + 1} / {s.end + 2}"
               style:grid-row={s.lane + 1}
               draggable="true"
-              ondragstart={(e) => startDrag(e, s.entry, w.days[s.start], w.days.slice(s.start, s.end + 1))}
-              ondragend={() => { dragging = null; dropDay = null }}
+              ondragstart={(e) => drag.start(e, s.entry, w.days[s.start], w.days.slice(s.start, s.end + 1))}
+              ondragend={drag.end}
               onclick={() => openItem(s.entry.item!)}
               {@attach tip(itemTip(s.entry.item))}
             ><span class={{ sensitive: s.entry.item.sensitive }}>{s.entry.item.title}</span><BlockedMark item={blockRef(s.entry.item)} /></button>
@@ -378,7 +318,8 @@
   }
   .week { position: relative; --lane-h: 1.1rem; --lane-gap: 0.1rem; }
   /* room in every cell for the week's bars, which sit on top of it */
-  .lanes { flex: none; height: calc(var(--lanes) * (var(--lane-h) + var(--lane-gap))); margin-bottom: calc(var(--lane-gap) * -1); }
+  /* margins cancel the extra item gap around it */
+  .lanes { flex: none; height: calc(var(--lanes) * (var(--lane-h) + var(--lane-gap))); margin: -0.1rem 0 calc(var(--lane-gap) * -1 - 0.1rem); }
   .spans {
     position: absolute;
     left: 3rem;
@@ -425,7 +366,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: 0.2rem;
     transition: background-color 0.3s ease;
   }
   .top { display: flex; justify-content: space-between; align-items: baseline; }
@@ -444,12 +385,22 @@
     padding: 0 0.2rem;
   }
   .ev.allday { background: var(--bg-raised); }
+  .scroller :global(.ev-icon) { flex: none; color: var(--muted); vertical-align: -0.1em; margin-right: 0.25rem; }
   .ev:hover { color: var(--muted); }
   .ev .t { color: var(--muted); margin-right: 0.3rem; font-variant-numeric: tabular-nums; }
   .ev.item { border-left: 2px solid var(--c); padding-left: 0.3rem; display: flex; }
   /* the title shortens first so "due" stays visible */
   .ev.item .title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .ev .t.after { flex: none; margin: 0 0 0 0.3rem; }
+  .ev .t.after { flex: none; margin: 0 0 0 auto; padding-left: 0.3rem; }
+  /* expanded: wrap to at most 2 lines */
+  .expanded .ev:not(.item), .expanded .ev.item .title-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
   .ev.item.done { color: var(--muted); text-decoration: line-through; }
   .ev.item.late .t { color: var(--danger); }
   .more { font-size: 0.7rem; color: var(--muted); padding: 0 0.2rem; }
